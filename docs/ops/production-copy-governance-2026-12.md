@@ -338,7 +338,7 @@ Evidence power-loss historis menunjukkan risiko nyata: kill/interruption saat pl
 2. Root harus kosong atau hanya berisi entry inventory yang masih active sebelum rehearsal baru dimulai.
 3. Buat plaintext-root manifest yang mengikat `copyId` ke root dan file/folder expected.
 4. Tidak ada proses ad hoc yang menulis database/export di luar root itu.
-5. Copy operator dan witness harus tahu siapa yang memeriksa orphan setelah interruption. Pada owner decision packet lama ini adalah bagian dari D6; dokumen ini menjadikannya wajib untuk WS-04.
+5. Copy operator dan witness harus tahu siapa yang memeriksa orphan setelah interruption. Pada owner decision packet lama ini adalah bagian dari D6; pada routing R4 bagian migration evidence/backup/rehearsal dipetakan ke XG-17/XG-23/XG-27, dan dokumen ini menjadikannya wajib untuk WS-04.
 
 ### 12.2 Selama rehearsal
 
@@ -549,7 +549,7 @@ Dokumen ini sengaja tidak mengganti prosedur executable yang sudah ada:
 - `docs/runbooks/backup-key-custody.md` — boundary secret, signing/recovery key custody, export plaintext key terbatas, rotation, retirement, compromise, owner death/unavailability, dan evidence retention.
 - `docs/ops/backup-operations-runbook.md` — aturan backup harian, protected backup verification, larangan copy manual/plaintext `copy`, rotasi USB, restore drill, key custody, retention, serta response saat verify gagal/tampering.
 - `docs/ops/incident-response-runbook.md` — prinsip incident-first, evidence freeze, decision tree, larangan penyebaran secret, skenario owner key hilang/compromise, dan closure checklist.
-- `docs/ops/owner-decision-packet-2026-12.md` — keputusan owner D1–D6, khususnya key custody, USB/hardware drill, dan orphan-backup reconciliation.
+- `docs/ops/owner-decision-packet-2026-12.md` — packet penjelas canonical R4 dan pemetaan dua-layer legacy D1–D6. Untuk migration/rehearsal, keputusan owner diratifikasi pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28; key custody migration masuk XG-25, sedangkan USB/hardware drill dan orphan-backup reconciliation dipetakan ke XG-17/XG-23/XG-27 sepanjang terkait migration evidence.
 - `docs/ops/pre-migration-program-r2-2026-12.md` — WS-00 sebagai governance precondition dan WS-04 sebagai rehearsal-at-scale final gate.
 - `docs/ops/em6-streaming-redesign-2026-12.md` — kebutuhan rehearsal skala produksi yang menjadi alasan copy nyata diperlukan.
 - `docs/ops/exact-money-production-migration-runbook.md` — invariant migration, signing boundary, larangan plaintext copy, dan constraint short-root Windows/probe `<240` karakter yang diwarisi dokumen ini.

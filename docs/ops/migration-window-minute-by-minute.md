@@ -58,18 +58,18 @@ Jika chain dimulai tepat T+10, measured completion adalah:
 
 Slack ini nyata pada measured scale, tetapi **bukan waktu kosong**. Ia adalah reserve untuk quiet-observation retry, writer yang ternyata masih aktif, artifact/drill invalid sebelum acceptance, database produksi yang lebih besar, IO backup/restore, dan troubleshooting. Operator boleh maju lebih awal ke closeout/post-verification bila chain lengkap dan semua gate pass; T+68 adalah latest hard gate, bukan waktu tunggu wajib. Lima floor observasi 10 menit tetap tidak dapat dikompresi.
 
-## 2. Keputusan owner D1–D6 yang harus sudah tertulis
+## 2. Owner gates canonical R4 yang harus sudah tertulis
 
-Window tidak boleh dibuka sebelum keenam keputusan di `docs/ops/owner-decision-packet-2026-12.md` ditandatangani/dicatat owner:
+Window tidak boleh dibuka. Dokumen ini sendiri superseded untuk chain monolitik, dan pada R4 owner approval migration tidak lagi diratifikasi sebagai enam keputusan D1–D6. Routing canonical adalah worksheet `docs/reviews/owner-packet-r4-2026-12.md` **XG-01..XG-28**; packet penjelas `docs/ops/owner-decision-packet-2026-12.md` hanya memetakan legacy D1–D6 ke dua layer migration/non-migration. Tabel di bawah adalah pemetaan historis, bukan formulir isian.
 
 | Decision | Isi yang harus ada sebelum T+00 | Dampak pada jadwal |
 |---|---|---|
-| D1 trust boundary | pilihan A terima residual same-host dengan key offline, atau B external anchoring; accepted-risk same-host tertulis | tanpa ini Gate 1/7/10 STOP |
-| D2 window timing | tanggal/jam UTC, durasi 90m, operator, approver, acceptance downtime, hardware tidak lebih lemah dari rehearsal, plus production-scale timing evidence atau accepted-risk tertulis bahwa 90m belum evidence-backed untuk target mendekati 100k sale | menentukan `$WindowStartedAt`/`$WindowEndsAt`; evidence tidak reusable di luar window; delay start chain adalah abort/reschedule decision, bukan slack otomatis |
-| D3 signing-key custody | lokasi private key, holder, dual-control bila ada, rotasi, fingerprint source independent | key/fingerprint disiapkan sebelum window; tidak boleh improvisasi saat evidence berjalan |
-| D4 WhatsApp reminder | pilihan wa.me manual atau Meta API | tidak mengubah menit migration, tetapi production verdict owner packet tetap mensyaratkan keputusan tertulis |
-| D5 POS draft residual | tertulis terima/tolak residual localStorage draft | owner harus menerima residual untuk gate adversarial/owner; bila menolak fitur, STOP dan eskalasi karena runbook current mengasumsikan disposition accepted-risk |
-| D6 USB/hardware/power drill | jadwal rotasi USB, copy recovery, hardware restore drill, power drill fisik dengan saksi | evidence fisik harus ada sebelum window; power drill tidak boleh dipalsukan software |
+| D1 trust boundary (legacy) | canonical: XG-25 untuk migration signing/trust evidence; residue host-risk harian bukan migration gate terpisah | tanpa XG-25/evidence custody yang sah, Gate 1/7/10 STOP |
+| D2 window timing (legacy) | canonical: XG-18 untuk cutoff/budget, XG-27 untuk rehearsal production-copy PASS, XG-28 untuk final GO/cutover | `$WindowStartedAt`/`$WindowEndsAt` tidak boleh diisi dari template 90m monolitik ini; evidence tidak reusable di luar window yang sah |
+| D3 signing-key custody (legacy) | canonical: XG-25 untuk production signing/custody migration; backup-key custody rutin tetap non-migration operational control | key/fingerprint harus dibuktikan dari custody independent; tidak boleh improvisasi saat evidence berjalan |
+| D4 WhatsApp reminder (legacy) | bukan gate migration XG; bila masih relevan hanya keputusan produk/operasional non-migration | tidak boleh menahan atau membuka window migration |
+| D5 POS draft residual (legacy) | bukan gate migration XG; bila masih relevan hanya keputusan produk/security non-migration | tidak boleh dipakai sebagai accepted-risk migration |
+| D6 USB/hardware/power drill (legacy) | bagian migration evidence/backup/rehearsal masuk XG-17/XG-23/XG-27; rotasi/drill rutin sisanya non-migration | evidence fisik migration harus mengikuti artifact/rehearsal gate XG, bukan checklist legacy saja; power drill tidak boleh dipalsukan software |
 
 ## 3. Prasyarat sebelum T+00 — tidak memakan window
 
@@ -96,7 +96,7 @@ Semua item ini wajib selesai sebelum menit nol. Jika belum selesai, window dibat
 | Waktu | Fase dan aksi operator | Bukti minimum | GO/NO-GO exact |
 |---|---|---|---|
 | T+00–T+03 | **Gate 0 implementation identity.** Verifikasi baseline/diff implementation surface; catat hostname, operator, actor, window ID, artifact roots. | output command baseline; log identitas lengkap | GO hanya bila command bagian 1 runbook pass. NO-GO: batalkan window; belum ada mutation, tidak ada restore. |
-| T+03–T+06 | **Gate 1/2/3/4/10 readiness confirmation.** Konfirmasi owner approval D1–D6, custody key/fingerprint independent, USB/recovery copies, hardware/power evidence, software verification masih berlaku. | reference owner decision; fingerprint source; evidence drill/hardware; witness | GO hanya bila semua ada. NO-GO: abort pre-mutation; cabut private key dari mesin; jadwalkan window baru bila perlu. |
+| T+03–T+06 | **Gate 1/2/3/4/10 readiness confirmation.** Pada template historis ini, konfirmasi owner approval canonical XG-01..XG-28 yang berlaku, custody key/fingerprint independent, USB/recovery copies, hardware/power evidence, software verification masih berlaku. | reference owner decision XG; fingerprint source; evidence drill/hardware; witness | GO hanya bila semua ada. NO-GO: abort pre-mutation; cabut private key dari mesin; jadwalkan window baru bila perlu. |
 | T+06–T+10 | **Gate 5 quiet freeze.** Hentikan POS/backup/restore/sync/CLI writer lain; inventory writer; jalankan preflight resmi. Jangan mulai observasi evidence sebelum writer benar-benar berhenti. | `preflight-report.json` `HASIL AKHIR: PASS`; writer inventory zero remaining | GO untuk mutation hanya bila preflight exit 0, zero writer, backup valid/tidak basi, disk cukup, artifact lama tidak ada, adapter/input EM-8 valid. NO-GO: abort pre-mutation; jangan generate evidence. |
 | T+10–T+16 | **EM-6 lane.** Generate evidence EM-6 pada schema 25 lalu `em6-migrate`; simpan CLI output immutable dan report hash. | evidence EM-6 pass; report hash SHA-256 lowercase; schema 901; exit 0 | GO bila evidence fresh di window, quiet >=120s, artifact/signature/hash valid, migration exit 0, FK/integrity clean, rejected rows zero. NO-GO apa pun: STOP; lihat matriks rollback fase B. |
 | T+16–T+22 | **EM-7 lane.** Evidence EM-7 pada schema 901 lalu `em7-migrate` dengan predecessor hash EM-6. | schema 902; predecessor binding benar; artifact EM-7 fresh | Kriteria sama. Hash predecessor harus berasal dari output run ini, bukan copy manual/dokumen. |
@@ -118,7 +118,7 @@ Semua item ini wajib selesai sebelum menit nol. Jika belum selesai, window dibat
 
 | Checkpoint | GO exact | NO-GO exact |
 |---|---|---|
-| C0 T+00 | baseline/diff valid; D1–D6 tertulis; owner/witness siap | checkout salah, surface berubah, keputusan owner hilang |
+| C0 T+00 | baseline/diff valid; owner gates XG canonical yang berlaku tertulis; owner/witness siap | checkout salah, surface berubah, keputusan owner hilang |
 | C1 T+10 | preflight PASS; writer zero; backup pre-window valid; key/fingerprint custody valid | writer aktif, artifact root kotor, backup invalid/basi, key/fingerprint tidak independent |
 | C2 setelah setiap migration step | exit 0; schema exact; report pass/active sesuai; predecessor hash benar; rejected rows zero; integrity/FK clean | error apa pun, report fail, invariant violation, artifact hash/signature/binding mismatch |
 | C3 sebelum activation/retirement | drill bundle asli pass; continuity proof current dan lengkap; owner/installation/window binding valid | proof lama/attestation-only, drill hilang/fail, artifact beda slice/window/owner/installation/process |

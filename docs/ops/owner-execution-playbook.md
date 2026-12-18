@@ -3,8 +3,10 @@
 > **STATUS: superseded / pending-r2-program untuk migration produksi monolitik.** Evidence scaling baru di `docs/reviews/migration-scaling-curve-2026-12.md` membuktikan chain EM-6..EM-10 saat ini **tidak memiliki completion finite** pada skala produksi: EM-6 gagal deterministic `RangeError: Invalid string length` pada fixture 100k/250k sales dan heap-OOM/exit 134 pada 500k. Produksi owner sekitar 2,9 juta sales. Bahkan lower-bound evidence-only sekitar 81–84 menit sudah melampaui budget chain monolitik T+10→T+68 yang hanya 58 menit. Dokumen ini tidak boleh dipakai untuk menjadwalkan atau menjalankan window migration produksi monolitik. Konten dipertahankan sebagai evidence historis/referensi kontrol; keputusan arsitektur pengganti menunggu program-r2, dengan `docs/ops/archive-cutoff-migration-design-2026-12.md` sebagai desain kontingensi yang belum GO.
 
 > **R4 ROUTING OVERRIDE:** canonical owner gates sekarang adalah **XG-01..XG-28** pada `docs/reviews/owner-packet-r4-2026-12.md`; packet penjelas ada di `docs/ops/owner-decision-packet-2026-12.md`. Semua formulir D1–D6 di playbook ini adalah konteks legacy non-canonical, bukan lembar ratification migration R4. Owner harus mengisi worksheet R4, bukan template D1–D6 lama, untuk keputusan migration. Tidak ada implementation pada `src/`, `scripts/`, `package.json`, atau `package-lock.json` sebelum owner memberi **written unfreeze** exact per lane melalui XG-01/XG-02/XG-04 yang relevan. Playbook ini sendiri bukan written unfreeze dan bukan production GO.
+>
+> **Two-layer rule:** bagian migration dari D1/D2/D3/D6 hanya konteks historis dan harus dipetakan ke XG. D4 WhatsApp, D5 POS draft, serta bagian D6 operasional rutin dapat tetap menjadi keputusan non-migration bila owner masih membutuhkannya, tetapi keputusan itu tidak membuka freeze, tidak mengizinkan implementation, tidak memilih cutoff/cutover, dan tidak memberi production GO.
 
-**Untuk dicetak dan diisi dengan pena.** Dokumen ini memandu owner non-teknis untuk:
+**Hanya bagian operasional/custody/drill playbook ini yang boleh dicetak dan diisi dengan pena; tidak ada field keputusan migration yang sah diisi di dokumen ini** — semua ratification migration hanya pada worksheet R4. Dokumen ini memandu owner non-teknis untuk:
 
 1. mengisi canonical owner worksheet XG-01..XG-28 di `docs/reviews/owner-packet-r4-2026-12.md`,
 2. menyiapkan USB dan kunci dengan aman,
@@ -23,7 +25,7 @@ Bagian yang menyentuh database pada desain pengganti tetap dikerjakan operator t
 - menjadi saksi, dan
 - menghentikan window bila syarat tidak terpenuhi.
 
-Dokumen pendamping `docs/runbooks/owner-migration-automation.md` menjelaskan empat script otomasi owner. Playbook ini membangun di atasnya, bukan menduplikasinya. Fokus playbook ini sekarang adalah mengarahkan owner ke worksheet R4, custody fisik, template signature legacy non-canonical, penjadwalan, dan urutan pengawasan hari-H.
+Dokumen pendamping `docs/runbooks/owner-migration-automation.md` menjelaskan empat script otomasi owner. Playbook ini membangun di atasnya, bukan menduplikasinya. Fokus playbook ini sekarang adalah mengarahkan owner ke worksheet R4, custody fisik, dan pengawasan operasional. Template D1–D6 di bawah bukan signature template migration aktif; ia hanya annex legacy/non-migration yang dibatasi oleh two-layer rule di atas.
 
 ## Kamus singkat
 
@@ -62,6 +64,8 @@ Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sam
 - [ ] Satu kegagalan berarti **STOP**. Jangan improvisasi; simpan bukti dan eskalasi ke teknisi/maintainer.
 
 ## 1. Keputusan yang harus dipahami owner
+
+> Tabel ini orientasi historis/educational, bukan formulir keputusan. Ratification migration hanya sah pada worksheet R4 XG-01..XG-28; residue non-migration mengikuti two-layer rule di atas.
 
 | Keputusan | Bahasa sederhana | Pilihan owner |
 |---|---|---|
@@ -140,15 +144,19 @@ Isi sebelum window dan perbarui setiap kali media berpindah.
 
 STOP bila USB hilang, tertukar, ditemukan di tempat tidak terkendali, atau chain of custody tidak dapat dijelaskan. Ikuti lane compromise/rotation di `docs/runbooks/backup-key-custody.md`.
 
-## 3. Template lembar keputusan owner untuk ditandatangani
+## 3. Annex legacy D1–D6 — bukan signature template migration
 
-Cetak bagian ini. Isi dengan pena. Satu keputusan boleh dicoret hanya bila perubahan diberi paraf owner dan saksi.
+> **Batas wajib:** jangan menandatangani annex ini sebagai keputusan migration. Migration/cutoff/copy-forward/EM6/federated/EM7+ hanya diratifikasi pada worksheet R4 XG-01..XG-28. D1, D2/D2a–D2d, D3, dan bagian D6 yang terkait migration/cutover/evidence adalah konteks historis/non-canonical. D4, D5, dan bagian D6 operasional rutin boleh diisi hanya sebagai keputusan non-migration bila memang masih relevan; tanda tangan pada annex itu tidak membuka freeze, tidak mengizinkan implementation, tidak memilih cutoff/cutover, dan tidak memberi production GO.
 
-**Decision reference utama:** `________________________________`  
+Cetak bagian ini hanya bila owner memang memakai residue non-migration. Isi dengan pena hanya field/opsi non-migration yang masih relevan; semua opsi atau decision lines migration/cutoff/unfreeze/cutover/GO pada D1, D2/D2a–D2d, D3, dan bagian D6 migration harus dibiarkan kosong dan dijawab di worksheet R4. Satu keputusan non-migration boleh dicoret hanya bila perubahan diberi paraf owner dan saksi.
+
+**Legacy/non-migration decision reference utama:** `________________________________`
 **Tanggal keputusan lokal:** `________________________________`  
 **Lokasi/toko:** `________________________________`
 
 ### D1 — Trust boundary
+
+> **VOID untuk migration — non-executable.** Keputusan trust boundary migration tidak diisi di annex ini; canonical routing-nya adalah XG-25 beserta gate XG terkait pada worksheet R4. Field/opsi D1 di bawah rekam historis saja. Residue risiko host harian, bila masih dipakai, adalah catatan operasional non-migration dan bukan ratification.
 
 - [ ] **A — Terima residual risk.** Saya memahami evidence production bersifat tamper-evident, bukan tamper-proof, karena database dan evidence berada pada satu host. Saya juga memahami clone byte-identical sebelum consumption hanya boleh diperlakukan sebagai restore/rollback custody sah atau incident, bukan installation independen. Saya akan menjaga signing key sesuai pola D3; copy pada media owner hanya dipasang sementara untuk evidence, akses fisik/OS host dibatasi, dan window migration dilakukan dengan saksi.
 - [ ] **B — Investasi external custody anchoring.** Saya tidak menerima residual risk single-host dan meminta lane desain/implementasi terpisah sebelum production GO.
@@ -177,24 +185,12 @@ Keputusan yang masih harus diambil setelah program-r2 menghasilkan evidence/desa
 - [ ] **B — Chunked/streaming full migration.** Pilih full migration hanya setelah EM-6 report persistence direkayasa ulang streaming/chunked dan seluruh chain terbukti completion finite pada skala mendekati produksi dalam window yang owner terima.
 - [ ] **C — Tunda migration.** Tidak melakukan migration exact-money sampai salah satu jalur di atas evidence-backed.
 
-Keputusan arsitektur D2: `A / B / C`  
-Decision reference program-r2: `________________________________`  
-Tanggal evidence program-r2 yang menjadi dasar: `________________________________`  
-Ringkasan evidence yang menjadi dasar keputusan: `________________________________________________`
-
-Hari/tanggal lokal: `belum boleh diisi untuk monolithic chain`  
-Jam mulai lokal: `belum boleh diisi untuk monolithic chain`  
-Jam selesai lokal: `belum boleh diisi untuk monolithic chain`  
-Durasi window final hanya boleh diturunkan dari desain pengganti yang sudah tervalidasi: `________ menit`  
-`windowId`: `MW-________________________`  
-`windowStartedAt` UTC ISO-8601: `________________________`  
-`windowEndsAt` UTC ISO-8601: `________________________`  
-Owner actor user id: `________________________________`  
-Approver/witness (`--approved-by`, harus `auth_users.id` owner aktif, bukan display name): `________________________________`  
-Nama saksi manusia yang hadir fisik: `________________________________`  
-Operator teknis: `________________________________`  
-Mesin POS target/model CPU-RAM-disk: `________________________________`  
-Bukti perbandingan dengan hardware rehearsal/desain baru: `________________________________`
+> **FIELD VOID — non-executable historical reference.** Seluruh isian arsitektur/window D2 legacy di bawah tidak boleh diisi, diparaf, atau ditandatangani. Keputusan arsitektur/unfreeze dijawab pada XG-01/XG-04; cutoff/budget pada XG-18; rehearsal acceptance pada XG-27; window/cutover/GO pada XG-28 — semuanya hanya pada worksheet R4. Daftar ini disisakan agar owner tahu informasi apa yang dulu diminta, bukan sebagai formulir:
+>
+> - keputusan arsitektur (opsi lama A/B/C) → canonical: XG-01/XG-04/XG-18/XG-27/XG-28
+> - decision reference program-r2, tanggal dan ringkasan evidence dasar → closure fields worksheet R4
+> - hari/jam mulai/selesai, durasi window, `windowId`, `windowStartedAt`/`windowEndsAt` UTC → XG-18/XG-28 setelah desain pengganti tervalidasi; tidak ada nilai yang sah diambil dari template monolitik
+> - owner actor id, approver/witness, saksi fisik, operator teknis, mesin target, bukti perbandingan hardware → evidence fields pada gate XG terkait
 
 Saya menyetujui:
 
@@ -207,6 +203,8 @@ Saya menyetujui:
 - [ ] Window dibatalkan bila writer masih aktif, drill gagal, artifact mismatch, invariant violation, listrik/UPS tidak stabil, atau waktu tersisa tidak cukup menurut rencana pengganti.
 
 ### D3 — Signing key custody
+
+> **VOID untuk migration — non-executable.** Migration signing-key custody diratifikasi hanya pada XG-25 worksheet R4; field fingerprint/custody di bawah tidak boleh dipakai sebagai evidence migration. Yang boleh berjalan hanya backup-key custody rutin non-migration sesuai `docs/runbooks/backup-key-custody.md` — kontrol operasional, bukan keputusan migration.
 
 Dua pola yang dapat dijalankan pada HEAD perlu dipahami sebelum memilih:
 
@@ -254,6 +252,8 @@ Catatan owner: `________________________________________________`
 
 ### D6 — USB rotation dan drill fisik
 
+> **Dua-layer — migration VOID, rutin non-migration.** Bagian migration evidence/backup/rehearsal (XG-17/XG-23/XG-27) tidak diisi di annex ini. Hanya jadwal rotasi USB harian dan drill rutin di luar window migration yang boleh dicatat sebagai kontrol operasional non-migration; itu bukan keputusan migration dan tidak membuka freeze/cutover/GO.
+
 USB-A dibawa oleh: `________________________________` ke `________________________________`  
 USB-B dibawa oleh: `________________________________` ke `________________________________`  
 Backup custodian cadangan: `________________________________`  
@@ -279,7 +279,9 @@ Saya menyetujui:
 - [ ] Setelah backup interruption/crash, backup root tidak dianggap bersih sebelum penanggung jawab yang saya tunjuk memeriksa, mengkarantina, merekonsiliasi, dan bila memang diputuskan menghapus orphan plaintext melalui prosedur owner-approved dengan evidence tertulis.
 - [ ] Saya memahami HEAD belum menyediakan prosedur owner-supported untuk restore produksi di mesin cadangan kosong; saya tidak mengklaim disaster recovery mesin cadangan siap tanpa lane validasi terpisah.
 
-### Tanda tangan
+### Tanda tangan — hanya untuk residue non-migration
+
+Tanda tangan di bawah, bila annex legacy ini dipakai, hanya mengikat keputusan non-migration yang memang masih relevan seperti D4/D5 atau kontrol operasional rutin D6. Tanda tangan ini **tidak** meratifikasi migration gate mana pun, tidak written unfreeze, bukan approval implementation, dan bukan production GO. Migration ratification harus ditandatangani pada worksheet R4.
 
 Owner nama lengkap: `________________________________`  
 Tanda tangan owner: `________________________________`  
@@ -293,11 +295,11 @@ Operator teknis nama lengkap: `________________________________`
 Tanda tangan operator: `________________________________`  
 Tanggal/jam: `________________________________`
 
-## 4. Cara menjadwalkan window setelah keputusan D2
+## 4. Cara menjadwalkan window setelah gate XG-18/XG-27/XG-28
 
-> **superseded / pending-r2-program:** prosedur di section ini hanya template historis untuk chain monolitik. Tidak ada window produksi yang boleh dijadwalkan sampai D2 baru memilih arsitektur pengganti yang evidence-backed.
+> **superseded / pending-r2-program:** prosedur di section ini hanya template historis untuk chain monolitik. Tidak ada window produksi yang boleh dijadwalkan sampai cutoff/budget dinilai pada XG-18, rehearsal production-copy PASS pada XG-27, dan owner secara terpisah memilih GO pada XG-28.
 
-- [ ] Pastikan keputusan arsitektur D2 program-r2 sudah dipilih tertulis terlebih dahulu: archive-cutoff, chunked/streaming full migration, atau tunda. Untuk chain monolitik current, jangan mengisi durasi/jam sama sekali.
+- [ ] Pastikan routing migration canonical sudah diputus pada worksheet R4: unfreeze/implementation gates yang relevan, budget cutoff pada XG-18, rehearsal PASS pada XG-27, dan final GO pada XG-28. Untuk chain monolitik current, jangan mengisi durasi/jam sama sekali.
 - [ ] Pilih malam atau hari quiet saat toko benar-benar tutup hanya setelah runbook pengganti sah ada. Jangan memilih jam yang masih mungkin ada transaksi, update OS, restore job, atau backup writer lain.
 - [ ] Jangan menurunkan durasi dari evidence monolitik lama. Realistic 3k sekitar 11,5 menit dan strict-linear 100k 84,075 menit sekarang hanya evidence historis; scaling curve membuktikan chain current gagal sebelum skala produksi.
 - [ ] Angka minimum **60 menit** pada rencana lama bukan floor yang sah untuk production. Window final hanya boleh diturunkan dari measurement desain pengganti yang tervalidasi.
@@ -390,7 +392,7 @@ Bahasa sederhananya: **mesin cadangan belum boleh dianggap siap menyelamatkan to
 
 > **superseded / pending-r2-program untuk execution monolitik:** item backup/key/drill masih berguna sebagai kontrol umum, tetapi checklist migration EM-6..EM-10 di bawah tidak boleh dijalankan sebagai persiapan production window monolitik.
 
-- [ ] Semua keputusan D1–D6 sudah ditandatangani.
+- [ ] Semua owner gate R4 yang menjadi precondition window sudah diratifikasi pada worksheet canonical XG-01..XG-28; residue non-migration yang memang masih dipakai terdokumentasi terpisah dan tidak dipakai sebagai ratification migration.
 - [ ] `docs/ops/exact-money-production-migration-runbook.md` dibaca operator teknis, bukan hanya owner.
 - [ ] Implementation identity diverifikasi oleh operator sesuai runbook bagian 1. Command yang dipakai runbook adalah:
 
@@ -415,7 +417,7 @@ if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invali
 - [ ] Backup protected harian terbaru dibuat dan verify memuat `verification.result = pass`.
 - [ ] Rotasi USB-A dan USB-B dilakukan lewat `scripts\ops\usb-rotate.cmd`; keduanya PASS dan checksum USB valid.
 - [ ] Dua recovery copies terpisah sudah tercatat di custody attestation.
-- [ ] Signing key active sudah disiapkan melalui lane `docs/runbooks/backup-key-custody.md`; fingerprint public non-secret dicatat di lembar D3.
+- [ ] Signing key active sudah disiapkan melalui lane `docs/runbooks/backup-key-custody.md`; fingerprint public non-secret dicatat pada custody evidence yang diratifikasi di XG-25 worksheet R4, bukan lembar legacy D3.
 - [ ] File input EM-8 yang diminta runbook (`em8-policy-mappings.json` dan `em8-approval-transitions.json`) sudah disiapkan operator dan disetujui owner.
 - [ ] Drill adapter `exact-money-drill-adapter.mjs` sudah disiapkan operator persis dari Appendix A migration runbook.
 - [ ] Power-loss hardware drill fisik sudah PASS.
@@ -464,7 +466,7 @@ scripts/ops/preflight-check.cmd --db $Db --ops-root $Ops --backup-root $BackupRo
 
 - [ ] Owner sendiri atau orang yang disebut di D3 memasang `KASIR-KEY`.
 - [ ] Operator mengikuti `docs/runbooks/backup-key-custody.md` untuk export signing key melalui `src/backup/cli.ts` bila export memang diperlukan pada window ini.
-- [ ] Fingerprint public key active dibaca ulang dari custody/catalog independent dan dicocokkan dengan lembar D3.
+- [ ] Fingerprint public key active dibaca ulang dari custody/catalog independent dan dicocokkan dengan custody evidence XG-25, bukan lembar legacy D3.
 - [ ] Tidak ada key yang disalin ke repo, artifact root, backup root, chat, screenshot, atau cloud notes.
 
 ### 7.5 Evidence dan migration berurutan
@@ -521,7 +523,7 @@ scripts/ops/post-migration-smoke.cmd --db $Db --report (Join-Path $Ops "post-mig
 STOP segera bila salah satu terjadi:
 
 - [ ] Owner/operator mencoba memakai chain monolitik EM-6..EM-10 untuk produksi; itu superseded / pending-r2-program.
-- [ ] Owner belum menandatangani D1–D6 yang masih berlaku dan keputusan arsitektur D2 program-r2.
+- [ ] Owner belum meratifikasi gate XG-01..XG-28 yang menjadi precondition window pada worksheet R4; legacy D1–D6 tidak boleh dipakai sebagai pengganti.
 - [ ] Implementation surface berbeda dari baseline runbook.
 - [ ] Node bukan 26.x atau `npm run verify` gagal pada mesin migration.
 - [ ] Preflight memuat satu pun `FAIL`.

@@ -367,7 +367,7 @@ Script memeriksa integrity database drill, batch committed tetap utuh, batch in-
 
 ### 9.5 Hardware restore drill di mesin cadangan — status HEAD
 
-Owner decision packet D6 memang menandai kebutuhan hardware/restore drill fisik. Pada HEAD ini, yang tersedia untuk owner adalah:
+Owner decision packet legacy D6 memang menandai kebutuhan hardware/restore drill fisik; pada routing R4 bagian migration evidence/backup/rehearsal-nya dipetakan ke XG-17/XG-23/XG-27 pada worksheet R4, sedangkan drill rutin di section ini tetap kontrol operasional non-migration. Pada HEAD ini, yang tersedia untuk owner adalah:
 
 1. restore drill scratch-only pada mesin yang memiliki control-plane database, catalog, signing custody, dan recovery key yang cocok;
 2. power-loss hardware drill pada database drill terpisah;
@@ -507,7 +507,7 @@ Dokumen ini sengaja tidak mengulang audit sebagai klaim current tanpa verifikasi
 - `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` — media floor owner: disk internal, rotasi minimal dua USB khusus, dan copy offline/offsite; RPO copy offline/offsite maksimal 24 jam/close-of-business.
 - `docs/runbooks/backup-key-custody.md` — satu-satunya referensi untuk recovery key, signing key, custody copies, rotation, retirement, compromise, dan owner death/unavailability.
 - `docs/runbooks/owner-migration-automation.md` — penggunaan owner-facing `usb-rotate.cmd` dan `power-loss-drill.cmd`.
-- `docs/ops/owner-decision-packet-2026-12.md` — D6 menandai USB rotation dan hardware/power drill fisik sebagai keputusan/gate owner; runbook ini mengisi jadwal operasional yang dapat dijalankan pada HEAD tanpa mengklaim spare-machine restore yang belum ada.
+- `docs/ops/owner-decision-packet-2026-12.md` — packet penjelas canonical R4. Legacy D6 dibaca dua-layer: bagian migration evidence/backup/rehearsal dirutekan ke XG-17/XG-23/XG-27 pada `docs/reviews/owner-packet-r4-2026-12.md`, sedangkan USB rotation dan hardware/power drill rutin tetap kontrol operasional non-migration yang diisi runbook ini tanpa membuka freeze/implementation/cutover/GO.
 - `docs/reviews/backup-restore-e2e-audit-2026-12.md` — audit historis terhadap backup/restore, corruption rejection, USB rotation, dan gap external-byte portability.
 - `docs/reviews/legacy-restore-ui-validation-2026-12.md` — validasi historis permukaan operator legacy restore. Dokumen ini tidak menganggap gap lama otomatis sudah tertutup; karena itu prosedur owner tetap memakai CLI/script yang terbukti ada di HEAD dan membaca JSON/exact outcome, bukan asumsi UI atau exit code semata.
 

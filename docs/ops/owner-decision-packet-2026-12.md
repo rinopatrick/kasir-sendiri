@@ -3,6 +3,24 @@
 > **Status R4: canonical owner-gate packet; implementation freeze tetap tertutup; bukan owner approval; bukan klaim implementation-ready; bukan production GO.**
 >
 > Canonical gate index untuk program migration sekarang adalah **XG-01..XG-28** dari `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` §6. Worksheet isian owner yang sah untuk round R4 adalah `docs/reviews/owner-packet-r4-2026-12.md`. Dokumen ini menjelaskan index, sumber, pemetaan legacy, dan konsekuensi gate; **tidak mengisi jawaban owner**.
+>
+> **Post-merge semantic caveat:** XG-01..XG-28 adalah owner-decision surface canonical, bukan artifact registry lengkap dan bukan bukti bahwa semua technical contract sudah implementable. Owner dapat memilih policy atau meratifikasi evidence, tetapi cross-design contract, artifact registry, dan amendment R4 dapat menambah technical precondition yang tetap blocking walau owner memilih opsi “setuju”. Bila ada ketidakcocokan, implementer tidak boleh memilih interpretasi; lane fail closed sampai amendment/versioned contract jelas.
+>
+> **EM7+ supplemental gates:** index XG-01..XG-28 canonical tetapi **incomplete untuk implementation dispatch** — integrated EM7+ surface memuat supplemental owner gates di luar XG-01..XG-28 yang sengaja tidak diputuskan/dinomori di packet ini. Supplemental gates itu hanya dapat masuk lewat owner-packet amendment/canonical register versioned; tidak ada lane dispatch, termasuk lane 23/EM7+, yang boleh menganggap packet/worksheet round ini otorisasi lengkap.
+
+**Pemetaan supplemental EM7+ adjudications (undecided — bukan keputusan):** tabel ini mencegah dead-end tanpa memutuskan apa pun. Overlap XG hanya konteks, bukan jawaban. Setiap item menunggu owner-packet amendment versioned `EM7+ supplemental gates` (forthcoming; belum ada sebagai dokumen; bukan worksheet/packet round ini).
+
+| Supplemental owner adjudication | Overlap konteks XG (bukan keputusan) | Routing canonical |
+|---|---|---|
+| shadow-target/blue-green architecture | XG-18/XG-28 konteks cutover | amendment `EM7+ supplemental gates` forthcoming — undecided |
+| evidence cadence | XG-05/XG-06 konteks evidence operasional | amendment forthcoming — undecided |
+| artifact/format names | XG-26 konteks artifact inventory | amendment forthcoming — undecided |
+| schema/publication strategy | XG-22/XG-26 konteks artifact/authorization | amendment forthcoming — undecided |
+| direct in-place fallback | XG-18/XG-28 konteks fallback/GO | amendment forthcoming — undecided |
+| downtime/multi-window policy | XG-18/XG-27/XG-28 konteks window | amendment forthcoming — undecided |
+| EM6 staging/lineage retention | XG-06 konteks retention EM6 | amendment forthcoming — undecided |
+>
+> **Completeness konservatif:** machine-checkable sekarang terbatas pada struktur/kekosongan closure fields, status checkbox, dan conformance enum pada worksheet. Artifact registry R4 final, disposition ADV-01..ADV-19, supplemental EM7+ gates, dan keberadaan evidence nyata tetap pending; tidak ada bagian packet ini yang mengklaim sebaliknya.
 
 ## 0. Authority dan aturan pakai
 
@@ -11,8 +29,9 @@ Precedence yang dipakai packet ini:
 1. Owner decision tertulis dan program R2 berada di atas semua dokumen desain.
 2. `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` adalah cross-design authority untuk vocabulary, artifact boundary, sequencing, dan canonical gate routing XG-01..XG-28.
 3. Detail internal workstream mengikuti dokumen desain authoritative masing-masing selama tidak bertentangan dengan reconciliation contract.
-4. Lane prompt adalah dispatch instruction, bukan semantic authority kedua.
-5. Tidak ada bagian packet ini yang membuka freeze, memilih opsi owner, atau memberi production GO.
+4. Lane prompt adalah dispatch instruction, bukan semantic authority kedua. Nomor lane saja ambiguous; referensi packet/worksheet harus memakai exact filename. Untuk lane lama yang sudah ada, exact filenames adalah `lane-prompts/post-migration/18-em6-streaming-fix.md`, `lane-prompts/post-migration/19-cutoff-security-implementation.md`, `lane-prompts/post-migration/19-federated-reporting-bridge.md`, `lane-prompts/post-migration/20-archive-boundary-baseline.md`, dan `lane-prompts/post-migration/21-copy-forward-engine.md`. Dua prompt berawalan `19` adalah lane berbeda; shorthand `lane 19` dilarang.
+5. Lane contract/amendment yang belum merged tidak menjadi semantic authority hanya karena disebut di packet ini. Bila kemudian merged, referensikan exact document/path/version-nya.
+6. Tidak ada bagian packet ini yang membuka freeze, memilih opsi owner, atau memberi production GO.
 
 Aturan pengisian:
 
@@ -40,7 +59,7 @@ Archive-cutoff berarti data lama disegel sebagai arsip read-only, sedangkan data
 
 | ID | Kelas | Keputusan/gate canonical | Blocking stage | Sumber authoritative |
 |---|---|---|---|---|
-| XG-01 | OWNER | Pembukaan freeze implementation dan sequencing tertulis untuk setiap lane WS-01/WS-02/WS-03b/c/WS-03d/WS-03e. | dispatch | lane prompts 18/19/20/21; program R2 |
+| XG-01 | OWNER | Pembukaan freeze implementation dan sequencing tertulis untuk setiap lane WS-01/WS-02/WS-03b/c/WS-03d/WS-03e. | dispatch | exact lane prompts `18-em6-streaming-fix.md`, `19-cutoff-security-implementation.md`, `19-federated-reporting-bridge.md`, `20-archive-boundary-baseline.md`, `21-copy-forward-engine.md`; program R2 |
 | XG-02 | OWNER | WS-01 approval: unified exact moving-average cost, freeze dibuka sempit, rehearsal/runbook exact-money diulang. | dispatch | WS-01 §2/§3 |
 | XG-03 | IMPL-GATE | WS-01 streaming/count/hash/accessor contract selesai/terratifikasi sebelum coding WS-02. | implementation | EM6 R3-08; WS-01 §12.1 amended |
 | XG-04 | OWNER | Ratifikasi EM6 R3: initial scan-validation checksum, persistent fence/writer-stop boundary, sidecar/trust chain, WS-01 coupling; dispatch WS-02. | dispatch | EM6 amendments G-R3-A/B |
@@ -65,7 +84,7 @@ Archive-cutoff berarti data lama disegel sebagai arsip read-only, sedangkan data
 | XG-23 | OWNER+OP-EVIDENCE | CAS/backup operational acceptance: replication quorum, degraded policy, verification interval, owner-chosen restore window, drill evidence. | rehearsal | federated OG-FB-07 |
 | XG-24 | OWNER | Product/UI provenance labels/copy acceptance bila UI masuk scope. | GO | federated OG-FB-08 |
 | XG-25 | OP-EVIDENCE | Signing key custody, trusted fingerprint external, witness transcript, key epoch monotonicity/rotation/compromise evidence. | cutover | boundary trust bundle ABR2-09 |
-| XG-26 | IMPL-GATE | Artifact upstream implementation-complete: boundary candidate, baseline/oracle, copy partition/lineage/ordinal, projection contract, EM6 streaming compatibility. Fixture boleh dulu; production artifact sesuai sequencing cross-design. | implementation | lane prompts 19/20/21; matrix §3 |
+| XG-26 | IMPL-GATE | Artifact upstream implementation-complete: boundary candidate, baseline/oracle, copy partition/lineage/ordinal, projection contract, EM6 streaming compatibility, plus artifact families yang diwajibkan artifact registry/cross-design amendment. Fixture boleh dulu; production artifact sesuai sequencing cross-design. | implementation | exact lane prompts `19-cutoff-security-implementation.md`, `19-federated-reporting-bridge.md`, `20-archive-boundary-baseline.md`, `21-copy-forward-engine.md`; matrix §3 |
 | XG-27 | PROD-GATE | WS-04 rehearsal production-copy lengkap: scale/memory/disk/crash/final-lock/bridge/EM6/chain evidence. | rehearsal | program R2; semua lane acceptance |
 | XG-28 | PROD-GATE+OWNER | Production migration/cutover GO. Hanya owner/program decision setelah XG-01..XG-27 relevan terpenuhi. Tidak ada lane yang boleh mengklaim GO. | GO | program R2; EM6 G-R3-F |
 
@@ -80,7 +99,18 @@ Legacy D2a–D2d tidak lagi menjadi index terpisah. Jangan menandatangani worksh
 | D2c — izin unfreeze blocker | **XG-01** untuk pembukaan freeze per lane; **XG-02/XG-03** untuk WS-01; **XG-04** untuk WS-02 | Izin harus sempit per lane. Worksheet lama yang hanya menyebut WS-01/WS-02 tidak cukup untuk WS-03b/c/d/e. Tidak ada implementation sebelum written unfreeze exact. |
 | D2d — target kalender | **XG-18** untuk budget/threshold; **XG-27** untuk rehearsal proof; **XG-28** untuk final GO/cutover | Target kalender tidak boleh diisi sebelum evidence rehearsal. XG-28 tetap keputusan final terpisah. |
 
-Legacy D1/D3/D6 terpetakan sebagai berikut: trust boundary dan signing custody masuk **XG-25**; copy/evidence retention, USB/backup posture, dan drill fisik masuk **XG-17/XG-23/XG-27** sepanjang terkait migration evidence. Legacy D4 WhatsApp dan D5 POS draft bukan gate migration XG; keduanya tidak diratifikasi oleh worksheet R4 dan bila masih perlu keputusan produk harus memakai packet terpisah.
+Legacy D1–D6 harus dibaca sebagai **dua layer**, bukan satu formulir migration aktif:
+
+| Legacy surface | Migration routing canonical | Non-migration residue yang masih boleh relevan |
+|---|---|---|
+| D1 trust boundary | Migration signing/trust evidence masuk **XG-25**; bukan owner approval implementation. | Residual host-risk operasional tetap kontrol keamanan harian, tetapi tidak menjadi migration gate terpisah. |
+| D2/D2a–D2d migration architecture/cutoff/unfreeze/calendar | Seluruhnya masuk **XG-01..XG-04, XG-18, XG-21/XG-24, XG-27, XG-28** sesuai tabel di atas. | Tidak ada residue migration yang sah di formulir lama. |
+| D3 signing key custody | Migration production signing/custody masuk **XG-25**. | Backup-key custody rutin tetap mengikuti runbook backup operasional, tetapi tidak membuka migration/cutover. |
+| D4 WhatsApp | Bukan gate migration XG. | Bila masih relevan, ia adalah keputusan produk/operasional non-migration terpisah. |
+| D5 POS draft | Bukan gate migration XG. | Bila masih relevan, ia adalah keputusan produk/security non-migration terpisah. |
+| D6 USB rotation/drill/cleanup | Bagian migration evidence/backup/rehearsal masuk **XG-17/XG-23/XG-27**. | Rotasi USB dan drill rutin non-migration tetap dapat berlaku sebagai kontrol operasional, tetapi tidak membuka freeze/implementation/GO. |
+
+Dengan model ini, referensi lama ke “packet D1–D6” tidak menjadi dead-end: pembaca harus memetakan bagian migration ke XG canonical dan hanya memakai residue non-migration pada konteks operasionalnya. Worksheet legacy tetap bukan surface ratification migration.
 
 ## 4. Copy-forward owner decisions 1–12 yang diteruskan
 
@@ -136,7 +166,7 @@ Keputusan tambahan yang harus terlihat dalam isian XG-04/XG-06/XG-07:
 
 ## 7. Boundary ODG-COST/RET/OPN/CASH/FRD/CLR yang diteruskan
 
-Enam boundary gate ini wajib mempunyai decision reference, decision digest, chosen option, artifact refs, dan witness transcript sebelum production boundary manifest signed.
+Enam boundary gate ini wajib mempunyai closure fields machine-checkable minimum: `boundaryClosureVersion`, `chosenOptionId`, `decisionRef`, `decisionDigestSha256`, `artifactRefs`, `artifactDigestsSha256`, `witnessTranscriptId`, `evidenceEnvironment`, `closureState`, `closureEvidenceComplete`, `blockingExceptions`, dan `closedAtUtc`. Field tersebut adalah extraction contract owner worksheet, bukan implementasi database/schema final. Production boundary manifest signed tetap membutuhkan artifact/schema authoritative dari cross-design registry; worksheet tidak menciptakan artifact itu.
 
 | Boundary gate | Canonical XG | Inti pilihan |
 |---|---|---|
@@ -146,6 +176,8 @@ Enam boundary gate ini wajib mempunyai decision reference, decision digest, chos
 | ODG-CASH-01 | XG-11 | Close/reconcile stale/open sessions, copy full atomic group, session-grain signed baseline, atau quarantine/no-go. |
 | ODG-FRD-01 | XG-12 | Final complete scan-to-`H`, archive tail unscanned quarantined, atau federated post-cutover scan equivalence. |
 | ODG-CLR-01 | XG-13 | Settle/reconcile tail, signed unresolved-lot baseline FIFO, copy supplemental settlement rows, atau owner exception/quarantine. |
+
+Catatan lexical penting: `H0` pada opname adalah movement highwater/ordinal domain opname — posisi dalam movement ordering pada saat count/session itu, **bukan waktu fisik** dan bukan freeze boundary `H`. Cross-design memakai `H={H_T}` sebagai typed vector per table/domain, bukan satu scalar global. Sampai amendment R4/state machine exact untuk open sessions/opname merged, opsi XG-10..XG-13 hanya memilih disposition policy dan evidence acceptance; opsi itu tidak mengotorisasi implementer membangun state machine lintas-cutoff menurut interpretasi sendiri.
 
 ## 8. Urutan non-circular yang tidak boleh dilompati
 
@@ -162,6 +194,8 @@ Ringkasan dari cross-design authority:
 9. Production migration GO tetap keputusan owner/program pada XG-28; tidak ada lane yang mengklaim GO sendiri.
 
 Fixture/contract oracle boleh dibangun sebelum upstream artifact nyata hanya bila owner freeze lane terkait dibuka. Output fixture bukan production artifact, bukan production seal, dan tidak boleh dipakai untuk production signing.
+
+Untuk XG-26, inventory minimum meliputi boundary candidate/manifest, baseline artifact typed, membership oracle rows, selection matrix, row partition manifest, movement ordinal manifest, logical lineage companion, control export, dan EM6 evidence package. Cross-design adversarial/R4 amendment dapat mewajibkan artifact families tambahan seperti WS-01 cost reconstruction proof, movement-ordering proof, resolver inventory, mutable matrix, key-highwater/idempotency registry, schema inventory, attachment manifest, finalization journal, scale profile, dependency graph, dan copy/closure plan. Daftar final yang machine-checkable adalah artifact registry/amendment yang merged; owner worksheet bukan registry itu dan tidak boleh dipakai menyatakan artifact ada sebelum evidence nyata.
 
 ## 9. Cara membaca worksheet R4
 

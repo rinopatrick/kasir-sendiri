@@ -462,8 +462,6 @@ Gunakan form ini apa adanya atau salin ke lembar cetak. Satu form per rehearsal 
 |---|---|
 | Rehearsal ID |  |
 | Owner decision reference |  |
-| `canonicalDecisionRef` XG/amendment |  |
-| `canonicalDecisionDigestSha256` |  |
 | `decisionClosureVersion` | `xg-decision-closure-v2` atau amendment later |
 | Tanggal/jam keputusan |  |
 | Tujuan copy |  |
@@ -485,26 +483,26 @@ Gunakan form ini apa adanya atau salin ke lembar cetak. Satu form per rehearsal 
 | Orphan reconciliation owner/operator |  |
 | Incident contact order |  |
 
-Per-binding canonical decision matrix — satu row per parent exact; wajib valid semua sebelum copy. Satu form tidak boleh memakai satu digest untuk parent berbeda.
+Per-binding canonical decision matrix — satu row per parent exact; wajib valid semua sebelum copy. Satu form tidak boleh memakai satu digest untuk parent berbeda. Tidak ada singular top-level `canonicalDecisionRef`/`canonicalDecisionDigestSha256`; matrix ini adalah satu-satunya representation parent binding pada form.
 
-| bindingId | parent canonicalDecisionRef | parent canonicalDecisionDigestSha256 | closureState parent |
-|---|---|---|---|
-| `PCG-G0-01` | `XG-S04-OPEN` |  |  |
-| `PCG-G0-02` | `XG-S04-ROSTER-ABORT` |  |  |
-| `PCG-G0-03` | `XG-16` |  |  |
-| `PCG-G0-03` | `XG-17` |  |  |
-| `PCG-G0-04` | `XG-S04-COPY-SCOPE` |  |  |
-| `PCG-G0-05` | `XG-17` |  |  |
-| `PCG-G0-06` | `XG-16` |  |  |
-| `PCG-G0-07` | `XG-17` |  |  |
-| `PCG-G0-08` | `XG-17` |  |  |
-| `PCG-G0-08` | `XG-23` |  |  |
-| `PCG-G0-09` | `XG-S04-ROSTER-ABORT` |  |  |
-| `PCG-G0-10` | `XG-S04-ROSTER-ABORT` |  |  |
-| `PCG-G0-11` | `PCG-RULE-AI-DATA-HANDLING` |  |  |
-| `PCG-G0-12` | `PCG-RULE-DEVIATION-AMENDMENT` |  |  |
+| bindingId | parentRefType | parentRef | parentBindingType | parentBindingValue | parentState |
+|---|---|---|---|---|---|
+| `PCG-G0-01` | `XG_DECISION` | `XG-S04-OPEN` |  |  |  |
+| `PCG-G0-02` | `XG_DECISION` | `XG-S04-ROSTER-ABORT` |  |  |  |
+| `PCG-G0-03` | `XG_DECISION` | `XG-16` |  |  |  |
+| `PCG-G0-03` | `XG_DECISION` | `XG-17` |  |  |  |
+| `PCG-G0-04` | `XG_DECISION` | `XG-S04-COPY-SCOPE` |  |  |  |
+| `PCG-G0-05` | `XG_DECISION` | `XG-17` |  |  |  |
+| `PCG-G0-06` | `XG_DECISION` | `XG-16` |  |  |  |
+| `PCG-G0-07` | `XG_DECISION` | `XG-17` |  |  |  |
+| `PCG-G0-08` | `XG_DECISION` | `XG-17` |  |  |  |
+| `PCG-G0-08` | `XG_DECISION` | `XG-23` |  |  |  |
+| `PCG-G0-09` | `XG_DECISION` | `XG-S04-ROSTER-ABORT` |  |  |  |
+| `PCG-G0-10` | `XG_DECISION` | `XG-S04-ROSTER-ABORT` |  |  |  |
+| `PCG-G0-11` | `NON_DECISION_RULE` | `PCG-RULE-AI-DATA-HANDLING` |  |  |  |
+| `PCG-G0-12` | `NON_DECISION_RULE` | `PCG-RULE-DEVIATION-AMENDMENT` |  |  |  |
 
-Untuk parent `XG-*`, digest kolom diisi dari closure object parent exact. `PCG-RULE-*` adalah non-decision governance/amendment rule resolvable pada register, bukan owner choice; valid digest behavior exact: `PCG-RULE-AI-DATA-HANDLING` memakai `NOT_APPLICABLE-NON-DECISION` setelah owner acknowledgement pada form ini, sedangkan `PCG-RULE-DEVIATION-AMENDMENT` memakai `NOT_APPLICABLE-NO-DEVIATION` bila tidak ada deviasi atau digest amendment versioned bila ada deviasi. Rule tidak boleh dipakai melemahkan XG.
+Type union exact pada matrix: `parentRefType` hanya `XG_DECISION` atau `NON_DECISION_RULE`. `parentBindingType`/`parentBindingValue` final valid hanya salah satu pasangan berikut: `XG_DECISION_DIGEST_SHA256` + lowercase hex SHA-256 64 karakter dari field `decisionDigestSha256` pada closure parent exact; `NON_DECISION_RULE_NULL` + exact token `null` setelah owner acknowledgement pada form ini; `NO_DEVIATION_NULL` + exact token `null` bila tidak ada deviasi; atau `AMENDMENT_DECISION_DIGEST_SHA256` + lowercase hex SHA-256 64 karakter dari field `decisionDigestSha256` pada closure amendment versioned bila ada deviasi. Relasi exact: row `XG_DECISION` hanya boleh memakai `XG_DECISION_DIGEST_SHA256` dan copy tidak valid kecuali `parentState=CLOSED`; row `PCG-G0-11` hanya boleh memakai `NON_DECISION_RULE_NULL` dengan `parentState=NOT_APPLICABLE_NON_DECISION`; row `PCG-G0-12` memakai `NO_DEVIATION_NULL` dengan `parentState=NOT_APPLICABLE_NON_DECISION` atau `AMENDMENT_DECISION_DIGEST_SHA256` dengan `parentState=CLOSED` atas amendment closure. Blank berarti belum diisi dan form belum valid; string `NOT_APPLICABLE-*` atau sentinel non-hex lain dilarang dalam kolom value. `parentState` memakai `CLOSED`, `OPEN`, `BLOCKED`, atau `NOT_APPLICABLE_NON_DECISION`. Rule tidak boleh dipakai melemahkan XG.
 
 Personnel approved:
 

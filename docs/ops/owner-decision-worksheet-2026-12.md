@@ -398,8 +398,6 @@ Rehearsal harus menunjukkan:
 
 **Perkiraan bulan target, bukan tanggal exact:** `VOID — jangan diisi`
 
-**Tanggal exact migrasi:** tulis `BELUM ADA` sampai rehearsal PASS.
-
 **Tanggal exact migrasi:** `VOID — jangan diisi`
 
 **Batas waktu toko tutup/freeze yang masih dapat diterima owner, bila sudah tahu:**
@@ -654,6 +652,10 @@ Validasi software menemukan dua sisa masalah:
 ---
 
 # Arsip migration VOID — non-executable
+
+## OP-D6 — VOID migration archive
+
+Bagian migration/cutover/evidence legacy `OP-D6` adalah **VOID — jangan diisi**. Section ini hanya menamai arsip non-executable agar referensi canonical `OP-D6-MIGRATION` resolvable; ia tidak menambah form, checkbox, blank, atau signature path. Residue rutin non-migration tetap hanya pada `OPR-D6-USB-ROUTINE`.
 
 Rows `OP-D1`, `OP-D2`, `OP-D2a–OP-D2d`, `OP-D3`, dan bagian migration/cutover/evidence dari `OP-D6` adalah historical archive **VOID for migration**. Tidak ada ringkasan, checkbox, garis paraf, atau signature path pada worksheet ini yang boleh dimaknai sebagai ratification migration. Migration answers hanya pada `docs/reviews/owner-packet-r4-2026-12.md` melalui rows canonical `owner-decision-register-r1`.
 

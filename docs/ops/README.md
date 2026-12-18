@@ -105,7 +105,7 @@ Index ini menjawab form sah per decision ID. Ia bukan klaim decision/evidence su
 | `OP-D2c` | legacy worksheet historical section `OP-D2c` | VOID — jangan diisi |
 | `OP-D2d` | legacy worksheet historical section `OP-D2d` | VOID — jangan diisi |
 | `OP-D3` | legacy worksheet historical section `OP-D3` | VOID — jangan diisi |
-| `OP-D6-MIGRATION` | legacy worksheet historical section `OP-D6-MIGRATION` | VOID — jangan diisi |
+| `OP-D6-MIGRATION` | `docs/ops/owner-decision-worksheet-2026-12.md` section `OP-D6` | VOID — jangan diisi |
 | `EMX-D1` | ADR source document + register row `EMX-D1` | approved precedent, bukan re-vote |
 | `EMX-D2` | ADR source document + register row `EMX-D2` | approved precedent, bukan re-vote |
 | `EMX-D3` | ADR source document + register row `EMX-D3` | approved precedent, bukan re-vote |

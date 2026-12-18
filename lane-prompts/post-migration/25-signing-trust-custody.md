@@ -2,7 +2,7 @@
 
 Kamu lane implementasi `post-migration-25-signing-trust-custody` untuk repo `kasir-sendiri`. Walaupun berada di folder `post-migration/`, lane ini adalah **pre-migration trust/custody evidence infrastructure lane** untuk XG-25 dan boundary trust bundle. Tugasmu mengimplementasikan machine-checkable evidence contract yang dirancang di `docs/ops/signing-trust-custody-runbook-2026-12.md`: custody catalog, witness transcript, artifact custody ledger, verification report, domain-separated signing/verification, negative drills, dan integration adapters yang dibutuhkan boundary/copy-forward/EM6 evidence.
 
-Lane prompt ini adalah dispatch instruction, bukan semantic authority kedua. Bila prompt ini bertentangan dengan `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` atau design authoritative lain, STOP dan minta amendment.
+Lane prompt ini adalah dispatch instruction, bukan semantic authority kedua. Bila prompt ini bertentangan dengan `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` atau design authoritative lain, STOP dan minta amendment. Integrated adversarial audit WS-03 menunjukkan sequencing/artifact registry/XG closure **belum settled**; downstream boundary/copy integration tetap conditional pada pending R4 amendment/artifact-registry contract. Jangan membaca R3 seolah-olah closure sudah final.
 
 ## PRECONDITION KERAS
 
@@ -10,7 +10,8 @@ Lane prompt ini adalah dispatch instruction, bukan semantic authority kedua. Bil
 2. Wajib sebelum apa pun: jalankan `pwd`, `git remote -v`, `git rev-parse HEAD`, dan pastikan berada di repo/worktree `kasir-sendiri` yang remote-nya `rinopatrick/kasir-sendiri`. Jika repo/path/anchor salah, STOP dan laporkan; jangan self-correct dengan clone/copy.
 3. Baca `AGENTS.md`. Invoke skill lifecycle yang relevan. Implementation wajib TDD red-green-refactor dan tetap serial: maksimal satu writing implementation context; tidak ada parallel write subagent. Review/research subagent hanya read-only bila Patrick mengizinkan.
 4. Baca lengkap sebelum coding:
-   - `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` — cross-design authority, terutama artifact matrix, sequencing §5, XG-15..XG-28;
+   - `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` — cross-design authority sementara, terutama artifact matrix, sequencing §5, XG-15..XG-28;
+   - `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` — adversarial audit terhadap R3: bukan amendment/authority baru, tetapi wajib sebagai dependency warning bahwa sequencing, artifact registry, dan XG closure belum settled sampai R4 amendment/artifact-registry contract owner-approved ada;
    - `docs/ops/signing-trust-custody-runbook-2026-12.md` — contract lane ini;
    - `docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md` terutama section 9 — `archive-cutoff-trust-bundle.v1`, signature payload exact, pipeline verifier;
    - `docs/reviews/archive-boundary-amendments-r2-2026-12.md` ABR2-09;
@@ -57,11 +58,11 @@ Lane ini bukan lane migration execution, bukan lane boundary/copy-forward/EM6 im
 | verification reports | machine-checkable outcome/checks/failure codes | consumer check interfaces/fixtures | independent verifier acceptance in WS-03/WS-04 |
 | negative drills | fixture executable coverage ND-01..ND-30 applicable | approved fixture harness | rehearsal/production evidence freshness |
 
-Fixture/oracle boleh dibangun sebelum upstream artifact nyata. Production-shaped seal tetap STOP sesuai WS-03 §5.2 bila trusted fingerprint/custody/witness evidence nyata belum tersedia.
+Fixture/oracle boleh dibangun sebelum upstream artifact nyata. Production-shaped seal tetap STOP sesuai WS-03 §5.2 bila trusted fingerprint/custody/witness evidence nyata belum tersedia. Lebih keras lagi: karena WS-03 adversarial audit belum ditutup, adapter boundary/copy/federated yang dibangun di lane ini adalah contract fixture/provisional. Ia tidak boleh diklaim production integration atau XG closure sampai pending R4 amendment dan artifact-registry contract owner-approved menyelesaikan schema identity, artifact roles, sequencing, dan closure matrix.
 
 ## WORKSTREAM A — Canonical schemas dan golden vectors
 
-1. Implementasikan schema/type definitions dan strict validators untuk catalog, transcript, artifact custody event, dan verification report sesuai field/invariant runbook.
+1. Implementasikan schema/type definitions dan strict validators untuk catalog, transcript, artifact custody event, dan verification report sesuai implementation-exact nested object contract runbook §5.2A plus property-level normative registry §5.2B, bukan hanya tabel prose §5.4–§5.7.
 2. Implementasikan canonical JSON artifact-class serialization/digest exact `kasir-sendiri-canonical-json-sha256-v1` sesuai WS-03/archive canonicalization contract, termasuk no trailing newline pada byte canonical object dan JSONL LF-only transport framing untuk ledger. Jangan memakai helper exact-money legacy bila tidak representational-compatible; buat adapter explicit atau fail input unsupported.
 3. Implementasikan integer UTC microseconds validation, lowercase hex digest validation, strict canonical base64 Ed25519 validation, bounded labels/strings, enum exact, no unknown critical fields, dan explicit optional/null semantics.
 4. Golden vectors wajib: canonical ordering, Unicode, bigint-safe representation atau rejection exact, absent-vs-null, duplicate keys, malformed digest/base64/time/sequence, trailing newline/whitespace, wrong enum, oversized labels.
@@ -105,21 +106,21 @@ Negative tests: ND-01, ND-02, ND-03, ND-13, ND-14, ND-15, ND-16, ND-29. Regressi
 1. Implementasikan canonical JSONL writer/reader `artifact-custody-event.v1` dengan append-only sequencing, previous digest, event digest, chain head recompute, bounded storage/location/custodian labels, locator digest support, native evidence refs.
 2. Implementasikan custody verifier untuk critical production actions dan fixture tagged-absent behavior.
 3. Implementasikan relocation workflow evidence helper: pre-copy digest/byte count, destination verify, sidecar completeness, custody event, native relocation ref, source disposition pending owner/policy. Jangan implement generic file-copy production engine di lane ini bila itu milik copy-forward/EM6; lane ini menyediakan evidence contract/helper sempit.
-4. Implementasikan backup/replicate/restore-verify event validation dan owner policy threshold binding. Threshold exact tetap input policy; jangan memilih angka owner.
-5. Implementasikan destruction evidence validation: before artifact digest/byte size, owner approval, method enum/controlled text, actor/witness, residual scan summary, exceptions, closure. Untuk private-key copies, validator menolak private-key hash/bytes dan hanya menerima public fingerprint/copy label.
+4. Implementasikan backup/restore-verify event validation dan owner policy threshold binding. Threshold exact tetap input policy; jangan memilih angka owner. `replicate` bukan artifact action v1.
+5. Implementasikan destruction evidence validation: before artifact digest/byte size, owner approval, method enum/controlled text, actor/witness, residual scan summary, exceptions, closure. Canonical private-key-copy representation fixed: private-key copies **dikecualikan** dari `artifact-custody-event.v1`; validator artifact-event harus reject key-copy references, private-key hash/bytes, dan public fingerprint yang disalahgunakan sebagai content digest. Key-copy movement/backup/destruction hanya valid melalui transcript `subject.kind:"signing-key"` plus `copyLabel` dan update `custodyCopies[]` catalog.
 6. Implementasikan adapter/reference validation untuk `em6-relocation-event/v1` fixture: event dapat direferensikan by digest; tidak mengubah schema EM6.
 
-Negative tests: ND-18..ND-22 dan artifact fork/content mismatch/sidecar missing/native ref mismatch. Positive tests: create→verify→seal→relocate→backup→restore-verify→approve-destruction→destroy chain pada fixture artifact.
+Negative tests: ND-18..ND-22 dan artifact fork/content mismatch/sidecar missing/native ref mismatch. Positive tests: create→verify→relocate→backup→restore-verify→approve-destruction→destroy chain pada fixture artifact. `seal` adalah signing/boundary ceremony concern, bukan artifact-custody action v1.
 
 ## WORKSTREAM F — Verification report dan independent verifier
 
 1. Implementasikan report builder/parser/validator dengan outcome exact, machine-readable failure codes, trusted fingerprint source class, catalog/trust bundle digests, verifier identity/version, checks, negative drill refs, digest, optional signature.
-2. Implementasikan independent verifier pipeline yang menjalankan check ordering konseptual runbook §7.4. Pipeline harus modular agar consumer semantic checks boundary/copy/EM6 dapat dimasukkan sebagai evidence inputs, bukan diimplementasikan ulang di lane ini.
+2. Implementasikan independent verifier pipeline yang menjalankan check ordering konseptual runbook §7.4, tetapi serialize `checks[]` dalam canonical registry order §5.2B.3. Pipeline harus modular agar consumer semantic checks boundary/copy/EM6 dapat dimasukkan sebagai evidence inputs, bukan diimplementasikan ulang di lane ini.
 3. Implementasikan trusted fingerprint source validation dengan enum exact runbook: hanya `owner-controlled-custody-record`, `write-protected-catalog`, `offsite-catalog`, atau `owner-controlled-other-approved` yang production-valid; `owner-controlled-other-approved` wajib owner decision ref/digest; source `artifact-root`, `database-under-verify`, unknown source, atau missing capture transcript tidak boleh pass untuk production/rehearsal production-shaped.
-4. Implementasikan quorum/aggregation yang fail-closed: satu critical check fail membuat outcome `fail-closed` atau `quarantined`, tidak pernah `pass`.
-5. Implementasikan stable failure codes agar operator dapat membedakan schema invalid, content mismatch, trust source invalid, epoch invalid, witness invalid, custody chain invalid, policy missing, drill stale, dan secret scan positive.
+4. Implementasikan aggregation yang fail-closed dan deterministic sesuai runbook: outcome `pass` tidak pernah membawa failure reason; critical failure tidak pernah downgrade menjadi `pass`/`quarantined` sembarangan.
+5. Implementasikan stable failure-code registry exact runbook §5.2A.6/§5.2B.3, bukan kategori loose. Literal v1 wajib: `XG25_SCHEMA_INVALID`, `XG25_DIGEST_MISMATCH`, `XG25_TRUST_SOURCE_INVALID`, `XG25_FINGERPRINT_MISMATCH`, `XG25_EPOCH_INVALID`, `XG25_EPOCH_MONOTONICITY_FAIL`, `XG25_ENVIRONMENT_MISMATCH`, `XG25_WITNESS_INVALID`, `XG25_OWNER_DECISION_MISSING`, `XG25_OWNER_DECISION_INVALID`, `XG25_CATALOG_CHAIN_FAIL`, `XG25_CUSTODY_CHAIN_FAIL`, `XG25_ARTIFACT_CONTENT_MISMATCH`, `XG25_NATIVE_EVIDENCE_MISMATCH`, `XG25_POLICY_MISSING`, `XG25_POLICY_VIOLATED`, `XG25_DRILL_STALE`, `XG25_SECRET_SCAN_POSITIVE`, `XG25_DOMAIN_MISMATCH`, `XG25_SIGNATURE_INVALID`, `XG25_ZERO_ACTIVE_BLOCKED`, `XG25_COMPROMISED`, `XG25_FORK_QUARANTINED`, `XG25_KEY_COPY_REPRESENTATION_INVALID`, dan `XG25_TRUST_BUNDLE_BINDING_INVALID`. Unknown code/checkId/severity fail-closed; extension hanya lewat amendment versioned.
 
-Negative tests: report outcome `pass-with-gaps` invalid; critical fail cannot be downgraded; missing trusted source fail; stale drill fail; unknown check severity fail.
+Negative tests: report outcome `pass-with-gaps` invalid; critical fail cannot be downgraded; missing trusted source fail; stale drill fail; unknown/ wrong-registry check severity, unknown checkId, unknown failureCode, wrong canonical check ordering, dan non-null failureCode pada passing check semuanya invalid.
 
 ## WORKSTREAM G — Secret scan, redaction, dan fixture negative-drill harness
 
@@ -155,7 +156,7 @@ Semua wajib ada/pass sebelum lane dianggap implementation-complete untuk scope y
 8. Witness transcript complete positive pass; missing participant/step/artifact/witness approval negative pass.
 9. Technical/economic approval separation negative pass.
 10. Artifact custody chain positive lifecycle pass; gap/fork/rollback/content mismatch negative pass.
-11. Key-copy movement/in-use-window/destruction evidence positive pass; unaccounted copy, missing post-move check, private-key hash/bytes in evidence, dan unclosed in-use window negative pass.
+11. Key-copy movement/in-use-window/destruction evidence positive pass melalui transcript/catalog saja; artifact-event yang mencoba merepresentasikan key copy harus invalid; unaccounted copy, missing post-move check, private-key hash/bytes in evidence, fake fingerprint-as-content-digest, dan unclosed in-use window negative pass.
 12. Relocation/backup/restore-verify/destruction evidence positive pass; missing event/digest/witness/residual scan negative pass.
 13. EM6 relocation native reference fixture pass; missing/mismatch fail.
 14. Verification report aggregation fail-closed pass; unknown outcome/severity fail.
@@ -188,4 +189,4 @@ Modules/tests untuk workstreams A–H sesuai scope yang dibuka; golden vectors d
 
 ## STOP CONDITIONS
 
-Berhenti dan laporkan bila freeze belum dibuka; owner scope/sequencing tidak jelas; repo/remote/anchor salah; schema authority berkonflik; production key ceremony diminta; implementation memerlukan private key/secret di repo/test/log; owner policy yang diperlukan untuk production semantics belum ada dan lane diminta mengisinya; existing key custody behavior perlu dilonggarkan; domain/canonicalization boundary tidak kompatibel; artifact native contracts EM6/copy-forward berubah tanpa amendment; negative drill tidak dapat membuktikan expected failure; secret scan tidak dapat diandalkan; atau `npm run verify` gagal karena regression luar scope yang tidak dapat diisolasi aman.
+Berhenti dan laporkan bila freeze belum dibuka; owner scope/sequencing tidak jelas; repo/remote/anchor salah; schema authority berkonflik; WS-03/R4 artifact-registry contract yang dibutuhkan belum ada tetapi lane diminta mengklaim downstream integration; production key ceremony diminta; implementation memerlukan private key/secret di repo/test/log; owner policy yang diperlukan untuk production semantics belum ada dan lane diminta mengisinya; existing key custody behavior perlu dilonggarkan; domain/canonicalization boundary tidak kompatibel; artifact native contracts EM6/copy-forward berubah tanpa amendment; negative drill tidak dapat membuktikan expected failure; secret scan tidak dapat diandalkan; atau `npm run verify` gagal karena regression luar scope yang tidak dapat diisolasi aman.

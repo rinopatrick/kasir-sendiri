@@ -146,7 +146,9 @@ Relocation post-commit adalah packaging operation eksternal; immutable DB metada
 
 ### R3-10. Failure evidence states dan retry lifecycle
 
-State machine diperluas dengan `conversion_failed_evidence_sealed`, `cross_failed_evidence_sealed`, dan `preflight_failed`. Failure conversion/cross yang sudah menulis archive diagnostic men-transisikan workspace ke state failure sealed terminal untuk run itu. Archive failure adalah diagnostic uncommitted evidence: immutable, tidak boleh ditimpa, ikut evidence package operator bila diminta audit, tetapi tidak menjadi committed DB metadata. Retry setelah owner correction/input change menghasilkan data binding baru dan oleh karena itu workspace/archive baru; tidak ada reuse scan lama. Retry tanpa input change hanya boleh untuk crash/resume sebelum terminal failure, bukan setelah failure semantic sealed. Cleanup failure workspace/archive manual dan harus mempertahankan audit minimum sesuai operator policy.
+State machine diperluas dengan `conversion_failed_evidence_sealed`, `cross_failed_evidence_sealed`, `preflight_failed`, dan `owner_correction_use_accounting_failed`. Failure conversion/cross yang sudah menulis archive diagnostic men-transisikan workspace ke state failure sealed terminal untuk run itu. Archive failure adalah diagnostic uncommitted evidence: immutable, tidak boleh ditimpa, ikut evidence package operator bila diminta audit, tetapi tidak menjadi committed DB metadata. Retry setelah owner correction/input change menghasilkan data binding baru dan oleh karena itu workspace/archive baru; tidak ada reuse scan lama. Retry tanpa input change hanya boleh untuk crash/resume sebelum terminal failure, bukan setelah failure semantic sealed. Cleanup failure workspace/archive manual dan harus mempertahankan audit minimum sesuai operator policy.
+
+Amendemen additive post-scan owner-correction use-accounting (WS-01 r1): `owner_correction_use_accounting_failed` adalah terminal failure class tersendiri, bukan `preflight_failed` dan bukan conversion/cross row rejection. Ia terjadi hanya setelah conversion scan selesai bersih tetapi sebelum staging projection/archive writing, ketika `assertAllUsed()` menemukan satu atau lebih owner-correction tervalidasi yang tidak dipakai scan. Karena tidak ada row conversion/cross rejection, tidak ada canonical migration failure report dan `reportHash` adalah `null`; implementation dilarang mensintesis row evidence palsu hanya untuk mendapatkan digest. Archive diagnostic conversion/cross juga tidak ditulis/diseal untuk failure ini, sehingga archive descriptor pada error summary adalah `null`. Evidence forensic tetap berada di workspace terminal (`owner_corrections`, scan checkpoint, dan table diagnostic use-accounting) plus small canonical diagnostic hash. Bila crash terjadi sebelum terminal state ditulis, resume mengulang `assertAllUsed()` deterministic; bila terminal state sudah ditulis, invocation dengan input sama mengembalikan shaped failure yang sama dan tidak melanjutkan scan/archive. Retry memerlukan artifact/input berubah sehingga data binding dan workspace baru. Runtime public tidak boleh membiarkan raw `correction_unused` exception keluar; ia wajib dibungkus dalam error envelope `owner_correction_use_accounting_failed` yang exact.
 
 ### R3-11. Canonical byte proof untuk JSONL
 
@@ -454,7 +456,7 @@ Tabel minimal:
    - presence tri-state untuk optional fields, termasuk owner-correction provenance fields pasca-WS-01.
 
    Jangan menyimpan `canonical_row_json` untuk high-volume conversion rows; canonical bytes direkonstruksi deterministic oleh emitter. Diagnostic row hash/byte count boleh ada hanya bila fixed-size kecil.
-4. `owner_corrections` — correction sequence, canonical movement/item ids, corrected minor units, artifact byte hash, reconstruction evidence hash, validation state, dan small canonical correction row/proof reference. Index unik `movement_id` wajib. Lookup scan memakai index per key/batch, bukan heap map.
+4. `owner_corrections` — correction sequence, canonical movement/item ids, corrected minor units, artifact byte hash, reconstruction evidence hash, validation state, dan small canonical correction row/proof reference. Index unik `movement_id` wajib. Lookup scan memakai index per key/batch, bukan heap map. Schema ingestion/checkpoint exact mengikuti WS-01 streaming contract; post-scan use-accounting failure memakai logical diagnostic table `owner_correction_use_accounting_failure` dari kontrak yang sama.
 5. `group_projection` disimpan sebagai empat logical tables exact, bukan satu blob polymorphic, dan diisi hanya setelah conversion scan terbukti bersih. Primary key typed row key juga adalah unique lookup index final/cross:
    - `group_movement_projection(movement_id typed PK, qty_exact_units, unit_cost_exact_units, unit_price_exact_units, discount_percent_exact_units, conversion_status, source_row_hash, exact_row_hash)`;
    - `group_sale_projection(sale_ref typed PK, total_exact_units, total_paid_exact_units, change_amount_exact_units, existing_total_tendered_minor, existing_total_financed_minor, existing_change_minor, conversion_status, source_row_hash, exact_row_hash)`;
@@ -600,7 +602,7 @@ Jika owner menolak pemisahan freshness ini, desain/implementation harus berhenti
 
 #### 3.6.1 Crash/recovery state machine
 
-State legal minimum di workspace: `initialized`, `scanning`, `conversion_evaluated`, `staging_projection`, `archive_writing`, `archive_sealed_pre_final`, `conversion_failed_evidence_sealed`, `cross_failed_evidence_sealed`, `preflight_failed`, `final_committed`, `quarantined`. `final_committed`, failure evidence sealed states, dan `quarantined` terminal. Transisi dicatat atomically bersama batch/checkpoint yang menyebabkannya.
+State legal minimum di workspace: `initialized`, `scanning`, `conversion_evaluated`, `staging_projection`, `archive_writing`, `archive_sealed_pre_final`, `conversion_failed_evidence_sealed`, `cross_failed_evidence_sealed`, `owner_correction_use_accounting_failed`, `preflight_failed`, `final_committed`, `quarantined`. `final_committed`, failure evidence sealed states, `owner_correction_use_accounting_failed`, dan `quarantined` terminal. Transisi dicatat atomically bersama batch/checkpoint yang menyebabkannya. Transisi use-accounting yang legal adalah `conversion_evaluated -> owner_correction_use_accounting_failed`; transisi itu terjadi sebelum `staging_projection` dan sebelum archive writing.
 
 Resume selalu dimulai dengan **recovery reconcile sebelum precondition artifact validation**:
 
@@ -622,7 +624,7 @@ Decision table mengikat:
 | `user_version<901`, ada consumption marker | state impossible/corrupt karena consumption seharusnya rollback bersama transaction; quarantine |
 | `user_version<901`, state scan/projection/archive lebih awal valid | resume dari checkpoint terakhir sesuai state; batch yang tidak committed diulang |
 | `user_version<901`, workspace absent/corrupt atau binding mismatch sebelum commit | fail closed; operator harus memutuskan quarantine/discard manual |
-| terminal `conversion_failed_evidence_sealed`/`cross_failed_evidence_sealed` | tidak resume sebagai migration success; archive diagnostic immutable/retained, retry memerlukan input/data binding baru dan workspace baru sesuai R3-10 |
+| terminal `conversion_failed_evidence_sealed`/`cross_failed_evidence_sealed`/`owner_correction_use_accounting_failed` | tidak resume sebagai migration success; evidence diagnostic yang ada immutable/retained, retry memerlukan input/data binding baru dan workspace baru sesuai R3-10 |
 
 Crash sebelum/di dalam final transaction: SQLite rollback membuat artifact consumption ikut rollback; resume mengulang final transaction setelah pre-final validation ulang. Crash setelah commit tetapi sebelum response/operator output masuk cabang `final_committed` di atas. Fault-injection test wajib mencakup kedua kasus tersebut secara terpisah, termasuk kasus workspace intentionally removed after committed evidence package complete.
 
@@ -937,7 +939,8 @@ interface ExactMoneyEm6WorkspaceDiagnosticDescriptor {
   readonly workspaceFormatVersion: 1;
   readonly state: 'initialized' | 'scanning' | 'conversion_evaluated' | 'staging_projection' |
     'archive_writing' | 'archive_sealed_pre_final' | 'conversion_failed_evidence_sealed' |
-    'cross_failed_evidence_sealed' | 'preflight_failed' | 'final_committed' | 'quarantined';
+    'cross_failed_evidence_sealed' | 'owner_correction_use_accounting_failed' |
+    'preflight_failed' | 'final_committed' | 'quarantined';
   readonly fencingEpoch: number;
   readonly retainedUntilEvidencePackageVerified: boolean;
 }
@@ -983,7 +986,7 @@ interface ExactMoneyEm6RunResult {
 
 `recoveryState` exact: `new` untuk invocation terminal pertama pada run itu, `resumed` untuk terminal completion setelah crash/resume, dan `final_committed` untuk idempotent post-commit recovery response. `runExactMoneyEm6Migration` mengembalikan `ExactMoneyEm6RunResult` kecil. Pada success/post-commit, `reportHash` adalah nilai yang sama dengan legacy report `checksum`/immutable `exact_money_migration_reports.report_hash`; pada conversion/cross failure ia adalah checksum failure report canonical yang tidak committed. Status `failed_closed` hanya muncul pada summary failure error; invocation success selalu `pass`. `stagingCounts` adalah empat key fixed pada success dan serialized exact `{}` pada failure sesuai legacy scalar contract. `columns` adalah runtime/evidence summary superset yang memuat `sourceHash` dan sequence ranges; ia bukan berarti field tambahan itu masuk report digest v1 kecuali shape baseline canonical memang memuatnya. Tidak ada `rows` pada success result maupun failure error. `archive` selalu present sebagai object atau explicit `null`; pada failure preflight/binding sebelum evidence archive ada nilainya `null`. Workspace descriptor hanya diagnostic dan tidak wajib ada pada response production final; bila absent ia omitted, bukan null.
 
-Error contract exact:
+Error contract exact. `owner_correction_use_accounting_failed` memakai summary khusus karena failure terjadi setelah binding/workspace evidence ada tetapi sebelum canonical failure report atau diagnostic archive ada; `reportHash:null` dan `archive:null` adalah bagian contract, bukan omission. `diagnosticHash` adalah sha256 atas canonical small object `em6-owner-correction-use-accounting-diagnostic/v1` yang memuat artifact hash, validation-rules version, correction/used/unused counts, dan `firstUnusedMovementId`; detail row-level tetap dibaca dari workspace terminal, bukan dari list tak terbatas di error envelope.
 
 ```ts
 interface ExactMoneyEm6FailureErrorEnvelope {
@@ -1014,9 +1017,40 @@ interface ExactMoneyEm6PreflightFailureErrorShape extends ExactMoneyEm6FailureEr
   readonly summary: ExactMoneyEm6PreflightFailureSummary;
 }
 
+interface ExactMoneyEm6OwnerCorrectionUseAccountingFailureSummary {
+  readonly resultFormatVersion: 1;
+  readonly status: 'failed_closed';
+  readonly schemaVersionBefore: number;
+  readonly schemaVersionAfter: null;
+  readonly reportHash: null;
+  readonly preconditionEvidenceHash: Sha256Hex;
+  readonly initialPreconditionEvidenceHash: Sha256Hex;
+  readonly currentPreconditionEvidenceHash: Sha256Hex;
+  readonly dataBindingHash: Sha256Hex;
+  readonly initialExecutionBindingHash: Sha256Hex;
+  readonly executionBindingHash: Sha256Hex;
+  readonly archive: null;
+  readonly workspace: ExactMoneyEm6WorkspaceDiagnosticDescriptor;
+  readonly ownerCorrectionUseAccounting: {
+    readonly artifactContentHash: Sha256Hex;
+    readonly validationRulesVersion: 'movement-cost-owner-corrections-validation/v1';
+    readonly correctionCount: number;
+    readonly usedCorrectionCount: number;
+    readonly unusedCorrectionCount: number;
+    readonly firstUnusedMovementId: string;
+    readonly diagnosticHash: Sha256Hex;
+  };
+}
+
+interface ExactMoneyEm6OwnerCorrectionUseAccountingFailureErrorShape extends ExactMoneyEm6FailureErrorEnvelope {
+  readonly failureKind: 'owner_correction_use_accounting_failed';
+  readonly summary: ExactMoneyEm6OwnerCorrectionUseAccountingFailureSummary;
+}
+
 type ExactMoneyEm6FailureErrorShape =
   | ExactMoneyEm6EvidenceFailureErrorShape
-  | ExactMoneyEm6PreflightFailureErrorShape;
+  | ExactMoneyEm6PreflightFailureErrorShape
+  | ExactMoneyEm6OwnerCorrectionUseAccountingFailureErrorShape;
 
 interface ExactMoneyEm6QuarantineErrorShape {
   readonly name: 'ExactMoneyEm6QuarantineError';
@@ -1238,7 +1272,8 @@ Gunakan batch/chunk kecil agar banyak boundary tercakup tanpa data besar:
 - crash setelah chunk rename sebelum checkpoint, setelah manifest rename sebelum `archive_state`, dan sealed files without DB metadata; recovery harus verify-then-adopt atau quarantine, never overwrite silent;
 - resume dua kali berturut-turut menghasilkan report checksum sama;
 - post-commit resume masuk `final_committed`, tidak scan/consume/DDL ulang, dan mengembalikan descriptor kecil yang sama;
-- artifact single-use tidak consumed pada failure pre-final.
+- artifact single-use tidak consumed pada failure pre-final;
+- owner-correction validated tetapi unused menghasilkan terminal `owner_correction_use_accounting_failed`: transition terjadi sebelum staging/archive, `reportHash=null`, `archive=null`, diagnostic workspace row ditulis, dan raw validation exception tidak escape.
 
 ### 7.4 Scale/memory
 

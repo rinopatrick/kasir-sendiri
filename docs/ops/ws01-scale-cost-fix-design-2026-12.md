@@ -2,7 +2,7 @@
 
 Tanggal: 2026-12
 Status: **desain contract-level; belum implementasi — owner belum membuka freeze implementation. Dokumen ini bukan klaim implementation-ready dan bukan production GO.**
-Baseline: worktree lane `plan-ws01-lane11-r2`, base commit integrasi `3b30058`
+Baseline: worktree lane `x/plan-ws01-streaming-contract`, base commit integrasi `19e701389505431dac3f1c26b406c074feaa3093`; contract r1 lane commit `a9de4f806eeb1df934d062be4d64bd58b0c5e7b2` diintegrasikan oleh merge `be4f90f3fb6b5ae7b2193da10dd759ca1dcd0a7a`
 Sifat dokumen: design-only. Dokumen ini tidak mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`. Implementasi mengikuti dokumen ini hanya setelah owner gate di section 2 terpenuhi tertulis.
 Program induk: `docs/ops/pre-migration-program-r2-2026-12.md` workstream **WS-01** (critical path pertama), gate **G1**.
 Lane prompt dispatch: `lane-prompts/post-migration/11-scale-cost-evidence-r2.md`.
@@ -198,13 +198,14 @@ Amendemen kontrak r1: untuk v1 byte file artifact wajib canonical UTF-8 tanpa BO
 2. Artifact v1 wajib canonical bytes dan `validationRulesVersion='movement-cost-owner-corrections-validation/v1'`; unknown format/version/kind/fields fail closed.
 3. `movementId` unik dalam artifact; canonical positive integer string int64 (tanpa leading zero, tanpa `+`). Karena ordering v1 numeric ascending, duplicate terdeteksi streaming tanpa `Set`/`Map` total.
 4. Row movement dengan id itu **ada**; `item_id` row sama dengan `itemId` artifact.
-5. Row yang direferensikan memang membutuhkan correction: `unit_cost IS NOT NULL AND qty_scaled IS NOT NULL AND unit_cost_minor IS NULL`. Correction untuk row yang sudah memiliki exact cost canonical valid → artifact invalid (conflict).
-6. Correction untuk movement unknown, duplicate, wrong item, negative/out-of-range/noncanonical minor, hash malformed, proof invalid, atau row yang tidak memenuhi predicate repair candidate → migration gagal. Row dirty yang tidak memiliki correction bukan validation failure artifact; ia tetap conversion rejection `rejected` dan EM-6 fail closed.
-7. `approvedBy` owner aktif (`assertActiveOwner` posture existing, seperti maintenance window attestation di `src/db/exact-money-precondition-artifacts.ts:227`).
-8. `decidedAt` di dalam execution window.
-9. Semua correction dalam artifact wajib terpakai oleh scan; unused correction = migration gagal sebelum seal/final write. Artifact yang tidak dibutuhkan scan sama sekali tidak boleh dilampirkan.
+5. Raw predicate `unit_cost IS NOT NULL AND qty_scaled IS NOT NULL AND unit_cost_minor IS NULL` hanya discovery filter, **bukan** eligibility rule. Eligibility ditentukan oleh baseline deterministic conversion/classification yang sama dengan scan EM-6: artifact hanya boleh menarget row yang baseline-nya akan `rejected` dan berada dalam kelas `scale_or_conflict_repair_candidate`. Row yang baseline-nya ordinary `converted`, `already_exact`, atau `null_preserved` tidak boleh dikoreksi; artifact yang mencakupnya invalid. Ordinary conversion selalu tetap `converted`, tidak pernah `owner_corrected`.
+6. Business eligibility v1 untuk `reconstructionMethod='moving_average_replay'`: cost harus system-derived. Eligible: `sale` outbound negative, negative `adjust` (`qty_scaled < 0`), transfer out/in dengan pair cost sama, dan `reversal` yang mereversal movement system-derived eligible. Tidak eligible/manual-owner-required: `purchase`, positive `adjust` (`qty_scaled > 0`), `bundle_out` pada v1 karena transformation cost berada di luar moving-average replay murni, reversal dari manual-input-cost row, row tanpa `reversal_of` valid untuk type reversal, row dengan missing quantity evidence, dan row downstream `blocked_by_manual_input_cost`. Cost pada purchase/positive adjust adalah input fact caller; automatic replay tidak boleh mengarangnya.
+7. Correction untuk movement unknown, duplicate, wrong item, negative/out-of-range/noncanonical minor, hash malformed, proof invalid, baseline ordinary-convertible/already-exact/null-preserved, type/sign/manual-input ineligible, atau row yang tidak memenuhi deterministic repair-candidate classification → migration gagal. Row dirty/rejected yang tidak memiliki correction bukan validation failure artifact; ia tetap conversion rejection `rejected` dan EM-6 fail closed.
+8. `approvedBy` owner aktif (`assertActiveOwner` posture existing, seperti maintenance window attestation di `src/db/exact-money-precondition-artifacts.ts:227`).
+9. `decidedAt` di dalam execution window.
+10. Semua correction dalam artifact wajib terpakai oleh scan; unused correction = migration gagal sebagai `owner_correction_use_accounting_failed` sebelum staging/archive/final write menurut amendemen EM6 additive. Artifact yang tidak dibutuhkan scan sama sekali tidak boleh dilampirkan.
 
-Machine failure codes exact, stage validation vs ingestion vs post-scan, dan effect terminal/quarantine untuk setiap failure mengikuti `docs/reviews/ws01-streaming-contract-r1-2026-12.md` section 3.1 dan 4.4.
+Machine failure codes exact, stage validation vs ingestion vs post-scan, dan effect terminal/quarantine untuk setiap failure mengikuti `docs/reviews/ws01-streaming-contract-r1-2026-12.md` section 3.1 dan 4.5.
 
 ### 7.4 Provenance hash integration
 
@@ -226,7 +227,7 @@ Script ops (misalnya `scripts/plan-movement-cost-owner-corrections.ts` — lokas
 
 ### 8.2 `scan` — klasifikasi row
 
-Scan pada production-copy menemukan rows:
+Scan pada production-copy memakai raw predicate berikut hanya sebagai discovery filter hemat IO:
 
 ```sql
 SELECT id, type, item_id, qty, unit_cost, qty_scaled, unit_cost_minor, reversal_of, ref_id
@@ -235,7 +236,7 @@ WHERE unit_cost IS NOT NULL AND qty_scaled IS NOT NULL AND unit_cost_minor IS NU
 ORDER BY id
 ```
 
-Klasifikasi per row:
+Filter ini **bukan** eligibility proof. Setiap row yang ditemukan kemudian dievaluasi dengan deterministic conversion semantics yang sama dengan EM-6 sebelum diklasifikasikan; row ordinary-convertible harus dikeluarkan dari kandidat correction. Klasifikasi per row:
 
 | kelas | kriteria | tindak lanjut |
 |---|---|---|
@@ -245,7 +246,7 @@ Klasifikasi per row:
 | `blocked_by_manual_input_cost` | row downstream dalam chain replay item yang sama yang kandidatnya bergantung pada state yang dipengaruhi row `manual_owner_required` | tidak eligible sampai input fact diputuskan owner |
 | (di luar lane) | `qty_scaled IS NULL` | quantity evidence hilang — blocker terpisah, eskalasi; tool berhenti dengan laporan |
 
-Eligibility automatic reconstruction hanya untuk movement yang cost-nya system-derived: `sale`, negative `adjust`, `transfer` (out/in), dan `reversal` yang mereversal movement system-derived. Pada praktik fixture/production cost input purchase biasanya scale-2 bersih; rows dirty diharapkan hampir semuanya derived, tetapi tool wajib membuktikan itu per row, bukan mengasumsikannya.
+Eligibility automatic reconstruction hanya untuk movement yang cost-nya system-derived dan baseline conversion-nya memang `rejected`/repair-candidate: `sale` outbound negative, negative `adjust`, `transfer` (out/in), dan `reversal` yang mereversal movement system-derived eligible. `purchase`, positive `adjust`, `bundle_out` pada v1, reversal dari manual-input row, downstream blocked manual input, dan row ordinary-convertible tidak eligible. Pada praktik fixture/production cost input purchase biasanya scale-2 bersih; rows dirty diharapkan hampir semuanya derived, tetapi tool wajib membuktikan itu per row, bukan mengasumsikannya.
 
 ### 8.3 `plan` — deterministic replay
 
@@ -306,11 +307,12 @@ Tidak ada tabel baru runtime, tidak ada kolom baru runtime, tidak ada bump `user
 
 1. Input artifact EM-6 diperluas optional `movementCostOwnerCorrections: ExactMoneyArtifactReference`.
 2. Precondition validation EM-6 memvalidasi artifact (section 7.3) melalui streaming validator. Result yang dipakai scan adalah `ExactMoneyMovementCostOwnerCorrectionsValidationResult`; hash masuk `preconditionEvidenceHash` sebagai `artifactHashes.movement_cost_owner_corrections` (section 7.4). Tidak ada scan production yang membaca total map.
-3. Ingestion owner-correction selesai sebelum conversion scan. Scan `movements.unit_cost` memakai `ExactMoneyMovementCostOwnerCorrectionAccessor.getByMovementId(movementId)` atau bounded batch/indexed access yang dinyatakan `lookupContract`:
-   - row dirty **dengan** correction valid → outcome `owner_corrected`; `exactOutput` = canonical minor string dari correction; evaluation `exactUnits` = bigint correction; `markUsed(movementId, scanBatchSequence)` dipanggil dalam transaction batch scan yang sama.
-   - row dirty **tanpa** correction → tetap `rejected`; EM-6 fail-closed seperti sekarang. Tidak ada silent inference.
-   - row yang ordinary-convertible tetap `converted` biasa — artifact tidak boleh mencakupnya (else artifact invalid, rule 7.3.5).
-4. Setelah scan selesai dan sebelum archive seal/final write, `accessor.assertAllUsed()` wajib dipanggil; `correction_unused` menggagalkan migration.
+3. Ingestion owner-correction selesai sebelum conversion scan. Scan `movements.unit_cost` wajib menjalankan **baseline deterministic conversion/classification dulu** untuk setiap row. Lookup owner-correction hanya dilakukan bila baseline outcome adalah `rejected` dan row lolos deterministic repair-candidate/business eligibility classification; lookup tidak boleh menimpa ordinary conversion:
+   - baseline `converted`/`already_exact`/`null_preserved` → outcome baseline itu sendiri; correction lookup tidak dipanggil dan artifact apa pun yang mencakup row itu sudah invalid saat validation. Ordinary conversion tetap `converted`, tidak pernah `owner_corrected`.
+   - baseline `rejected` + repair-candidate eligible **dengan** correction valid → outcome `owner_corrected`; `exactOutput` = canonical minor string dari correction; evaluation `exactUnits` = bigint correction; `markUsed(movementId, scanBatchSequence)` dipanggil dalam transaction batch scan yang sama.
+   - baseline `rejected` + repair-candidate eligible **tanpa** correction → tetap `rejected`; EM-6 fail-closed seperti sekarang. Tidak ada silent inference.
+   - baseline `rejected` tetapi manual-input/type/sign/reversal ineligible → tetap `rejected` sebagai ordinary conversion failure; correction untuk row itu invalid dan tidak boleh ada.
+4. Setelah conversion scan selesai dan sebelum staging projection/archive writing/final write, `accessor.assertAllUsed()` wajib dipanggil; `correction_unused` menggagalkan migration sebagai `owner_correction_use_accounting_failed` sesuai amendemen EM6 additive.
 5. `insertMovementStaging` (`src/db/exact-money-em6-migration.ts:239-260`): untuk rows `owner_corrected`, `unit_cost_minor` staging = correction minor, `conversion_status='owner_corrected'`. `exact_row_hash` = `groupHash` atas output corrected sehingga EM-7 linkage tetap cryptographic. `source_row_hash` tetap hash row sumber apa adanya.
 6. Column report `movements.unit_cost` mengisi `owner_corrected_count`; semua column reports membawa `ownerCorrectedCount` (`0` bila tidak applicable). Row-level report entries masuk chunked/canonical report seperti outcome lain; `ownerCorrectionEvidenceHash` dan `reconstructionEvidenceHash` adalah sparse keys yang ada hanya untuk outcome `owner_corrected`.
 7. Correction unknown/duplicate/tampered/unused/already-exact/wrong-item atau workspace checkpoint/chain mismatch → migration gagal (bukan warning). Detail failure states dan digest consequences exact mengikuti kontrak r1 sections 4, 5, dan 6.
@@ -404,6 +406,9 @@ Dengan copy-forward archive-cutoff, rows lebih tua dari cutoff masuk legacy arch
 | T27 | workspace tamper/truncation/checkpoint mismatch | fail closed; scan tidak memakai partial/corrupt state |
 | T28 | fixture compatibility map >1024 rows dan static production-map guard | helper fixture throw `fixture_map_budget_exceeded`; production path tidak materializing movement-cost `ReadonlyMap` total |
 | T29 | negative sparse provenance | `ownerCorrectionEvidenceHash`/`reconstructionEvidenceHash` absent untuk outcome non-`owner_corrected`; tidak serialized null/undefined |
+| T30 | artifact mencakup row ordinary-convertible | validation gagal `movement_not_cost_repair_candidate`; scan baseline tetap `converted` pada fixture kontrol tanpa artifact |
+| T31 | artifact mencakup purchase/positive-adjust/manual-input-cost row atau reversal dari row itu | validation gagal `movement_not_cost_repair_candidate`; tidak ada correction yang dihasilkan |
+| T32 | int64 boundary di atas `Number.MAX_SAFE_INTEGER` | insert/lookup/order memakai decimal-string/BigInt exact; tidak ada precision drift |
 
 Test file targets: `tests/posting.test.ts`, `tests/posting-invariants-fuzz.test.ts`, `tests/exact-money-em6-migration.test.ts`, `tests/exact-money-em7-migration.test.ts`, `tests/exact-money-production-two-cli.test.ts`, `tests/exact-money-ws01-owner-correction-contract.test.ts`, server/API tests untuk sale error; scan/plan tool tests di lokasi konvensi repo.
 

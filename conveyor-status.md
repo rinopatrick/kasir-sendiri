@@ -289,3 +289,15 @@ Ini tidak mengubah fakta verify integration tetap hijau, tetapi verify hijau han
 `x/plan-ws04-rehearsal-contract` tip `54a7f19` diintegrasikan pada merge `6b34d23`. Independent re-review verdict READY-INTEGRATE sebagai docs-only contract candidate. Koreksi lane menutup tiga blocker utama: state binding `S_pre`/controlled mutation window/`S_final`/per-table `H` dengan enam bentuk `CF-MUT-1`; scope limitation explicit ke `copyforward_archive_cutoff` dengan `migrationMode` wajib dan fallback memerlukan amendment versioned; serta deviation log `ws04-rehearsal-deviation-log.v1` termasuk zero-row behavior dan evidence-completeness wiring. Post-merge `npm run verify` **PASS 1941/1941**.
 
 Kontrak ini tetap bukan production evidence, bukan penutup XG-27, bukan implementation dispatch, dan bukan XG-28 GO. Open adversarial findings/R4 artifact registry tetap hard blocker per fase. Nit non-blocking: prompt MISI masih memakai kata “simulation” untuk closeout walau binding text mensyaratkan recompute aktual dari `S_final`; binding text menang, tetapi wording itu wajib dibersihkan sebelum lane implementation/rehearsal apa pun didispatch.
+
+## Iteration — 2026-12-18T06:45Z — correction wave kedua berjalan
+
+Status koreksi/critical-path saat ini:
+
+- **WS-01** ordinal 3 running untuk post-merge remediation B1–B4: eligibility owner-correction, failure taxonomy `correction_unused`, checkpoint/resume state machine, int64 typed binding, dan nit provenance/naming. Contract yang sudah integrated tetap defective candidate sampai remediation direview bersih.
+- **Trust-custody** ordinal 4 running untuk remediation round 2: exact `signature` object, `ownerDecisionRefs[]`, `checks[]` severity/result/failure-code registry, nested object shape registry, dan `previousEpochDigest` referent.
+- **Owner packet R4** ordinal 6 running untuk residual correction round 2 setelah parent validation membuktikan sebagian review independen basi: closure schema dan exact-lane rule sudah ada, tetapi legacy worksheet migration surfaces masih physically fillable, README flowchart masih “Enam keputusan”, backup §9.5 masih menyebut D6 tanpa routing, dan EM7+ supplemental adjudications perlu explicit surface atau exact routing table.
+- **Artifact-CAS** ordinal 4 masih running untuk inventory/retention/quorum/storage-formula correction.
+- **R4 amendment/artifact registry** ordinal 3 running setelah steering tambahan: finalisasi wajib membaca keeper terkini atau registry harus memiliki invalidation point-in-time keras. WS-01/partition/WS-04/EM7 cleanup sekarang sudah integrated; owner/trust/WS-01 remediation masih pending.
+
+Tidak ada owner gate yang diputuskan, tidak ada implementation freeze dibuka, tidak ada push, dan XG-28 production GO tetap tidak diberikan.

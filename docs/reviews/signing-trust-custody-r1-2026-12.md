@@ -459,6 +459,10 @@ Round-9 mengoreksi defect recompute baru: `signerIdentityAssertionDigest` sekara
 
 Round-10 menerbitkan candidate byte vectors tambahan: key-copy lifecycle create/open/close/backup, machine-scope extraction input, non-empty scan topology, owner mutation descriptors, dan serialized failure outputs. Sebagian editorial stale replication/ND text dikoreksi; sisanya tetap fail-closed sampai independent review. Namun valid baseline bundle cross-linked non-placeholder belum selesai; owner/scan/lineage mutation packages masih descriptor-level; dan per-ND expansion belum byte-package per drill. Semua gap tersebut tetap fail-closed. Tidak ada implementation/production GO.
 
+### 12.11 Round-11/12 semantic vector correction
+
+Round-11/12 memperbaiki semantic vector defects: scan coverage closure memakai object wrapper versioned authoritative, backup-copied nullability dan transition rows direkonsiliasi, terminal digest mutated targets direcompute, dan serialized failure output ditambahkan. Descriptor mutation lama ditandai superseded. Namun baseline bundle cross-linked non-placeholder, per-ND byte-package expansion penuh, dan full verification-report integration tetap terbuka/fail-closed. Tidak ada implementation atau production GO.
+
 ## 13. Kesimpulan R1
 
 Paket ini memberi kontrak operational/machine-checkable yang cukup untuk direview owner dan dipakai sebagai dasar implementation lane XG-25. Ia sengaja konservatif: fingerprint external tetap root operational, catalog/transcript/ledger hanya evidence, artifact native contracts tidak digandakan, dan owner policy tidak diputuskan agent.

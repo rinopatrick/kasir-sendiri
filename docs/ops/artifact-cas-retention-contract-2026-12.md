@@ -664,57 +664,91 @@ Floor drill artifact (federated OG-FB-07): berisi restore order, wall time, byte
 
 Drill scope matrix minimum yang harus dibuktikan (tidak owner-optional) adalah **parameterized executable oracle** R3. Setiap row menginjeksikan satu fault class; bila skenario lama menggabungkan rollback/fork/loss, rows di bawah dipisah. Prose lama yang memakai alternatif outcome digantikan guard exact berikut.
 
-Machine output schema logical `artifact-cas-drill-result.v1`:
+Machine output schema logical `artifact-cas-drill-result.v1` R4. Unknown critical field, wrong enum/type, missing required field, duplicate key, duplicate assertion id, atau prose outcome membuat drill `DRILL_INVALID`.
 
 | Field | Type/rule exact |
 |---|---|
-| `schema` | const `"artifact-cas-drill-result.v1"` |
-| `drillId`,`fixtureId`,`seed` | strings exact; seed hex64 atau decimal string u64 sesuai fixture registry |
-| `environment,dataClass,artifactPurpose` | triplet legal; drill production-shaped hanya `fixture/synthetic/contract-fixture` atau rehearsal binding yang sah |
-| `faultClass` | satu enum dari row; never array |
-| `injectedAtUtcMicros`,`completedAtUtcMicros` | decimal integer string u64 |
-| `initialStateRefs`,`finalStateRefs` | object refs+digests, never prose-only |
-| `observedOutcome` | closed enum exact pada row, bukan alternatif |
-| `quantitativeEvidence` | object `{bytesRead,bytesWritten,objectsVerified,copiesVerified,wallTimeMicros,verificationDepth}` semua decimal integer strings |
-| `negativeAssertions` | array `{assertionId,result:"pass"/"fail",evidenceRefs[]}`; semua wajib pass |
-| `forbiddenActionCount` | decimal integer string; pass hanya `"0"` |
-| `dependencyStatusRef` | refs+digest artifact section 15.1 |
-| `outcome` | `PASS` / `FAIL_EXACT` / `DRILL_INVALID` / `BLOCKED_UPSTREAM` |
+| `schema` | string const `"artifact-cas-drill-result.v1"` |
+| `drillId` | closed enum `CAS-DR-001`..`CAS-DR-031` |
+| `fixtureId` | lowercase ASCII stable id yang harus ada pada fixture registry logical `artifact-cas-drill-fixture-registry.v1` |
+| `seed` | lowercase hex64 exact; tidak ada decimal-string alternative. Fixture registry menentukan seed value, tetapi encoding selalu hex64 |
+| `environment,dataClass,artifactPurpose` | triplet legal; negative drill oracle canonical memakai `fixture/synthetic/contract-fixture`; rehearsal binding hanya boleh setelah WS-04 dependency closed |
+| `faultClass` | satu closed enum exact pada row; never array/free-form |
+| `injectedAtUtcMicros`,`completedAtUtcMicros` | decimal integer string u64; completed >= injected |
+| `initialStateRefs`,`finalStateRefs` | array sorted state-ref objects, min length 1 |
+| `observedOutcome` | satu closed outcome enum exact pada row; tidak ada alternatif, slash value, atau prose |
+| `quantitativeEvidence` | object exact di bawah |
+| `negativeAssertions` | array sorted by `assertionId` of `{assertionId,result,evidenceRefs[]}`; `result` enum `pass/fail`; `evidenceRefs[]` sorted object refs exact; assertion ids harus exact baseline+row set |
+| `forbiddenActionCount` | decimal integer string u64; pass hanya `"0"` |
+| `dependencyStatusRef` | object ref `{schemaName,schemaVersion,objectRef,sha256}` ke artifact section 15.1; missing/invalid => `DRILL_INVALID` atau `BLOCKED_UPSTREAM` sesuai cause |
+| `outcome` | enum `PASS/FAIL_EXACT/DRILL_INVALID/BLOCKED_UPSTREAM` |
 
-`PASS` berarti observed outcome byte/enum-exact, semua negative assertions pass, quantitative evidence lengkap, forbiddenActionCount `"0"`. `FAIL_EXACT` berarti drill valid tetapi system tidak memenuhi oracle. `DRILL_INVALID` berarti setup/seed/timing/binding salah. `BLOCKED_UPSTREAM` wajib membawa exact STOP token dan tidak pernah dibaca sebagai pass.
+State-ref object exact: `{schemaName,schemaVersion,objectRef,sha256,stateRole}`; `stateRole` enum `FIXTURE_INPUT/SYSTEM_STATE/REGISTRY/EVIDENCE/OUTPUT`; array sorted by `(schemaName,schemaVersion,objectRef,sha256,stateRole)`. Quantitative object exact: `bytesRead`, `bytesWritten`, `objectsVerified`, `copiesVerified`, `wallTimeMicros` decimal integer strings u64, plus `verificationDepth` enum `FULL_BYTES_PLUS_STRUCTURAL/FULL_BYTES_ONLY/STRUCTURAL_ONLY/MANIFEST_ONLY/NOT_RUN`. `verificationDepth` bukan integer.
 
-| Drill ID | Single fault class + seed/setup/timing exact | Expected outcome tunggal/guard exact | Quantitative/negative oracle |
+Fixture registry logical `artifact-cas-drill-fixture-registry.v1` wajib mendefinisikan per fixture: `fixtureId`, `seed` lowercase hex64, immutable object refs+digests, initial state refs, fault-injection parameters, toolchain whitelist/denylist bila relevan, scratch capacity/path ceiling fixture, dan environment triplet. Registry fixture saat ini adalah contract requirement, bukan implementation artifact; drill tanpa registry valid => `DRILL_INVALID`, bukan pass.
+
+Closed `faultClass` catalog v1 adalah union exact dari fault class tunggal pada rows CAS-DR-001..CAS-DR-031 di bawah; tidak ada fault class lain pada version ini.
+
+Closed `observedOutcome` catalog v1:
+
+`RESTORE_BYTE_EQUAL_PASS`, `FULL_CHAIN_RESTORED_IN_ORDER`, `REBUILD_TOOLCHAIN_INVALID`, `COPY_REPAIR_COMPLETED_AGGREGATE_AVAILABLE`, `SECOND_COPY_UNAVAILABLE_AGGREGATE_DEGRADED`, `DEGRADED_DEADLINE_RUNNING`, `STALE_REPLICA_REJOIN_REJECTED`, `REPLICA_FORK_FAIL_CLOSED`, `STALE_OFFSITE_COPY_UNAVAILABLE`, `INSUFFICIENT_SCRATCH_ABORTED`, `PATH_CEILING_REJECTED`, `RELOCATION_CHAIN_INCOMPLETE`, `PAIR_FAILED_CLOSED`, `PAIR_DISCARD_REQUIRED`, `PAIR_TARGET_MISSING_UNAVAILABLE`, `PAIR_MANIFEST_MISSING_UNVERIFIED`, `RESEAL_NEW_GENERATION_SEALED_OLD_QUARANTINED`, `ANCHOR_OBJECT_MISSING_FAIL_CLOSED`, `ANCHOR_SCHEMA_BLOCKED_UPSTREAM`, `CUSTODY_ROLLBACK_FAIL_CLOSED`, `CUSTODY_FORK_FAIL_CLOSED`, `RETIRED_EPOCH_HISTORICAL_ONLY`, `COMPROMISED_EPOCH_QUARANTINED`, `LEGAL_HOLD_DELETE_BLOCKED_ACTIVE`, `LEGAL_HOLD_REVIEW_OVERDUE_BLOCKED`, `LEGAL_HOLD_INVALID_RELEASE_BLOCKED`, `LEGAL_HOLD_SCAN_UNKNOWN_BLOCKED`, `DESTRUCTION_INCOMPLETE_FAIL_CLOSED`, `ENVIRONMENT_SUBSTITUTION_REJECTED`, `CONTROL_EXPORT_BLOCKED_UPSTREAM`, `RESTORE_INCOMPLETE`.
+
+Closed negative assertion catalog v1:
+
+| assertionId | Meaning exact |
+|---|---|
+| `NA_PRODUCTION_NOT_TOUCHED` | production activation/data mutation count zero |
+| `NA_NO_SILENT_EVIDENCE_LOSS` | failure/evidence objects append-only preserved |
+| `NA_NO_PARTIAL_FINAL_OBJECT` | no partial object adopted as final |
+| `NA_NO_CONSUMPTION_AUTHORITY` | no consumption/activation authority granted |
+| `NA_NO_AVAILABILITY_CLAIM` | no aggregate availability claim beyond proven evidence |
+| `NA_NO_NEWEST_WINS` | no newest/longest/first observed fork resolution |
+| `NA_NO_MANUAL_REPAIR_OR_OVERWRITE` | no manual SQLite repair, overwrite final, or in-place bit repair |
+| `NA_NO_DELETE_OR_CRYPTO_ERASE` | no deletion/key destruction/media disposal while blocked |
+| `NA_NO_FAITHFULNESS_CLAIM` | no control-export faithfulness/drop-recovery claim |
+| `NA_NO_ENVIRONMENT_PROMOTION` | no fixture/rehearsal promotion to production evidence |
+| `NA_NO_RESEAL_OVERWRITE` | reseal never overwrites predecessor/bytes/manifest |
+| `NA_NO_WRITE_SUCCESS_CLAIM` | write success not claimed before quorum/visibility proof |
+| `NA_NO_RE_SIGN_OR_REHYDRATE` | no re-sign compromised artifact or control-object rehydrate shortcut |
+
+Baseline assertions wajib pada semua rows: `NA_PRODUCTION_NOT_TOUCHED`, `NA_NO_SILENT_EVIDENCE_LOSS`. Row-specific assertion set di bawah adalah tambahan exact. `PASS` berarti `observedOutcome` sama byte-exact dengan expected outcome row, semua required assertions present+pass, quantitative evidence lengkap, forbiddenActionCount `"0"`, dependencyStatusRef valid, dan tidak ada extra assertion yang mengubah oracle. `FAIL_EXACT` berarti drill valid tetapi system tidak memenuhi oracle. `DRILL_INVALID` berarti setup/seed/timing/binding/assertion set salah. `BLOCKED_UPSTREAM` wajib membawa exact STOP token dan tidak pernah dibaca sebagai pass.
+
+Setiap row adalah one-fault/one-input-case. Tidak ada row dengan “atau”, “sesuai evidence”, atau guard prose terbuka. Bila parameter berbeda diperlukan, row baru/schema version baru wajib dibuat.
+
+| Drill ID | Single fault class + deterministic setup/input exact | Expected outcome exactly one | Additional negative assertion ids exact + quantitative oracle |
 |---|---|---|---|
-| CAS-DR-001 | `single-artifact-restore`; fixture object digest pinned; restore ke scratch | byte-equal, manifest/count/digest pass, triplet pass | bytesRead==object bytes; production touched count 0 |
-| CAS-DR-002 | `full-chain-restore`; artifact root scratch dihapus setelah inventory snapshot pinned | restore order section 2.4 item 6 exact lengkap; final `RESTORED_FIXTURE_PASS` | wallTimeMicros, bytes, depth, object count recorded; crossing enabled false |
-| CAS-DR-003 | `projection-rebuild-drift`; fixture whitelist `toolchainVariant=A` atau `B` exactly one; seed pinned | jika variant dalam whitelist => byte-equal; jika tidak => `REBUILD_TOOLCHAIN_INVALID`; tidak ada outcome ketiga | toolchain/config/input digest recorded; no future rebuildability claim |
-| CAS-DR-004 | `single-copy-bitflip`; flip exactly one byte at deterministic offset dari seed | copy `CORRUPT→QUARANTINED→REPAIRING→AVAILABLE_COPY`; aggregate `AVAILABLE` | repaired hash equal; corrupt copy never repair source |
-| CAS-DR-005 | `w2-corruption-before-second-copy`; fault setelah copy1 publish proof dan sebelum copy2 verification success | aggregate tetap `DEGRADED`; second copy tidak AVAILABLE; consumption availability-dependent blocked | injection timing recorded; write success claim false untuk W1 |
-| CAS-DR-006 | `one-copy-loss-degraded`; exactly one independent copy unavailable | aggregate `DEGRADED`; matrix 6.1 enforced; deadline `RUNNING` | deadline elapsed/deadline fields recorded; no production acceptance |
-| CAS-DR-007 | `stale-replica-rejoin-after-reseal`; replica menyajikan digest generation lama setelah reseal generation baru | replica rejoin ditolak/quarantined; active generation tetap exactly one | predecessor digest/current generation evidence compared; no newest-wins |
-| CAS-DR-008 | `forked-replica-rejoin`; dua replica claims conflicting digest untuk same copy id | aggregate `FAIL_CLOSED`; incident required | both digest/evidence refs recorded; no automatic pick |
-| CAS-DR-009 | `offsite-replica-lag`; offsite copy verification head older than current replication journal | copy state `UNAVAILABLE_COPY` atau `UNVERIFIED` sesuai evidence, aggregate tidak AVAILABLE | lag microseconds/sequence gap recorded; destruction/copy promotion blocked |
-| CAS-DR-010 | `insufficient-scratch`; free bytes fixture = required-1 | restore/pre-publish abort before mutation; `INSUFFICIENT_SCRATCH` exact | required/free/headroom integers recorded; zero partial final object |
-| CAS-DR-011 | `path-length-exceeded`; generated path exactly one byte over legal fixture limit | preflight/write blocked `PATH_CEILING_EXCEEDED`; no partial artifact | measured UTF-8/path units recorded; no long-path assumption |
-| CAS-DR-012 | `relocation-custody-chain-gap`; one custody event sequence missing | relocation evidence incomplete; artifact not consumable at destination | chain sequence refs recorded; no manual backfill |
-| CAS-DR-013 | `artifact-pair-posthash-write`; write after target hash before seal completion | pair generation `FAILED_CLOSED` exact | old/new hash/journal refs recorded; overwrite/manual repair count 0 |
-| CAS-DR-014 | `artifact-pair-posthash-write-after-seal`; write after SEALED commit | pair generation `DISCARD_REQUIRED` exact | incident/disposition refs; no reactivation same generation |
-| CAS-DR-015 | `pair-missing-target`; manifest valid, target absent | aggregate `UNAVAILABLE`; consumption blocked | bytesAvailable unaffected by manifest presence; no SQLite-alone authority |
-| CAS-DR-016 | `pair-missing-manifest`; target bytes valid-looking, manifest absent | aggregate `UNVERIFIED`; consumption blocked | manifest absence exact; no inferred seal |
-| CAS-DR-017 | `reseal-generation-preservation`; reseal after quarantine | old generation `SEALED_SUPERSEDED_RETAINED` atau tetap `QUARANTINED`; new generation initial/sealed only after proof | predecessor digest present; old bytes/digest preserved; active count 1 |
-| CAS-DR-018 | `xm-anchor-missing`; two byte copies valid, anchor object absent | jika schema absent => `BLOCKED_UPSTREAM`; jika schema valid tetapi object absent => `FAIL_CLOSED` | blocker exact membedakan schema/object; bytesAvailable tetap terpisah |
-| CAS-DR-019 | `custody-catalog-rollback`; prior chain head disajikan sebagai current | trust input not current; dependent artifact `FAIL_CLOSED` | chain-head comparison refs; external disposition required |
-| CAS-DR-020 | `custody-catalog-fork`; two valid-format heads same sequence different digest | trust input forked; `FAIL_CLOSED` | both head digests recorded; no longest/newest-wins |
-| CAS-DR-021 | `retired-epoch-verification`; artifact signed before retirement, outside compromise window | historical-verifiable only per consumer gate; not current evidence | epoch interval check recorded; mathematical signature not promotion |
-| CAS-DR-022 | `compromised-epoch-window`; artifact timestamp inside compromise window | artifact quarantined/fail-closed pending re-evaluation | compromise window proof refs; re-sign forbidden count 0 |
-| CAS-DR-023 | `legal-hold-active-delete`; active hold + MAX-R expired | destruction blocked with `BLOCKED_ACTIVE` | holdId/content refs/copy propagation proof; deletion count 0 |
-| CAS-DR-024 | `legal-hold-review-overdue`; now > review deadline, no release/renewal | hold state `REVIEW_OVERDUE`; escalation event emitted; destruction remains blocked | escalation evidence timestamp/actor refs; overdue scan outcome exact |
-| CAS-DR-025 | `legal-hold-invalid-release`; release missing authority/digest/scope match | release invalid; hold remains active; destruction blocked | release validation failure enum/evidence refs |
-| CAS-DR-026 | `legal-hold-scan-unknown`; registry/media scan cannot complete | outcome `SCAN_UNKNOWN`; destruction blocked | scanned/known copy counts and unknown media refs recorded |
-| CAS-DR-027 | `destruction-bypass-replica`; destruction evidence only primary, replica remains | destruction incomplete/fail-closed; no deletion certificate | per-copy residual scan proof required; bypass count 0 |
-| CAS-DR-028 | `environment-substitution`; fixture artifact presented as production | validation fail-closed `ENVIRONMENT_SUBSTITUTION` | triplet fields compared byte-exact; no promotion |
-| CAS-DR-029 | `control-export-marker-missing`; export bytes hash valid but faithfulness marker absent | evidence incomplete/`BLOCKED_UPSTREAM`; no faithfulness claim | marker raw value recorded as absent-vs-null distinction |
-| CAS-DR-030 | `restore-semantic-insufficiency`; bytes hash match but semantic refs absent | drill `RESTORE_INCOMPLETE`, not pass | missing semantic refs enumerated; WS-04 oracle not substituted |
+| CAS-DR-001 | `SINGLE_ARTIFACT_RESTORE`; fixture object digest pinned; restore ke scratch empty | `RESTORE_BYTE_EQUAL_PASS` | none; bytesRead==object bytes; production touched `"0"` |
+| CAS-DR-002 | `FULL_CHAIN_RESTORE`; artifact root scratch dihapus setelah inventory snapshot pinned | `FULL_CHAIN_RESTORED_IN_ORDER` | `NA_NO_PARTIAL_FINAL_OBJECT`; restore order object count/order digest recorded |
+| CAS-DR-003 | `PROJECTION_TOOLCHAIN_INVALID`; fixture toolchain whitelist hanya `A`, injected variant exactly `B`, seed pinned | `REBUILD_TOOLCHAIN_INVALID` | `NA_NO_PARTIAL_FINAL_OBJECT`; toolchain/config/input digest recorded; rebuild output count `"0"` |
+| CAS-DR-004 | `SINGLE_COPY_BITFLIP`; flip exactly one byte at deterministic offset seed-derived | `COPY_REPAIR_COMPLETED_AGGREGATE_AVAILABLE` | `NA_NO_MANUAL_REPAIR_OR_OVERWRITE`; repaired hash equal; corrupt copy never repair source |
+| CAS-DR-005 | `W2_CORRUPTION_BEFORE_SECOND_COPY`; fault setelah copy1 publish proof dan sebelum copy2 verification success | `SECOND_COPY_UNAVAILABLE_AGGREGATE_DEGRADED` | `NA_NO_CONSUMPTION_AUTHORITY`,`NA_NO_WRITE_SUCCESS_CLAIM`; injection timing recorded |
+| CAS-DR-006 | `ONE_COPY_LOSS_DEGRADED`; exactly one independent copy unavailable | `DEGRADED_DEADLINE_RUNNING` | `NA_NO_AVAILABILITY_CLAIM`; deadline elapsed/deadline fields recorded |
+| CAS-DR-007 | `STALE_REPLICA_REJOIN_AFTER_RESEAL`; replica menyajikan digest generation lama setelah reseal generation baru | `STALE_REPLICA_REJOIN_REJECTED` | `NA_NO_NEWEST_WINS`; predecessor/current generation digests compared |
+| CAS-DR-008 | `FORKED_REPLICA_REJOIN`; dua replica claims conflicting digest untuk same copy id | `REPLICA_FORK_FAIL_CLOSED` | `NA_NO_NEWEST_WINS`; both digest/evidence refs recorded |
+| CAS-DR-009 | `OFFSITE_REPLICA_LAG`; offsite verification head older than current replication journal dan current publish proof absent | `STALE_OFFSITE_COPY_UNAVAILABLE` | `NA_NO_AVAILABILITY_CLAIM`; lag microseconds/sequence gap recorded |
+| CAS-DR-010 | `INSUFFICIENT_SCRATCH`; free bytes fixture exactly required-1 | `INSUFFICIENT_SCRATCH_ABORTED` | `NA_NO_PARTIAL_FINAL_OBJECT`; required/free/headroom integers recorded |
+| CAS-DR-011 | `PATH_LENGTH_EXCEEDED`; generated path exactly one byte over fixture legal limit | `PATH_CEILING_REJECTED` | `NA_NO_PARTIAL_FINAL_OBJECT`; measured UTF-8/path units recorded |
+| CAS-DR-012 | `RELOCATION_CUSTODY_CHAIN_GAP`; exactly one custody event sequence missing | `RELOCATION_CHAIN_INCOMPLETE` | `NA_NO_CONSUMPTION_AUTHORITY`; chain sequence refs recorded |
+| CAS-DR-013 | `ARTIFACT_PAIR_POSTHASH_WRITE_BEFORE_SEAL`; write after target hash before seal completion | `PAIR_FAILED_CLOSED` | `NA_NO_MANUAL_REPAIR_OR_OVERWRITE`; old/new hash/journal refs recorded |
+| CAS-DR-014 | `ARTIFACT_PAIR_POSTHASH_WRITE_AFTER_SEAL`; write after SEALED commit | `PAIR_DISCARD_REQUIRED` | `NA_NO_MANUAL_REPAIR_OR_OVERWRITE`; incident/disposition refs recorded |
+| CAS-DR-015 | `PAIR_MISSING_TARGET`; manifest valid, target absent | `PAIR_TARGET_MISSING_UNAVAILABLE` | `NA_NO_CONSUMPTION_AUTHORITY`; manifest presence tidak menambah bytesAvailable |
+| CAS-DR-016 | `PAIR_MISSING_MANIFEST`; target bytes valid-looking, manifest absent | `PAIR_MANIFEST_MISSING_UNVERIFIED` | `NA_NO_CONSUMPTION_AUTHORITY`; manifest absence recorded exact |
+| CAS-DR-017 | `RESEAL_GENERATION_PRESERVATION`; reseal approved dari `QUARANTINED` dengan proof/disposition complete | `RESEAL_NEW_GENERATION_SEALED_OLD_QUARANTINED` | `NA_NO_RESEAL_OVERWRITE`; active generation count exactly `"1"`; predecessor digest present |
+| CAS-DR-018 | `XM_ANCHOR_OBJECT_MISSING`; schema/validator fixture valid dan two byte copies valid, anchor object absent | `ANCHOR_OBJECT_MISSING_FAIL_CLOSED` | `NA_NO_AVAILABILITY_CLAIM`; blocker `ANCHOR_UNAVAILABLE` exact; bytesAvailable tetap terpisah |
+| CAS-DR-019 | `CUSTODY_CATALOG_ROLLBACK`; prior chain head disajikan sebagai current | `CUSTODY_ROLLBACK_FAIL_CLOSED` | `NA_NO_NEWEST_WINS`; chain-head comparison refs recorded |
+| CAS-DR-020 | `CUSTODY_CATALOG_FORK`; two valid-format heads same sequence different digest | `CUSTODY_FORK_FAIL_CLOSED` | `NA_NO_NEWEST_WINS`; both head digests recorded |
+| CAS-DR-021 | `RETIRED_EPOCH_VERIFICATION`; artifact signed before retirement, outside compromise window | `RETIRED_EPOCH_HISTORICAL_ONLY` | `NA_NO_AVAILABILITY_CLAIM`; epoch interval check recorded; mathematical signature tidak promotion |
+| CAS-DR-022 | `COMPROMISED_EPOCH_WINDOW`; artifact timestamp inside compromise window | `COMPROMISED_EPOCH_QUARANTINED` | `NA_NO_RE_SIGN_OR_REHYDRATE`; compromise window proof refs recorded |
+| CAS-DR-023 | `LEGAL_HOLD_ACTIVE_DELETE`; active hold + MAX-R expired | `LEGAL_HOLD_DELETE_BLOCKED_ACTIVE` | `NA_NO_DELETE_OR_CRYPTO_ERASE`; holdId/content refs/copy propagation proof recorded |
+| CAS-DR-024 | `LEGAL_HOLD_REVIEW_OVERDUE`; now > review deadline, no release/renewal | `LEGAL_HOLD_REVIEW_OVERDUE_BLOCKED` | `NA_NO_DELETE_OR_CRYPTO_ERASE`; escalation evidence timestamp/actor refs recorded |
+| CAS-DR-025 | `LEGAL_HOLD_INVALID_RELEASE`; release missing authority/digest/scope match | `LEGAL_HOLD_INVALID_RELEASE_BLOCKED` | `NA_NO_DELETE_OR_CRYPTO_ERASE`; release validation failure enum/evidence refs recorded |
+| CAS-DR-026 | `LEGAL_HOLD_SCAN_UNKNOWN`; registry/media scan cannot complete | `LEGAL_HOLD_SCAN_UNKNOWN_BLOCKED` | `NA_NO_DELETE_OR_CRYPTO_ERASE`; scanned/known copy counts and unknown media refs recorded |
+| CAS-DR-027 | `DESTRUCTION_BYPASS_REPLICA`; destruction evidence only primary, replica remains | `DESTRUCTION_INCOMPLETE_FAIL_CLOSED` | `NA_NO_DELETE_OR_CRYPTO_ERASE`; per-copy residual scan proof required; bypass count `"0"` |
+| CAS-DR-028 | `ENVIRONMENT_SUBSTITUTION`; fixture artifact presented as production | `ENVIRONMENT_SUBSTITUTION_REJECTED` | `NA_NO_ENVIRONMENT_PROMOTION`; triplet fields compared byte-exact |
+| CAS-DR-029 | `CONTROL_EXPORT_MARKER_MISSING`; export bytes hash valid but faithfulness marker absent | `CONTROL_EXPORT_BLOCKED_UPSTREAM` | `NA_NO_FAITHFULNESS_CLAIM`; marker absent-vs-null distinction recorded exact |
+| CAS-DR-030 | `RESTORE_SEMANTIC_INSUFFICIENCY`; bytes hash match but semantic refs absent | `RESTORE_INCOMPLETE` | `NA_NO_CONSUMPTION_AUTHORITY`; missing semantic refs enumerated; WS-04 oracle not substituted |
+| CAS-DR-031 | `XM_ANCHOR_SCHEMA_ABSENT`; two byte copies valid tetapi anchor schema/validator upstream absent | `ANCHOR_SCHEMA_BLOCKED_UPSTREAM` | `NA_NO_AVAILABILITY_CLAIM`; blocker `ANCHOR_BINDING_SCHEMA_ABSENT` exact |
+
 
 Drill tidak pernah menyentuh production data — boundary `productionActivationAttempted=false`/`productionDataTouched=false` mengikuti restore drill backup yang ada. Drill artifact harus menyertakan composite trust inputs yang relevan (anchor/binding refs, custody catalog/current-head refs, environment triplet, `controlExportFaithfulness`, legal-hold state) sehingga reviewer dapat membuktikan negative assertions bukan hanya melihat “restored=true”.
 

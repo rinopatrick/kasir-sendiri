@@ -191,12 +191,14 @@ Dua fixture pinned dipakai. Keduanya uncompressed SQLite sebesar 1.765.376 bytes
 
 Harness memakai clock deterministik `2026-12-17T12:00:00.000Z`, installation id/actor/process/backup id fixed, dan restore drill verification id fixed. Artifact path acak dari precondition evidence tidak masuk digest baseline.
 
+Catatan amendemen r3: pinned JSON artifact `em6-small-fixture-digest-baseline.json` adalah satu-satunya authority machine-readable untuk scalar baseline. Tabel prose ini harus tetap konsisten dengannya; success memakai `schemaVersionAfter=901`, sedangkan conversion failure memakai `25`. Regression implementation wajib membandingkan scalar prose/expectation terhadap pinned artifact agar divergensi copy/paste tidak kembali terjadi.
+
 ### 5.1 Success fixture
 
 | Field | Baseline |
 |---|---|
 | `status` | `pass` |
-| `schemaVersionBefore` / `schemaVersionAfter` | `25` / `25` |
+| `schemaVersionBefore` / `schemaVersionAfter` | `25` / `901` |
 | report checksum | `755a4b8d7f1e895e75828665e5d690203c0c9be3aa86babce5acbd637021d8c7` |
 | precondition evidence hash | `fdbea88b0c3c5b29b73da8823a0b4ac11d02f6120fae28e1eddec913fff77d29` |
 | top-level rows | 77 |

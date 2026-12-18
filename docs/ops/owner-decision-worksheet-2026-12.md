@@ -1,6 +1,12 @@
 # Lembar Isian Keputusan Owner — Migrasi Exact-Money — 2026-12
 
-**Status:** formulir keputusan owner. Dokumen ini **bukan** izin untuk memakai sistem baru di produksi. Dokumen ini juga **bukan** izin umum untuk mengubah kode aplikasi.
+> **R4 ROUTING NOTICE — BACA SEBELUM MENGISI.**
+>
+> Keputusan migration, cutoff, copy-forward, EM6, federated reporting/bridge, dan EM7+ **hanya sah** bila diratifikasi melalui `docs/reviews/owner-packet-r4-2026-12.md` canonical **XG-01..XG-28**. Worksheet legacy ini bukan lembar ratification untuk keputusan migration tersebut. Bagian D1, D2, D2a–D2d, D3, dan bagian D6 yang terkait migration/cutover/evidence adalah konteks legacy non-canonical.
+>
+> Worksheet ini hanya tersisa untuk non-migration surface yang memang masih relevan, misalnya D4 WhatsApp, D5 POS draft recovery, dan bagian D6 operasional non-migration sebagaimana applicable. Worksheet ini **tidak boleh** dipakai untuk membuka freeze, memulai atau mengizinkan implementation, memilih cutoff production, menjadwalkan cutover, atau memberi production GO. Tidak ada implementation pada `src/`, `scripts/`, `package.json`, atau `package-lock.json` sebelum written unfreeze exact per lane melalui XG-01/XG-02/XG-04 yang relevan. Production GO hanya dapat diputuskan pada XG-28 worksheet R4.
+
+**Status:** formulir keputusan owner legacy dengan routing terbatas seperti notice di atas. Dokumen ini **bukan** izin untuk memakai sistem baru di produksi. Dokumen ini juga **bukan** izin umum untuk mengubah kode aplikasi.
 
 **Sumber utama:**
 

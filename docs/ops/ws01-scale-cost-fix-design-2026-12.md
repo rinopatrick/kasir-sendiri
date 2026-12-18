@@ -1,13 +1,13 @@
 # Desain implementasi WS-01: perbaikan scale-cost evidence sebagai pre-migration blocker
 
 Tanggal: 2026-12
-Status: **desain implementation-ready; belum implementasi — owner belum membuka freeze implementation**
+Status: **desain contract-level; belum implementasi — owner belum membuka freeze implementation. Dokumen ini bukan klaim implementation-ready dan bukan production GO.**
 Baseline: worktree lane `plan-ws01-lane11-r2`, base commit integrasi `3b30058`
 Sifat dokumen: design-only. Dokumen ini tidak mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`. Implementasi mengikuti dokumen ini hanya setelah owner gate di section 2 terpenuhi tertulis.
 Program induk: `docs/ops/pre-migration-program-r2-2026-12.md` workstream **WS-01** (critical path pertama), gate **G1**.
 Lane prompt dispatch: `lane-prompts/post-migration/11-scale-cost-evidence-r2.md`.
 
-Amendemen r3 EM6/WS-02 coupling: interface owner-correction production-scale harus streaming/count/hash/accessor sebelum WS-02. `MAX_ARTIFACT_BYTES` 1 MiB tetap input budget, tetapi bukan lisensi materialisasi `ReadonlyMap` total pada path EM6 production-scale. Lihat `docs/ops/em6-streaming-redesign-2026-12.md` R3-08; subsection 7.4 dokumen ini diamendemen sesuai keputusan itu.
+Amendemen r3 EM6/WS-02 coupling: interface owner-correction production-scale harus streaming/count/hash/accessor sebelum WS-02. `MAX_ARTIFACT_BYTES` 1 MiB tetap input byte budget, tetapi bukan lisensi materialisasi `ReadonlyMap` total pada path EM6 production-scale. Lihat `docs/ops/em6-streaming-redesign-2026-12.md` R3-08. Kontrak implementation-facing exact untuk amendment ini berada di `docs/reviews/ws01-streaming-contract-r1-2026-12.md`; bila terdapat perbedaan detail interface owner-correction antara dokumen itu dan dokumen ini, dokumen kontrak r1 yang menang sampai owner meratifikasi amendment berikutnya. Dokumen kontrak tersebut adalah candidate amendment, bukan keputusan owner gate.
 
 ## 0. Ringkasan untuk owner dalam bahasa sederhana
 
@@ -167,6 +167,7 @@ Envelope top-level wajib, divalidasi oleh `artifact()` yang sama (`src/db/exact-
   "backupId": "…",               // backup verified dalam window yang sama
   "executionWindow": {},         // sama persis dengan window EM-6 (sameWindow check)
   "createdAt": "ISO-8601",       // setelah restore drill, tidak masa depan, di dalam window
+  "validationRulesVersion": "movement-cost-owner-corrections-validation/v1",
   "body": {
     "decidedAt": "ISO-8601",     // di dalam execution window
     "ownerDecisionRef": "non-empty-string",
@@ -189,22 +190,32 @@ Setiap correction row:
 }
 ```
 
+Amendemen kontrak r1: untuk v1 byte file artifact wajib canonical UTF-8 tanpa BOM/trailing newline, object keys canonical sorted, unknown fields dilarang, dan `body.corrections` diurutkan ascending secara numerik berdasarkan `movementId`. Label contract canonical artifact adalah `movement-cost-owner-corrections-artifact-json/v1`. Detail byte/number/string escaping exact mengikuti `docs/reviews/ws01-streaming-contract-r1-2026-12.md` section 2.3.
+
 ### 7.3 Aturan validasi (semua failure = migration gagal, bukan warning)
 
 1. Semua binding envelope existing: absolute path, byte hash cocok dengan reference, size ≤ `MAX_ARTIFACT_BYTES` (1 MiB), installation/schema/app/backup/window binding, `createdAt` setelah restore drill dan tidak masa depan.
-2. `movementId` unik dalam artifact; canonical integer string (tanpa leading zero, tanpa `+`).
-3. Row movement dengan id itu **ada**; `item_id` row sama dengan `itemId` artifact.
-4. Row yang direferensikan memang membutuhkan correction: `unit_cost IS NOT NULL AND qty_scaled IS NOT NULL AND unit_cost_minor IS NULL`. Correction untuk row yang sudah memiliki exact cost canonical valid → artifact invalid (conflict).
-5. Correction untuk movement unknown, duplicate, wrong item, negative/out-of-range minor, hash malformed, proof invalid, atau row yang tidak muncul dalam scan rejection set → migration gagal.
-6. `approvedBy` owner aktif (`assertActiveOwner` posture existing, seperti maintenance window attestation di `src/db/exact-money-precondition-artifacts.ts:227`).
-7. `decidedAt` di dalam execution window.
-8. Semua correction dalam artifact wajib terpakai oleh scan; unused correction = migration gagal. Artifact yang tidak dibutuhkan scan sama sekali tidak boleh dilampirkan.
+2. Artifact v1 wajib canonical bytes dan `validationRulesVersion='movement-cost-owner-corrections-validation/v1'`; unknown format/version/kind/fields fail closed.
+3. `movementId` unik dalam artifact; canonical positive integer string int64 (tanpa leading zero, tanpa `+`). Karena ordering v1 numeric ascending, duplicate terdeteksi streaming tanpa `Set`/`Map` total.
+4. Row movement dengan id itu **ada**; `item_id` row sama dengan `itemId` artifact.
+5. Row yang direferensikan memang membutuhkan correction: `unit_cost IS NOT NULL AND qty_scaled IS NOT NULL AND unit_cost_minor IS NULL`. Correction untuk row yang sudah memiliki exact cost canonical valid → artifact invalid (conflict).
+6. Correction untuk movement unknown, duplicate, wrong item, negative/out-of-range/noncanonical minor, hash malformed, proof invalid, atau row yang tidak memenuhi predicate repair candidate → migration gagal. Row dirty yang tidak memiliki correction bukan validation failure artifact; ia tetap conversion rejection `rejected` dan EM-6 fail closed.
+7. `approvedBy` owner aktif (`assertActiveOwner` posture existing, seperti maintenance window attestation di `src/db/exact-money-precondition-artifacts.ts:227`).
+8. `decidedAt` di dalam execution window.
+9. Semua correction dalam artifact wajib terpakai oleh scan; unused correction = migration gagal sebelum seal/final write. Artifact yang tidak dibutuhkan scan sama sekali tidak boleh dilampirkan.
+
+Machine failure codes exact, stage validation vs ingestion vs post-scan, dan effect terminal/quarantine untuk setiap failure mengikuti `docs/reviews/ws01-streaming-contract-r1-2026-12.md` section 3.1 dan 4.4.
 
 ### 7.4 Provenance hash integration
 
 - Kind `'movement_cost_owner_corrections'` ditambahkan ke union `Kind` di `src/db/exact-money-precondition-artifacts.ts:23`.
-- Validator production-scale WS-01 harus menyediakan streaming/count/hash/accessor contract: parser memvalidasi satu correction pada satu waktu, memanggil ingestion callback/accessor yang menulis batch ke workspace WS-02, dan mengembalikan correction count, artifact byte/content hash, validation-rules version, serta lookup/index contract. Setiap correction record membawa `evidenceHash` = byte hash artifact (pola sama seperti `evidenceHash` sale split di line 265-267). `ownerMovementCostCorrections: ReadonlyMap<movementId, correction>` boleh ada hanya sebagai compatibility helper small-fixture/test yang explicitly bounded; ia tidak boleh dipakai path EM6 production-scale WS-02. Ini amendemen r3 terhadap interface existing line 17-19 dan precondition sequencing WS-02.
-- `artifactHashes.movement_cost_owner_corrections = a.hash` masuk ke canonical object `preconditionEvidenceHash` (pola line 269/272-277), sehingga evidence hash EM-6 berubah **secara eksplisit** ketika correction berubah. Ini fitur: artifact berbeda → evidence chain berbeda → tidak bisa diselundupkan.
+- Interface implementation-facing exact berada di `docs/reviews/ws01-streaming-contract-r1-2026-12.md` section 3. Nama kontrak utama yang harus konsisten adalah `validateExactMoneyMovementCostOwnerCorrections`, `ExactMoneyMovementCostOwnerCorrectionsValidationResult`, `ExactMoneyMovementCostOwnerCorrectionWorkspacePort`, `ExactMoneyMovementCostOwnerCorrectionIngestionSink`, dan `ExactMoneyMovementCostOwnerCorrectionAccessor`.
+- Production contract memakai dua pass bounded-memory: `surveyExactMoneyMovementCostOwnerCorrectionsArtifact` membuktikan byte/hash/shape/count/chain sebelum inventory/data-binding/workspace dibentuk, lalu `validateExactMoneyMovementCostOwnerCorrections` reparse streaming untuk semantic validation+ingestion. Ini menutup circular dependency karena workspace WS-02 ber-key data binding sedangkan inventory memuat correction count.
+- Validation/ingestion mem-parse satu correction pada satu waktu dan menulis batch maksimum `MOVEMENT_COST_OWNER_CORRECTIONS_INGEST_BATCH_SIZE` (`512`) melalui sink workspace. Result membawa `artifactContentHash`, `artifactByteCount`, `correctionCount`, `correctionChainHash`, `validationRulesVersion`, `canonicalizationAlgorithm`, `lookupContract`, dan `accessor`; tidak ada production total `ReadonlyMap` pada `ValidatedExactMoneyExecutionArtifacts`.
+- Setiap correction value object membawa `evidenceHash = artifactContentHash` (pola sama seperti `evidenceHash` sale split di line 265-267). Nilai inilah yang menjadi `ownerCorrectionEvidenceHash` pada row evidence; `reconstructionEvidenceHash` tetap proof hash per row.
+- Compatibility materialization hanya melalui `createBoundedMovementCostOwnerCorrectionFixtureWorkspace`, hard cap `MOVEMENT_COST_OWNER_CORRECTIONS_FIXTURE_MAP_MAX_ROWS` (`1024`) dan hanya untuk fixture/test kecil. Helper itu tidak boleh dipakai production runtime atau scale harness WS-02.
+- `artifactHashes.movement_cost_owner_corrections = artifactContentHash` masuk ke canonical object `preconditionEvidenceHash` (pola line 269/272-277), sehingga evidence hash EM-6 berubah **secara eksplisit** ketika correction berubah. Key absent bila artifact tidak ada; jangan serialize null.
+- Workspace logical schema/checkpoint exact (`owner_corrections`, `owner_correction_ingestion_state`, `owner_correction_ingestion_checkpoints`, dan index `owner_corrections_movement_idx`) ditetapkan di kontrak r1 section 5. Batch rows+checkpoint+state wajib atomic; resume membaca artifact dari awal untuk hash/canonical proof tetapi tidak mengulang insert committed rows.
 - Dilarang membuat contoh artifact ber-placeholder di repo; generator tool (section 8) mengisi seluruh nilai aktual dari backup/window/installation berjalan.
 
 ## 8. Deterministic moving-average replay repair tool
@@ -289,19 +300,20 @@ Tidak ada tabel baru runtime, tidak ada kolom baru runtime, tidak ada bump `user
 | `ExactMoneyCleansingColumnReport` | tambah field `ownerCorrectedCount` | |
 | `exact_money_migration_column_reports` | kolom `owner_corrected_count` (DDL **sudah ada** di `src/db/exact-money-em6-migration.ts` ±line 116, indikasi channel ini memang direncanakan) akhirnya **diisi** oleh insert reporting | bukan DDL change — utilization |
 | `exact_money_em6_movement_staging` | `conversion_status='owner_corrected'` untuk rows ter-correct; `unit_cost_minor` dari correction; `source_row_hash` tetap hash row sumber apa adanya; `exact_row_hash` dibangun dari exact output corrected | `conversion_status` TEXT tanpa enum constraint — tidak ada DDL change |
-| `src/db/exact-money-precondition-artifacts.ts` | kind union + streaming/count/hash/accessor validator + artifactHashes wiring; compatibility `ownerMovementCostCorrections` map hanya small-fixture/test bounded | artifact type extension backward-compatible untuk small fixtures, production WS-02 memakai accessor |
+| `src/db/exact-money-precondition-artifacts.ts` | kind union + streaming/count/hash/accessor validator + artifactHashes wiring; compatibility materialization hanya lewat `createBoundedMovementCostOwnerCorrectionFixtureWorkspace` dengan cap 1024 rows untuk small-fixture/test | artifact type extension backward-compatible untuk small fixtures, production WS-02 memakai `ExactMoneyMovementCostOwnerCorrectionAccessor` |
 
 ## 10. Integrasi EM-6 (scan/staging/report)
 
 1. Input artifact EM-6 diperluas optional `movementCostOwnerCorrections: ExactMoneyArtifactReference`.
-2. Precondition validation EM-6 memvalidasi artifact (section 7.3) dan menghasilkan map; hash masuk `preconditionEvidenceHash` (section 7.4).
-3. Scan `movements.unit_cost` memakai map:
-   - row dirty **dengan** correction valid → outcome `owner_corrected`; `exactOutput` = canonical minor string dari correction; evaluation `exactUnits` = bigint correction.
+2. Precondition validation EM-6 memvalidasi artifact (section 7.3) melalui streaming validator. Result yang dipakai scan adalah `ExactMoneyMovementCostOwnerCorrectionsValidationResult`; hash masuk `preconditionEvidenceHash` sebagai `artifactHashes.movement_cost_owner_corrections` (section 7.4). Tidak ada scan production yang membaca total map.
+3. Ingestion owner-correction selesai sebelum conversion scan. Scan `movements.unit_cost` memakai `ExactMoneyMovementCostOwnerCorrectionAccessor.getByMovementId(movementId)` atau bounded batch/indexed access yang dinyatakan `lookupContract`:
+   - row dirty **dengan** correction valid → outcome `owner_corrected`; `exactOutput` = canonical minor string dari correction; evaluation `exactUnits` = bigint correction; `markUsed(movementId, scanBatchSequence)` dipanggil dalam transaction batch scan yang sama.
    - row dirty **tanpa** correction → tetap `rejected`; EM-6 fail-closed seperti sekarang. Tidak ada silent inference.
-   - row yang ordinary-convertible tetap `converted` biasa — artifact tidak boleh mencakupnya (else artifact invalid, rule 7.3.4).
-4. `insertMovementStaging` (`src/db/exact-money-em6-migration.ts:239-260`): untuk rows `owner_corrected`, `unit_cost_minor` staging = correction minor, `conversion_status='owner_corrected'`. `exact_row_hash` = `groupHash` atas output corrected sehingga EM-7 linkage tetap cryptographic.
-5. Column report `movements.unit_cost` mengisi `owner_corrected_count`; row-level report entries masuk chunked/canonical report seperti outcome lain.
-6. Correction unknown/duplicate/tampered/unused → migration gagal (bukan warning).
+   - row yang ordinary-convertible tetap `converted` biasa — artifact tidak boleh mencakupnya (else artifact invalid, rule 7.3.5).
+4. Setelah scan selesai dan sebelum archive seal/final write, `accessor.assertAllUsed()` wajib dipanggil; `correction_unused` menggagalkan migration.
+5. `insertMovementStaging` (`src/db/exact-money-em6-migration.ts:239-260`): untuk rows `owner_corrected`, `unit_cost_minor` staging = correction minor, `conversion_status='owner_corrected'`. `exact_row_hash` = `groupHash` atas output corrected sehingga EM-7 linkage tetap cryptographic. `source_row_hash` tetap hash row sumber apa adanya.
+6. Column report `movements.unit_cost` mengisi `owner_corrected_count`; semua column reports membawa `ownerCorrectedCount` (`0` bila tidak applicable). Row-level report entries masuk chunked/canonical report seperti outcome lain; `ownerCorrectionEvidenceHash` dan `reconstructionEvidenceHash` adalah sparse keys yang ada hanya untuk outcome `owner_corrected`.
+7. Correction unknown/duplicate/tampered/unused/already-exact/wrong-item atau workspace checkpoint/chain mismatch → migration gagal (bukan warning). Detail failure states dan digest consequences exact mengikuti kontrak r1 sections 4, 5, dan 6.
 
 ## 11. Integrasi EM-7, EM-9, EM-10
 
@@ -347,7 +359,7 @@ Implementasi memiliki dua varian schema-aware seperti pola `retired ? … : …`
 ### 12.1 WS-02 (EM6 streaming redesign)
 
 - WS-02 wajib memakai baseline pasca-WS-01: row report shape dengan outcome `owner_corrected` + provenance fields adalah bagian kontrak byte-exact digest v1 (`docs/ops/em6-streaming-redesign-2026-12.md` line 57, 501). Golden vector streaming diambil **setelah** WS-01 merged.
-- Owner-correction lookup pada path production-scale WS-02 adalah streaming/count/hash/accessor contract sesuai EM6 R3-08: validator mengembalikan count, artifact content hash, validation-rules version, dan workspace lookup accessor; artifact size budget 1 MiB tetap input budget tetapi bukan lisensi `ReadonlyMap` total. Map kecil hanya boleh untuk fixture/legacy compatibility yang bounded oleh harness.
+- Owner-correction lookup pada path production-scale WS-02 adalah streaming/count/hash/accessor contract sesuai EM6 R3-08 dan `docs/reviews/ws01-streaming-contract-r1-2026-12.md`: validator mengembalikan `correctionCount`, `artifactContentHash`, `validationRulesVersion`, `lookupContract`, dan `ExactMoneyMovementCostOwnerCorrectionAccessor`; artifact size budget 1 MiB tetap input byte budget tetapi bukan lisensi `ReadonlyMap` total. Materializing map kecil hanya boleh melalui fixture helper hard-capped 1024 rows dan tidak boleh untuk production/scale harness.
 - Sequencing: WS-01 implementasi serial dan amendment streaming/count/hash/accessor harus selesai/terratifikasi **sebelum coding WS-02** karena keduanya menyentuh conversion semantics/scan/staging EM-6 (program R2 section 7: tidak aman paralel). WS-01 juga mendahului final integration WS-02.
 
 ### 12.2 WS-03 (archive-cutoff copy-forward) — pertimbangan baru r2
@@ -378,8 +390,8 @@ Dengan copy-forward archive-cutoff, rows lebih tua dari cutoff masuk legacy arch
 | T13 | journal corroboration mismatch | row turun kelas `manual_owner_required` |
 | T14 | transfer pair divergen dalam replay | manual required, artifact tidak dihasilkan |
 | T15 | EM-6: row dirty tanpa artifact | rejected/fail-closed |
-| T16 | EM-6: row dirty dengan artifact valid | `owner_corrected`, staging exact units benar, `owner_corrected_count` terisi, report hash berubah eksplisit vs tanpa artifact |
-| T17 | EM-6: artifact unknown/duplicate/wrong-item/tampered/unused/already-exact | migration gagal |
+| T16 | EM-6: row dirty dengan artifact valid | `owner_corrected`, staging exact units benar, `ownerCorrectedCount`/`owner_corrected_count` terisi, sparse provenance keys exact, report hash berubah eksplisit vs tanpa artifact |
+| T17 | EM-6: artifact unknown/duplicate/wrong-item/tampered/unused/already-exact | migration gagal dengan failure code/stage exact kontrak r1 |
 | T18 | EM-7: corrected units survive rebuild | exact hash linkage valid, row count/hash report consistent |
 | T19 | EM-9 readiness predicate | blocked bila cost incomplete; pass pada fixture corrected |
 | T20 | EM-10 readiness predicate | sama; plus varian retired-schema |
@@ -387,8 +399,13 @@ Dengan copy-forward archive-cutoff, rows lebih tua dari cutoff masuk legacy arch
 | T22 | HTTP regression: dirty evidence internal | bukan 400 validation; safe message; tidak expose internals |
 | T23 | invariant fuzz/property existing (`tests/posting-invariants-fuzz.test.ts` dsb.) | tetap hijau |
 | T24 | legacy-only sale path (tanpa exact input) | cost exact-derived, minor terisi, floor check authority tunggal |
+| T25 | canonical artifact byte vectors (`ops/ws01-streaming-contract/golden-vectors.json`) | canonical bytes, numeric ordering 2-before-10, Unicode escaping, artifact/row/chain/checkpoint hash parity exact |
+| T26 | streaming ingestion crash/resume | batch atomic, committed checkpoints tidak duplicate/gap, chain parity saat resume |
+| T27 | workspace tamper/truncation/checkpoint mismatch | fail closed; scan tidak memakai partial/corrupt state |
+| T28 | fixture compatibility map >1024 rows dan static production-map guard | helper fixture throw `fixture_map_budget_exceeded`; production path tidak materializing movement-cost `ReadonlyMap` total |
+| T29 | negative sparse provenance | `ownerCorrectionEvidenceHash`/`reconstructionEvidenceHash` absent untuk outcome non-`owner_corrected`; tidak serialized null/undefined |
 
-Test file targets: `tests/posting.test.ts`, `tests/posting-invariants-fuzz.test.ts`, `tests/exact-money-em6-migration.test.ts`, `tests/exact-money-em7-migration.test.ts`, `tests/exact-money-production-two-cli.test.ts`, server/API tests untuk sale error; scan/plan tool tests di lokasi konvensi repo.
+Test file targets: `tests/posting.test.ts`, `tests/posting-invariants-fuzz.test.ts`, `tests/exact-money-em6-migration.test.ts`, `tests/exact-money-em7-migration.test.ts`, `tests/exact-money-production-two-cli.test.ts`, `tests/exact-money-ws01-owner-correction-contract.test.ts`, server/API tests untuk sale error; scan/plan tool tests di lokasi konvensi repo.
 
 ## 14. Migration sequencing (timeline dalam chain)
 
@@ -430,6 +447,9 @@ Catatan sequencing eksplisit:
 8. `npm run verify` hijau penuh.
 9. Rehearsal chain baru memiliki evidence artifact nyata (tanpa placeholder) yang dapat ditinjau owner di `ops/`; ringkasan verify + note eksplisit apakah scale fixture smoke dijalankan.
 10. Tidak ada direct `UPDATE movements`, tidak ada trigger suspend, tidak ada runtime overlay table — diverifikasi oleh diff review.
+11. Owner-correction artifact memakai canonical byte contract v1; golden vectors di `ops/ws01-streaming-contract/golden-vectors.json` pass tanpa placeholder (T25 pass).
+12. Streaming ingestion/accessor contract terbukti: batch maksimum 512, workspace checkpoint/chain resume benar, lookup ber-index, dan tidak ada production total `ReadonlyMap` movement-cost (T26–T28 pass).
+13. Measurement evidence kontrak r1 section 11 dikumpulkan: parser/ingestion scaling memory, semantic live-entry instrumentation, `EXPLAIN QUERY PLAN` index proof, batch atomicity, resume counters, scan integration, dan static memory guard. Full 100k–1M EM6 scale acceptance tetap milik WS-02 dan tidak boleh diklaim oleh lane ini.
 
 ## 16. Rollback design
 
@@ -486,6 +506,7 @@ Alasannya: movements immutable ledger; artifact floating-point lama adalah evide
 - `ops/scale-capacity-2026-12/evidence/sale-write-failure-evidence.json` — row-level evidence.
 - `docs/ops/pre-migration-program-r2-2026-12.md` — program induk, gate G1.
 - `docs/ops/em6-streaming-redesign-2026-12.md` — WS-02, kontrak baseline byte-exact.
+- `docs/reviews/ws01-streaming-contract-r1-2026-12.md` — kontrak exact streaming/count/hash/accessor owner-correction movement-cost, candidate amendment XG-03/C-11.
 - `docs/ops/archive-cutoff-migration-design-2026-12.md` — WS-03, konsumen baseline derivation.
 - `docs/ops/exact-money-production-migration-runbook.md` — runbook yang wajib di-amendemen dan diuji ulang.
 - `docs/design/exact-money-em8-capability-report.md` — zero-rejected/hash-lock posture.

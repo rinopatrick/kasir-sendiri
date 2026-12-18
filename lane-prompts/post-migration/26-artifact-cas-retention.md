@@ -18,7 +18,9 @@ Prompt ini adalah dispatch implementation untuk storage layer operasional. Ia ti
    - `docs/ops/artifact-cas-retention-contract-2026-12.md` — satu-satunya source of truth lane ini;
    - `docs/reviews/artifact-cas-retention-r1-2026-12.md` — self-review, adversarial notes, residual items;
    - `docs/reviews/artifact-cas-retention-adversarial-r1-2026-12.md` — canonical adversarial audit NEEDS-CHANGES dan closure map round-2;
-   - `docs/reviews/crossdesign-machine-checkability-r1-2026-12.md` — central registry/envelope/taxonomy BLOCKED posture;
+   - `docs/reviews/crossdesign-machine-checkability-r1-2026-12.md` — historical machine-check audit; jangan membacanya sebagai current registry status tanpa R5 di bawah;
+   - `docs/ops/cross-design-artifact-registry-v1-2026-12.md` pada revision R5 terkini yang tersedia plus `docs/reviews/ws03-r4-independent-review-2026-12.md` — registry candidate non-authoritative/upstream-moving, artifact-CAS deferred-out-of-scope, dan invalidation/currency effect; jika file registry belum ada pada integration HEAD saat dispatch, itu sendiri evidence `STILL_BLOCKED`;
+   - independent remediation review terbaru untuk artifact-CAS (R2 atau successor yang ditunjuk parent) — verdict/closure map tidak boleh dianggap ratification;
    - `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` — lexicon, artifact matrix §3, sequencing §5, gate register §6, contradiction register §7;
    - `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` — ADV-06 hard inputs/outputs registry, ADV-13/ADV-14 control export faithfulness/recovery unresolved (C-16 not closed), ADV-15, closure matrix C-01..C-20;
    - `docs/ops/em7plus-scale-redesign-2026-12.md` — §2.3 artifact inventory chain per slice, §5.1/§5.3 workspace/evidence artifact proposals (proposal-pending-ratification);
@@ -46,7 +48,7 @@ Implementasikan storage layer operasional untuk seluruh artifact family storage-
 
 1. approved artifact root layout sesuai keputusan owner dengan preflight filesystem probes executable (create/write/read/rename/delete, worst-case path `<240` atau long-path proof end-to-end, symlink/junction/reparse refusal, Unicode/case collision detection);
 2. content-addressed storage sesuai opsi owner (unified/per-family/manifest-centric) dengan write-once temp+fsync+atomic-rename semantics, no-overwrite, verify-then-adopt/quarantine recovery;
-3. replication machinery memenuhi quorum owner dengan two-level state machine contract section 5.2b (`UNVERIFIED`, `VERIFYING`, `VERIFIED`, `CORRUPT`, `QUARANTINED`, `REPAIRING`, `AVAILABLE_COPY`, `UNAVAILABLE_COPY` per copy; `UNVERIFIED`, `DEGRADED`, `AVAILABLE`, `UNAVAILABLE/FAIL_CLOSED`, `BLOCKED_UPSTREAM` aggregate), write blocking model sesuai keputusan, publish/crash matrix, deadline enforcement, composite availability evidence, dan consumption authority matrix section 6.1;
+3. replication machinery memenuhi quorum owner dengan two-level state machine contract section 5.2b (`UNVERIFIED`, `VERIFYING`, `VERIFIED`, `CORRUPT`, `QUARANTINED`, `REPAIRING`, `AVAILABLE_COPY`, `UNAVAILABLE_COPY` per copy; `UNVERIFIED`, `DEGRADED`, `AVAILABLE`, `UNAVAILABLE`, `FAIL_CLOSED`, `BLOCKED_UPSTREAM` aggregate exact section 5.2c), write blocking model sesuai keputusan, publish/crash matrix, deadline enforcement, composite availability evidence, dan consumption authority matrix section 6.1;
 4. periodic verification scheduler dalam interval/depth owner, inventory-driven (bukan hardcoded lists), dengan machine-readable verification evidence;
 5. restore/rebuild drill harness yang menghasilkan drill artifact exact (restore order, wall time, byte counts, verification depth, failure/repair matrix) tanpa pernah menyentuh production data;
 6. relocation command/sidecar chain-of-custody sesuai model owner, content-hash-only verification;
@@ -86,8 +88,8 @@ Ikuti order ini; setiap slice punya red-green loop jelas.
 
 ### 3. Composite availability dan migration artifact-pair lifecycle
 
-- Implement composite availability decomposition contract section 1.4: `bytesAvailable`, `anchorAvailable`, `trustInputAvailable`, `availabilityUnitState`, `compositeBlockers[]`.
-- Model migration artifact-pair states section 1.6: `UNSEALED_PREPARE`, `PRESEAL_VERIFYING`, `SEALED`, `CONSUMED_OR_ACTIVATED`, `FAILED_CLOSED`, `QUARANTINED`, `DISCARD_REQUIRED`, `RESEALED_GENERATION`.
+- Implement composite availability decomposition contract sections 1.4/5.2c memakai schema `artifact-cas-replication-evidence.v1`: typed fields, closed blocker enum, deterministic ordered aggregation, dependencyStatusRef digest-bound; jangan output enum slash/alternatif.
+- Model migration artifact-pair entities/states section 1.6A exact: `artifactPairIdentity`, `artifactGeneration`, `resealEvent`, `consumptionBinding`; generation states `UNSEALED_PREPARE`, `PRESEAL_VERIFYING`, `SEALED`, `SEALED_SUPERSEDED_RETAINED`, `CONSUMED_OR_ACTIVATED`, `FAILED_CLOSED`, `QUARANTINED`, `DISCARD_REQUIRED`, `DESTROYED_EVIDENCED`. `RESEALED_GENERATION` bukan state; reseal adalah event compare-and-swap yang membuat generation baru.
 - Negative tests: target without manifest, manifest without target, post-hash write/checkpoint invalidation, clone after consumption without binding, overwrite/delete final attempt, reseal overwrite attempt, consumption marker absent => exact STOP.
 - F-XM composite: anchor missing/stale, artifact root missing, custody input missing, bytes-only report not availability. Schema `xm-anchor-binding-manifest` absent => exact STOP dependency, jangan invent schema.
 
@@ -107,7 +109,7 @@ Ikuti order ini; setiap slice punya red-green loop jelas.
 ### 6. Restore/rebuild drill harness
 
 - Restore order exact: archive digest/manifest → projection CAS/rebuild → boundary/baseline/partition artifacts → exact DB snapshot → audit/verification chain → enable crossing.
-- Drill artifact writer: restore order, wall time per tahap, byte counts, verification depth, failure/repair matrix, plus oracle rows CAS-DR-01..CAS-DR-14 contract section 9 (composite loss, custody rollback/fork, retired/compromised epoch, legal-hold, environment substitution, controlExportFaithfulness, artifact-pair post-hash mutation).
+- Drill artifact writer memakai output schema `artifact-cas-drill-result.v1` dan rows one-fault CAS-DR-001..CAS-DR-030 contract section 9: seed/timing/initial/final refs exact, observed outcome tunggal atau guard byte-exact, quantitative evidence, negative assertions, forbiddenActionCount, dependencyStatusRef. Missing upstream dependency menghasilkan `BLOCKED_UPSTREAM`, bukan pass.
 - Boundaries keras: `productionActivationAttempted=false`, `productionDataTouched=false`; scratch-only.
 - Deterministic rebuild proof: rebuilt projection byte-equal terhadap manifest digest atau fail.
 
@@ -119,13 +121,13 @@ Ikuti order ini; setiap slice punya red-green loop jelas.
 
 ### 8. Retention/cleanup enforcement
 
-- Sesuai opsi owner: manual checklist evidence tooling, atau dry-run+execute sweep dengan revalidation. Enforcement dua sumbu exact: `MAX-R < MIN-R` untuk form yang sama invalid-by-construction dan tidak dapat ditutup accepted-risk; MAX-R deadline enforcement (privacy) terpisah dari MIN-R protection (forensic); legal/incident HOLD_ACTIVE blocks deletion/crypto-erase/key destruction/replica bypass sesuai precedence contract.
+- Sesuai opsi owner: manual checklist evidence tooling, atau dry-run+execute sweep dengan revalidation. Enforcement dua sumbu exact: `MAX-R < MIN-R` untuk form yang sama invalid-by-construction dan tidak dapat ditutup accepted-risk; MAX-R deadline enforcement (privacy) terpisah dari MIN-R protection (forensic). Legal/incident hold machine section 10.5A wajib mencakup `REVIEW_OVERDUE`, escalation immutable, release validation, scan outcomes unknown/failed/forked fail-closed, dan per-copy propagation proof sebelum destruction.
 - Protection hard rules executable: archive read-only, trust anchors dalam MIN-R window, failure evidence immutable, unverified exports.
 - Cleanup evidence writer dengan fields contract section 13 lengkap (`environment/dataClass/artifactPurpose`, `controlExportFaithfulness`, `holdCheck`, `dependencyGraphCheck`, `replicationStateRefs`); residual scan integration. Cleanup candidate tanpa dependency graph proof => no-cleanup.
 
 ### 9. Measurement instrumentation dan rehearsal integration
 
-- Per-family/per-domain byte accounting, migration pair generation bytes, custody object/byte accounting, independent replica capacity, sweep IO/wall-time feasibility, retention projection graph, restore wall time, repair/reseal headroom, ceiling headroom.
+- Per-family/per-domain byte accounting mengikuti algebra non-rekursif section 12.1: `domain_required_free[d]`, `program_required_free_bytes`, `program_worst_single_domain_required_free`, decimal-string u64, double-count rules, migration pair generation bytes, custody bytes, sweep IO/wall-time feasibility, retention projection, repair/reseal headroom. Golden vector fixture harus menghasilkan d1 `"4050"`, d2 `"2200"`, program `"6250"` persis untuk input contract.
 - Evidence output machine-readable untuk WS-04 rehearsal dan owner numeric decisions.
 
 ## Test plan minimum
@@ -133,12 +135,12 @@ Ikuti order ini; setiap slice punya red-green loop jelas.
 Semua wajib pass sebelum implementation-complete:
 
 1. Path/locator: seluruh negative matrix section order-1 fail-closed dengan error codes exact; worst-case path computation benar pada fixture nested dalam.
-2. Write-once semantics: tidak ada overwrite; temp-orphan tidak pernah terbaca sebagai object valid; fsync/rename ordering crash-injected.
+2. Write-once semantics: tidak ada overwrite; temp-orphan tidak pernah terbaca sebagai object valid; fsync/rename ordering crash-injected. Dependency-status artifact `artifact-cas-dependency-status.v1` dan fixture output `artifact-cas-fixture-output.v1` divalidasi shape/enum/digest/transitive closure sesuai contract section 15.1; semua non-exact status map ke `STILL_BLOCKED`.
 3. Replication: quorum enforcement per opsi owner; one-copy degraded provenance; zero-copy fail-closed; repair full-hash gate; independence violation (same-media copy) ditolak sebagai quorum; publish crash matrix copy1/copy2/registry/rename-unknown exact; deadline escalation/post-deadline action exact; consumption matrix section 6.1 enforced.
 4. Verification: bit corruption satu byte pada random chunk terdeteksi; interval scheduling benar; depth recording exact; sweep tidak melewati object inventory.
-5. Restore drill: full chain order; wall time/bytes tercatat; rebuild byte-equal dengan input/toolchain/config binding; negative partial-replication/detached artifact fail; CAS-DR-01..CAS-DR-14 oracle matrix pass termasuk negative assertions.
+5. Restore drill: full chain order; wall time/bytes tercatat; rebuild byte-equal dengan input/toolchain/config binding; negative partial-replication/detached artifact fail; CAS-DR-001..CAS-DR-030 oracle matrix pass/BLOCKED_UPSTREAM exact sesuai dependency applicability, termasuk negative assertions; PASS hanya bila outcome/quantitative evidence/forbiddenActionCount cocok.
 6. Relocation: event canonical, sequence monotonic, content-mismatch tetap fail, sidecar ikut package.
-7. Retention/cleanup: protected classes tidak pernah ter-clean; dry-run/execute separation; cleanup evidence lengkap termasuk dependency marker ADV-14 untuk control export class; residual scan mendeteksi sisa; MIN-R/MAX-R axis enforcement diverifikasi terpisah; `MAX-R < MIN-R` validation fails; HOLD_ACTIVE blocks deletion/key-destruction/replica bypass; dependency graph unknown => no-cleanup.
+7. Retention/cleanup: protected classes tidak pernah ter-clean; dry-run/execute separation; cleanup evidence lengkap termasuk dependency marker ADV-14 untuk control export class; residual scan mendeteksi sisa; MIN-R/MAX-R axis enforcement diverifikasi terpisah; `MAX-R < MIN-R` validation fails; `HOLD_ACTIVE`/`REVIEW_OVERDUE` blocks deletion/key-destruction/replica bypass; invalid release/scan unknown/offsite unverified copy blocks destruction; dependency graph unknown => no-cleanup.
 8. Integration contract tests terhadap EM6/federated/copy-forward fixture artifacts: storage layer melayani layout mereka tanpa mengubah trust verification masing-masing; artifact-pair lifecycle/post-hash invalidation/consumption binding STOP; missing upstream schemas produce exact STOP outputs contract section 15 rather than invented implementations.
 9. Scale rehearsal fixture: evidence besar (multi-GB synthetic berlabel fixture) sweep/replication/restore dalam memory/disk bounds terukur.
 10. `npm run verify` hijau.
@@ -155,7 +157,7 @@ Lane selesai hanya bila:
 - measurement instrumentation menghasilkan angka yang dibutuhkan owner numeric gates;
 - dokumentasi implemented-truth diperbarui;
 - `npm run verify` hijau;
-- ringkasan final memisahkan terbukti/belum, menyalin hard-dependency matrix contract section 15 dengan status `CLOSED`/`STILL_BLOCKED` exact, dan menegaskan production migration GO belum diberikan. Dependency yang masih blocked tidak boleh terkubur dalam residual prose umum.
+- ringkasan final memisahkan terbukti/belum, menyalin dependency-status artifact contract section 15.1 per dependency dengan `finalReportStatus` hanya `CLOSED` atau `STILL_BLOCKED` sesuai mapping exact, serta menegaskan production migration GO belum diberikan. `CORRECT_STORAGE_FLOOR_ONLY`, conditional registry/proof missing, dan upstream moving semuanya `STILL_BLOCKED`; dependency blocked tidak boleh terkubur dalam residual prose umum.
 
 ## Out of scope
 

@@ -1005,10 +1005,17 @@ oracleId, runId, candidateId, environment, dataClass, artifactPurpose, migration
 oracleScope="multi-scope"
 // copy/track taxonomy wajib per scope/nested row; tidak diwarisi dari top-level tunggal
 scopeBindings[] {
-  scopeId, operationClass,  // closed enum: archive-restore|backup-restore|
-                            // smoke-rehearsal-target|pre-cutover-rollback|
-                            // post-cutover-restore-only-drill
-  copyId, copyRole, mutationOverlay, trackClass, trackId,
+  scopeId, scopeDiscriminator,  // both registry-safe tokens; scopeId unique per oracle;
+                                // pair (operationClass, scopeDiscriminator) unique
+  operationClass,  // closed enum: archive-restore|backup-restore|
+                   // smoke-rehearsal-target|pre-cutover-rollback|
+                   // post-cutover-restore-only-drill
+  sourceCopyId,               // copy inventory id sumber package/backup/archive/rollback input
+  executionCopyId,            // copy inventory id tempat operasi berjalan; untuk restore ==
+                              // restoredTargetCopyId setelah restore selesai
+  restoredTargetCopyId?,      // wajib non-null untuk archive-restore/backup-restore; null selainnya
+  restoredTargetInventoryRef?,
+  copyRole, mutationOverlay, trackClass, trackId,
   targetRole, targetOrSnapshotRef, evidenceRefs[]
 }
 referenceSnapshots[] {
@@ -1017,27 +1024,27 @@ referenceSnapshots[] {
   // terminal-archive-seal|protected-backup|pre-rollback-target-state
 }
 semanticEqualityProofs[] {
-  scopeId, copyId, copyRole, mutationOverlay, trackClass, trackId,
+  scopeId, executionCopyId, copyRole, mutationOverlay, trackClass, trackId,
   referenceSnapshotRef, preRestoreDigestSetRef,
   schemaMigrationStateDigests[], tableCountDigestSetRef, canonicalRowDigestSubsetRef,
   reportOracleSubsetRefs[], postRestoreStateRefs[], comparisonResult, mismatchRefs[]
 }
 postCutoverWriteLedgers[] {
-  scopeId, copyId, copyRole, mutationOverlay, trackClass, trackId,
+  scopeId, executionCopyId, copyRole, mutationOverlay, trackClass, trackId,
   ledgerRef, writeCount, canonicalDigest, quarantineEntryCount, quarantineDigest,
   exactlyOnceReconciliationResult, replayEligibilityRefs[], dispositionRefs[]
 }
 reverseMergeScanProofs[] {
-  scopeId, copyId, copyRole, mutationOverlay, trackClass, trackId,
+  scopeId, executionCopyId, copyRole, mutationOverlay, trackClass, trackId,
   scanProofRef, scanInputDigest, scanOutputDigest,
   ledgerReconciliationRefs[], quarantineReconciliationRefs[],
   noReverseMergeInvariant, verifierIdentity, verifierResult
 }
-rollbackPhases[] { phaseId, scopeId, operationClass, copyId, copyRole, mutationOverlay,
-                   trackClass, trackId, startedAtUtc, completedAtUtc, actorRefs[],
-                   witnessRefs[], failureInjectionRefs[], recoveryActionRefs[] }
+rollbackPhases[] { phaseId, scopeId, operationClass, executionCopyId, copyRole,
+                   mutationOverlay, trackClass, trackId, startedAtUtc, completedAtUtc,
+                   actorRefs[], witnessRefs[], failureInjectionRefs[], recoveryActionRefs[] }
 smokeSuites[] {
-  scopeId, copyId, copyRole, mutationOverlay, trackClass, trackId,
+  scopeId, executionCopyId, copyRole, mutationOverlay, trackClass, trackId,
   scriptIds[], scriptVersions[], scriptDigests[], criticalTransactionIds[],
   expectedOutputRefs[], passCount, failCount, machineReadableResultRef,
   cleanupOrQuarantineRefs[]
@@ -1046,7 +1053,41 @@ writerReopenCriteria { allowedStates[], forbiddenStates[], ownerOrRunbookAuthori
 verifierIdentity, verifierResult, evidenceCompleteBoolean
 ```
 
-Oracle exact minimum: model yang dipilih adalah **multi-scope rows dalam satu oracle composite**. Setiap scope archive-restore, backup-restore, smoke rehearsal target, pre-cutover rollback, dan post-cutover controlled-clone drill wajib mempunyai `scopeId` dan binding `copyId/copyRole/mutationOverlay/trackClass/trackId` sendiri. Nested semantic equality, post-cutover ledger, reverse-merge scan, rollback phase, dan smoke suite rows wajib merujuk `scopeId` terdaftar dan membawa copy/track tags sendiri; tags tidak boleh diwarisi dari top-level. `referenceSnapshotRef` pada semantic equality row wajib terdaftar pada `referenceSnapshots[]` dengan `scopeId` yang sama; scope/reference mismatch adalah evidence invalid. Restore tidak pass hanya karena hash file sama; post-restore semantic equality wajib membandingkan schema/migration state, counts/canonical row digest subset, dan report-oracle subset terhadap reference snapshot yang terdaftar untuk scope yang sama (terminal archive seal untuk archive restore, protected backup untuk backup restore, atau pre-rollback target state untuk rollback drill). Post-cutover writes wajib mempunyai ledger count/digest, entries quarantine exactly-once, replay eligibility/disposition, dan `reverseMergeScanProofs[]` entry pada controlled-clone scope yang memuat scan input/output digest, ledger/quarantine reconciliation refs, verifier result, serta invariant machine-readable bahwa tidak ada reverse merge otomatis. Smoke harus memakai frozen script ids/versions/digests, critical transactions, expected outputs, machine-readable pass/fail counts, dan cleanup/quarantine behavior. Rollback evidence harus memuat timing phases, actor/witness evidence, failure injection during restore, dan criteria kapan production writer boleh/tidak boleh dibuka kembali. Evidence incomplete bila scope binding absent/ambiguous, scope mixing terdeteksi, smoke script tidak frozen, semantic equality proof absent, exactly-once quarantine proof absent, atau reverse-merge scan absent.
+Oracle exact minimum: model yang dipilih adalah **multi-scope rows dalam satu oracle composite** dengan copy identity roles explicit.
+
+**Copy identity roles exact:** `sourceCopyId` adalah copy inventory id sumber package/backup/archive/rollback input; `executionCopyId` adalah copy inventory id tempat operasi berjalan (untuk restore, sama dengan `restoredTargetCopyId` setelah restore selesai); `restoredTargetCopyId` adalah inventory id root hasil restore pada clean approved root dan wajib non-null hanya untuk `archive-restore`/`backup-restore`. Tidak ada field `copyId` generik tanpa role; nested rows memakai `executionCopyId` secara exact.
+
+**Scope uniqueness/consistency invariant exact:** `scopeId` unik per oracle; pair `(operationClass, scopeDiscriminator)` unik; `scopeDiscriminator` wajib non-null registry-safe token sehingga repeated scopes selalu distinguishable. Untuk setiap nested row, tuple `(executionCopyId, copyRole, mutationOverlay, trackClass, trackId)` wajib byte-equal dengan tuple pada `scopeBindings[scopeId]` yang sama — termasuk null==null untuk track fields yang nullable. Model yang dipilih adalah **equality-mandatory**: tidak ada divergence per-row; row dengan tuple berbeda adalah scope mixing dan invalid. `rollbackPhases[].operationClass` wajib equal dengan `scopeBindings[scopeId].operationClass`.
+
+**Operation-class legality/nullability matrix exact:**
+
+| operationClass | copyRole legal | mutationOverlay legal | trackClass/trackId | restoredTarget fields |
+|---|---|---|---|---|
+| `archive-restore` | `pristine` atau `controlled-clone`, wajib consistent dengan role `sourceCopyId` pada copyTopology | `none` untuk pristine, `controlled-diagnostic` untuk controlled-clone | both null — bukan measurement track | `restoredTargetCopyId` + `restoredTargetInventoryRef` wajib non-null |
+| `backup-restore` | sama dengan archive-restore | sama | both null | wajib non-null |
+| `smoke-rehearsal-target` | `pristine` atau `controlled-clone` sesuai target smoke | matching overlay | both null — smoke bukan measurement track | both null |
+| `pre-cutover-rollback` | `pristine` | `none` | both null | both null |
+| `post-cutover-restore-only-drill` | `controlled-clone` wajib | `controlled-diagnostic` wajib | `trackClass=controlled-churn-diagnostic` dan `trackId` wajib non-null resolve ke controlled track manifest | both null |
+
+Consistency lintas-topology: untuk setiap scope, `copyRole`/`mutationOverlay` wajib consistent dengan role `sourceCopyId`/`executionCopyId` pada `copyTopology.tracks[]` bila copy itu anggota track; kombinasi `copyRole`/`mutationOverlay` yang illegal atau mismatch topology invalid.
+
+**Operation-class cardinality/coverage matrix exact:**
+
+| operationClass | Scope cardinality minimum | Required nested rows per scope |
+|---|---|---|
+| `archive-restore` | >= 1 | exactly 1 `semanticEqualityProofs` row |
+| `backup-restore` | >= 1 | exactly 1 `semanticEqualityProofs` row |
+| `smoke-rehearsal-target` | >= 1 | exactly 1 `smokeSuites` row |
+| `pre-cutover-rollback` | >= 1 | >= 1 `rollbackPhases` rows mencakup stop/discard/quarantine phases |
+| `post-cutover-restore-only-drill` | exactly 1 | exactly 1 `semanticEqualityProofs` row + exactly 1 `postCutoverWriteLedgers` row + exactly 1 `reverseMergeScanProofs` row + >= 1 `rollbackPhases` rows |
+
+Nested-row type hanya legal pada operationClass yang tercantum di matrix: smoke suite row pada archive-restore scope, reverse-merge scan pada scope selain post-cutover drill, atau post-cutover ledger pada scope lain adalah invalid. Setiap nested row wajib merujuk `scopeId` terdaftar; `referenceSnapshotRef` pada semantic equality row wajib terdaftar pada `referenceSnapshots[]` dengan `scopeId` yang sama.
+
+Restore tidak pass hanya karena hash file sama; post-restore semantic equality wajib membandingkan schema/migration state, counts/canonical row digest subset, dan report-oracle subset terhadap reference snapshot yang terdaftar untuk scope yang sama (terminal archive seal untuk archive restore, protected backup untuk backup restore, atau pre-rollback target state untuk rollback drill). Post-cutover writes wajib mempunyai ledger count/digest, entries quarantine exactly-once, replay eligibility/disposition, dan `reverseMergeScanProofs[]` entry pada controlled-clone scope yang memuat scan input/output digest, ledger/quarantine reconciliation refs, verifier result, serta invariant machine-readable bahwa tidak ada reverse merge otomatis. Smoke harus memakai frozen script ids/versions/digests, critical transactions, expected outputs, machine-readable pass/fail counts, dan cleanup/quarantine behavior. Rollback evidence harus memuat timing phases, actor/witness evidence, failure injection during restore, dan criteria kapan production writer boleh/tidak boleh dibuka kembali.
+
+**Negative validator expectations logical contract:** validator wajib menolak oracle bila (1) duplicate `scopeId` atau duplicate pair `(operationClass, scopeDiscriminator)`; (2) nested row merujuk unregistered `scopeId`; (3) tuple `(executionCopyId, copyRole, mutationOverlay, trackClass, trackId)` nested row tidak byte-equal dengan scope binding; (4) mandatory nested row per operationClass absent atau cardinality dilanggar; (5) taxonomy combination illegal menurut legality matrix atau inconsistent dengan copyTopology; (6) `restoredTargetCopyId` non-null pada operation selain restore, atau null pada restore scope; (7) nested-row type muncul pada operationClass yang tidak legal; (8) `post-cutover-restore-only-drill` scope != exactly 1 atau tidak memakai controlled-clone/controlled-churn binding.
+
+Evidence incomplete bila scope binding absent/ambiguous, scope mixing terdeteksi, smoke script tidak frozen, semantic equality proof absent, exactly-once quarantine proof absent, atau reverse-merge scan absent.
 
 **Output:** archive seal/restore evidence, backup/restore verification evidence, smoke evidence, rollback drill evidence, incident checklist evidence.
 
@@ -1386,7 +1427,7 @@ Lane WS-04 hanya boleh melaporkan `evidence-complete` bila semua benar:
 4e. kill/resume/failure-injection matrix upstream mandatory lengkap dengan independent verifier results dan row identity encoding exact §6.6;
 4f. contention measurement minimum atau exact inability failure ada, dan admissibility owner-threshold dinyatakan exact;
 4g. report query matrix/oracle independence/coverage proof machine-bound lengkap;
-4h. rollback/restore/smoke oracle semantic equality, quarantine exactly-once, frozen smoke, dan reverse-merge scan proof lengkap dengan per-scope copy/track binding exact;
+4h. rollback/restore/smoke oracle semantic equality, quarantine exactly-once, frozen smoke, dan reverse-merge scan proof lengkap dengan per-scope copy identity roles, uniqueness/tuple-equality, operation-class legality/nullability, dan cardinality matrix exact §6.10 pass;
 4i. machine artifact registry/schema/golden-vector dependencies pada §5.4 closed; bila tidak, evidence hanya prose-coordinated dan tetap incomplete sebagai machine-verifiable readiness proof;
 5. owner numeric evidence template lengkap dengan owner threshold/verdict kosong;
 6. custody closure/destruction/residual scan evidence lengkap atau owner-approved active custody state documented;

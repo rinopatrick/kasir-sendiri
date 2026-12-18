@@ -817,3 +817,13 @@ Trust round-9 di `e1edb1f` (3 checkpoints): protected-metadata defect TERKONFIRM
 Independent review owner round-4 (`a2366bf`) verdict **READY-INTEGRATE** -- lane kedua setelah WS-01: R2-B-01 CLOSED, 22/22 digest vector recompute pass, regression sweep bersih (register 93/93, closure 35/35 unstable/undecided, zero checkbox, CP-01/CP-12 boundary, tanpa blocker baru). Integrasi serial: review evidence merged (verify PASS 1941/1941), lalu remediation lane `d348cad` merged -- 9 owner-facing files, 1476+/546- (verify PASS 1941/1941). Owner surface kini canonical di keeper. Integrasi TIDAK berarti owner approval/registry completion/verifier implementation/production GO -- CP-01/CP-12 tetap honestly blocked upstream.
 
 CAS round-5 correction selesai di `14019bc` (7 checkpoints, 2 file, 1355+/55-, scope/diffcheck clean). Independent re-review round-5 dispatched: thread baru, branch `x/review-artifact-cas-round5-independent`.
+
+---
+
+## 2026-12-18T19:02:32Z — WS-04 round-6 selesai; R4 round-8 pin MATCH pertama kali; micro round-9 berjalan
+
+WS-04 round-6 correction selesai di `82643f96` (4 checkpoints menutup R5-01/02/03 contract-level, overclaim round-5 dikoreksi jujur di 7F). Re-review round-6 dispatched: thread `mcp:c1572e93-b008-4f54-92c0-3366ab53571c`, watcher `1e3f6bc1`.
+
+R4 round-8 refresh di `35820a0`: pin `f0c7d9c` MATCH keeper tip at-commit byte-exact PERTAMA KALI; 65/65 digest manifest recompute pass; evidence WS-04-r5/CAS-r4/owner-r4 masuk manifest dengan verdict pinned benar. Residual narrow: CAS state stale at-pin + prose identity r6 vs machine r8. Micro-correction round-9 dispatched (watcher `532b7d39`), lalu independent review round-7.
+
+CAS round-5 re-review berjalan (thread `mcp:434f4a63`, watcher `a1d9ac14`); trust round-11 berjalan (watcher `0bd3208f`).

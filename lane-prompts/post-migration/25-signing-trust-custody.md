@@ -62,7 +62,7 @@ Fixture/oracle boleh dibangun sebelum upstream artifact nyata. Production-shaped
 
 ## WORKSTREAM A — Canonical schemas dan golden vectors
 
-1. Implementasikan schema/type definitions dan strict validators untuk catalog, transcript, artifact custody event, dan verification report sesuai implementation-exact nested object contract runbook §5.2A, bukan hanya tabel prose §5.4–§5.7.
+1. Implementasikan schema/type definitions dan strict validators untuk catalog, transcript, artifact custody event, dan verification report sesuai implementation-exact nested object contract runbook §5.2A plus property-level normative registry §5.2B, bukan hanya tabel prose §5.4–§5.7.
 2. Implementasikan canonical JSON artifact-class serialization/digest exact `kasir-sendiri-canonical-json-sha256-v1` sesuai WS-03/archive canonicalization contract, termasuk no trailing newline pada byte canonical object dan JSONL LF-only transport framing untuk ledger. Jangan memakai helper exact-money legacy bila tidak representational-compatible; buat adapter explicit atau fail input unsupported.
 3. Implementasikan integer UTC microseconds validation, lowercase hex digest validation, strict canonical base64 Ed25519 validation, bounded labels/strings, enum exact, no unknown critical fields, dan explicit optional/null semantics.
 4. Golden vectors wajib: canonical ordering, Unicode, bigint-safe representation atau rejection exact, absent-vs-null, duplicate keys, malformed digest/base64/time/sequence, trailing newline/whitespace, wrong enum, oversized labels.
@@ -115,12 +115,12 @@ Negative tests: ND-18..ND-22 dan artifact fork/content mismatch/sidecar missing/
 ## WORKSTREAM F — Verification report dan independent verifier
 
 1. Implementasikan report builder/parser/validator dengan outcome exact, machine-readable failure codes, trusted fingerprint source class, catalog/trust bundle digests, verifier identity/version, checks, negative drill refs, digest, optional signature.
-2. Implementasikan independent verifier pipeline yang menjalankan check ordering konseptual runbook §7.4. Pipeline harus modular agar consumer semantic checks boundary/copy/EM6 dapat dimasukkan sebagai evidence inputs, bukan diimplementasikan ulang di lane ini.
+2. Implementasikan independent verifier pipeline yang menjalankan check ordering konseptual runbook §7.4, tetapi serialize `checks[]` dalam canonical registry order §5.2B.3. Pipeline harus modular agar consumer semantic checks boundary/copy/EM6 dapat dimasukkan sebagai evidence inputs, bukan diimplementasikan ulang di lane ini.
 3. Implementasikan trusted fingerprint source validation dengan enum exact runbook: hanya `owner-controlled-custody-record`, `write-protected-catalog`, `offsite-catalog`, atau `owner-controlled-other-approved` yang production-valid; `owner-controlled-other-approved` wajib owner decision ref/digest; source `artifact-root`, `database-under-verify`, unknown source, atau missing capture transcript tidak boleh pass untuk production/rehearsal production-shaped.
 4. Implementasikan aggregation yang fail-closed dan deterministic sesuai runbook: outcome `pass` tidak pernah membawa failure reason; critical failure tidak pernah downgrade menjadi `pass`/`quarantined` sembarangan.
-5. Implementasikan stable failure codes agar operator dapat membedakan schema invalid, content mismatch, trust source invalid, epoch invalid, witness invalid, custody chain invalid, policy missing, drill stale, dan secret scan positive.
+5. Implementasikan stable failure-code registry exact runbook §5.2A.6/§5.2B.3, bukan kategori loose. Literal v1 wajib: `XG25_SCHEMA_INVALID`, `XG25_DIGEST_MISMATCH`, `XG25_TRUST_SOURCE_INVALID`, `XG25_FINGERPRINT_MISMATCH`, `XG25_EPOCH_INVALID`, `XG25_EPOCH_MONOTONICITY_FAIL`, `XG25_ENVIRONMENT_MISMATCH`, `XG25_WITNESS_INVALID`, `XG25_OWNER_DECISION_MISSING`, `XG25_OWNER_DECISION_INVALID`, `XG25_CATALOG_CHAIN_FAIL`, `XG25_CUSTODY_CHAIN_FAIL`, `XG25_ARTIFACT_CONTENT_MISMATCH`, `XG25_NATIVE_EVIDENCE_MISMATCH`, `XG25_POLICY_MISSING`, `XG25_POLICY_VIOLATED`, `XG25_DRILL_STALE`, `XG25_SECRET_SCAN_POSITIVE`, `XG25_DOMAIN_MISMATCH`, `XG25_SIGNATURE_INVALID`, `XG25_ZERO_ACTIVE_BLOCKED`, `XG25_COMPROMISED`, `XG25_FORK_QUARANTINED`, `XG25_KEY_COPY_REPRESENTATION_INVALID`, dan `XG25_TRUST_BUNDLE_BINDING_INVALID`. Unknown code/checkId/severity fail-closed; extension hanya lewat amendment versioned.
 
-Negative tests: report outcome `pass-with-gaps` invalid; critical fail cannot be downgraded; missing trusted source fail; stale drill fail; unknown check severity fail.
+Negative tests: report outcome `pass-with-gaps` invalid; critical fail cannot be downgraded; missing trusted source fail; stale drill fail; unknown/ wrong-registry check severity, unknown checkId, unknown failureCode, wrong canonical check ordering, dan non-null failureCode pada passing check semuanya invalid.
 
 ## WORKSTREAM G — Secret scan, redaction, dan fixture negative-drill harness
 

@@ -310,7 +310,94 @@ PASS ini hanya memverifikasi executable baseline repo saat ini. Ia bukan bukti s
 6. Physical custody, host/binary integrity, dan witness truth tetap residual operational trust boundary.
 7. Outcome aggregation semantic detail untuk setiap consumer check masih harus diuji dalam implementation Lane 25; contract hanya mengunci enum, failure registry, dan larangan downgrade/pass-with-gaps.
 
-## 11. Kesimpulan R1
+## 11. Post-merge remediation round 2 — blocker B1–B5 closure
+
+Independent re-review terhadap remediation pertama menilai kontrak sudah substantif tetapi masih `NEEDS-CHANGES` karena beberapa shapes belum property-exact. Round 2 ini tetap docs-only pada tiga file lane yang sama; tidak ada implementation, owner decision, freeze change, atau production claim.
+
+### 11.1 B1 — signature object ditutup property-exact
+
+`signature` tidak lagi shape longgar yang hanya menyebut fingerprint/keyEpoch/signature string. Runbook §5.2A.2, §5.2B.1, dan §5.2B.4 sekarang mendefinisikan sembilan property exact:
+
+- `algorithm` exact `"Ed25519"`, tanpa alias provider/curve;
+- `domainLabel` closed enum per root artifact;
+- `keyEpochId`, `publicKeyFingerprint`, dan `trustedFingerprint` sebagai binding epoch/public-key/trusted-external-fingerprint; untuk verification pass ketiganya harus konsisten pada epoch yang sama, sedangkan mismatch tetap parseable tetapi menghasilkan `XG25_FINGERPRINT_MISMATCH`;
+- `signerLabel` serta `signerIdentityAssertionDigest` sebagai representasi identitas signer non-secret, dengan null rules production/rehearsal/fixture;
+- `canonicalPayloadHash` sebagai root digest exact;
+- `signatureBase64` sebagai standard base64 RFC4648 tepat 88 karakter dengan regex `^[A-Za-z0-9+/]{86}==$`, decode 64 byte, padding wajib, dan base64url/hex/whitespace invalid.
+
+Semua property dalam object signature required sesuai presence marker; root `signature` tetap optional-absent. Unknown field fail-closed. Canonical ordering explicit: JSON object keys disortir UTF-16 code unit sesuai canonicalization contract, bukan table/property order dokumentasi. Preimage dikunci ulang sebagai `utf8(domainLabel) || 0x00 || raw32(canonicalPayloadHash)`. Nama field normatif v1 adalah `domainLabel`; tidak ada alias `payloadEncoding` atau `signature`/`sig`.
+
+### 11.2 B2 — `ownerDecisionRefs[]` ditutup property-exact
+
+`ownerDecisionRef` sekarang mempunyai schema object exact di §5.2A.2/§5.2B.1/§5.2B.2:
+
+- `decisionId` machine-stable dan `decisionRef` locator non-secret;
+- `documentRef` content-addressed final decision document plus `decisionDigest` yang harus exact copy `documentRef.digest`; digest input bytes adalah final canonical/native artifact bytes sesuai artifact class, bukan prose pilihan bebas;
+- `chosenOptionId` dan/atau `chosenOptionTextHash` dengan null rules explicit; text hash input adalah UTF-8 exact option text tanpa trailing newline tambahan/normalisasi;
+- `witnessTranscriptRef` nullable dengan applicability rule;
+- `applicabilityScope` closed enum `global|environment|installation|artifact|ceremony` plus matrix exact untuk `scopeEnvironment`, `scopeInstallationId`, `scopeArtifactKind`, dan `scopeCeremonyKind`;
+- `artifactRefs[]` supporting exhibits only, deterministic ordering, no duplicate `documentRef`.
+
+Dengan matrix null-vs-non-null ini implementer tidak lagi memilih sendiri scope atau digest semantics.
+
+### 11.3 B3 — `checks[]`, checkId registry, outcome, dan failure codes distabilkan
+
+`check` sekarang terikat pada closed checkId registry §5.2B.3. Registry mendefinisikan 17 checkId canonical-order (`canonical-schema` sampai `boundary-semantic-input`), severity fixed per check, meaning authoritative, dan larangan consumer downgrade/upgrade severity. `checks[]` harus mengikuti canonical registry order, bukan execution order.
+
+Outcome aggregation sekarang deterministic:
+
+1. critical failure => `fail-closed`;
+2. tanpa critical failure, major/info failure => `quarantined`;
+3. tanpa failure => `pass`;
+4. `failureReasons[]` ordered unique dalam canonical check order; `pass` empty dan non-pass non-empty.
+
+Failure-code registry diperluas agar drill dan check mapping tidak memakai kategori loose. Selain code round 1, v1 kini juga memiliki `XG25_OWNER_DECISION_INVALID`, `XG25_CATALOG_CHAIN_FAIL`, `XG25_POLICY_VIOLATED`, `XG25_KEY_COPY_REPRESENTATION_INVALID`, dan `XG25_TRUST_BUNDLE_BINDING_INVALID`. Setiap code diberi normative meaning dan canonical checkId mapping; audit konsistensi round 2 memastikan semua 17 checkId mempunyai minimal satu failureCode yang valid, termasuk `artifact-existence-sidecars` melalui `XG25_ARTIFACT_CONTENT_MISMATCH`. Negative drill matrix ND-01..ND-30 kini mencantumkan primary expected `failureCode` machine-readable. Lane prompt Workstream F sekarang membedakan execution ordering konseptual §7.4 dari serialisasi `checks[]` canonical registry order; F.5 menyebut registry exact dan negative tests untuk unknown checkId/failureCode/severity, wrong canonical ordering, serta non-null failureCode pada passing check.
+
+### 11.4 B4 — nested object registry normatif ditambahkan
+
+Runbook §5.2B sekarang adalah property-level object-shape registry untuk semua nested objects yang dinamai schema: `digestRef`, `evidenceRef`, `issuer`, `ownerDecisionRef`, `externallyCapturedFingerprint`, `policyRefs`, `participant`, `artifactObject`, `subject` discriminated union, `procedure`, `executionContext`, `step`, `deviation`, `secretScan`, `witness`, `custodyEndpoint`/`fromCustody`/`toCustody`, `verification`, `trustedFingerprintSource`, `check`, `signature`, `custodyCopy`, `keyEpochEntry`, `witnessTranscriptRef`, `catalogSnapshotRef`, dan `verifier`.
+
+Registry menetapkan marker `R`/`RN`/`O`, scalar type exact, enum reference, array cardinality, deterministic array ordering, null-vs-absent semantics, closed-object unknown-field rejection, serta custody endpoint matrix sebagai satu-satunya transition representation. Digest taxonomy juga dipin: content/document/assertion digests adalah SHA-256 final immutable bytes, root transcript/catalog/event/report digests mengikuti §5.2A.4, dan `evidenceRef` kini content-addressed penuh dengan `contentId`/`digest`/`byteSize` non-null; native artifact boleh menyimpan identity internal/schemaRef sendiri, tetapi Lane-25 reference digest selalu SHA-256 atas final file bytes dengan prefix `sha256:`. Canonicalization budget object evidence v1 juga exact (depth 16, breadth 500, nodes 10000, key length 256 byte, total key bytes 8192, string 2048 byte, serialized 65536 byte), dan `publicKeyPem` Ed25519 dipin sebagai PEM SPKI exact 113 byte LF-only. Blok type §5.2A.2 tetap ada sebagai indeks ringkas; bila ada mismatch, implementer STOP sebagai documentation defect, bukan memilih interpretasi.
+
+### 11.5 B5 — `previousEpochDigest` referent dan golden vector dipin
+
+§5.2A.4/§5.2B.5 sekarang menyatakan exact bahwa input adalah canonical bytes nested `keyEpochEntry` lengkap exactly-as-first-published, termasuk semua digest fields entry tersebut dan `previousEpochDigest` historical-nya. Tidak ada stripping recursive dan tidak ada digest field yang di-exclude. Genesis adalah JSON literal `null`, bukan string/zero digest/absent/digest object kosong.
+
+Golden vector fixture sekarang memberikan object input logical, canonical object bytes exact, panjang bytes canonical/preimage, dan expected digest:
+
+```text
+canonical object bytes length: 582
+preimage length: 636 = 53-byte domain label + 0x00 + 582-byte object
+previousEpochDigest: bf780e764fb2da3105f83368dcf755db63d21e069b620e1ddcfde2b4aaeda23a
+```
+
+Vector itu sengaja memakai placeholder transcript digest `1111...` dan hanya menguji canonical bytes/digest formula; ia bukan evidence chain lengkap atau production-valid evidence.
+
+### 11.6 Verification round 2
+
+Fresh `npm run verify` round 2 dijalankan pada executable baseline yang tidak berubah:
+
+```text
+npm run verify
+typecheck: PASS / exit 0
+check:exact-money-static: PASS / exit 0, dengan baselined debt warnings existing
+npm test: tests 1941; pass 1941; fail 0; cancelled 0; skipped 0; todo 0; duration_ms 73103.9065
+overall: PASS / exit 0
+```
+
+PASS ini tetap hanya baseline verification. Ia bukan bukti schema Lane 25 sudah executable, bukan owner approval, bukan rehearsal/production custody evidence, dan bukan production GO.
+
+### 11.7 Residual gaps setelah round 2
+
+1. Object-shape registry tetap dokumen normatif, belum executable JSON Schema/type package; Lane 25 harus mengimplementasikan validators dan independent golden-vector verification.
+2. Golden vector `previousEpochDigest` baru satu vector utama; implementation tetap memerlukan negative/edge vectors untuk canonical ordering, Unicode, absent-vs-null, mutation, wrong domain/NUL/trailing newline, dan digest-field exclusion attempts.
+3. Artifact family/kind, boundary/copy sequencing, dan artifact registry tetap menunggu WS-03/R4 owner-approved contract; tidak ada production integration claim.
+4. Tidak ada implementation code, independent verifier, negative-drill harness, fixture evidence nyata, rehearsal evidence, atau production ceremony.
+5. Owner gates tetap terbuka: D3 custody, witness mode production, XG-15/XG-16/XG-17/XG-28, copy count, retention, encryption, destruction method, artifact root, dan incident disposition.
+6. Physical custody truth, host/binary integrity, witness truth, dan owner/key compromise tetap operational trust boundary yang tidak dapat dibuktikan oleh schema JSON.
+7. Consumer semantic checks boundary/copy/EM6 tetap harus diadaptasi sebagai evidence input sesuai registry; lane docs ini tidak menyelesaikan semantic upstream itu.
+
+## 12. Kesimpulan R1
 
 Paket ini memberi kontrak operational/machine-checkable yang cukup untuk direview owner dan dipakai sebagai dasar implementation lane XG-25. Ia sengaja konservatif: fingerprint external tetap root operational, catalog/transcript/ledger hanya evidence, artifact native contracts tidak digandakan, dan owner policy tidak diputuskan agent.
 

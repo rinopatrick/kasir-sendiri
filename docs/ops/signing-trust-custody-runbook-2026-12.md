@@ -143,7 +143,7 @@ Aturan reader:
 3. additive unknown field tidak boleh berpengaruh pada v1; reader v1 fail-closed sampai versioning document/golden vector ada;
 4. timestamp machine canonical adalah integer UTC microseconds sejak Unix epoch. Ia adalah observation time, bukan business/effect time dan tidak boleh dibandingkan dengan `E0`;
 5. digest hex selalu lowercase 64 karakter; signature Ed25519 strict canonical base64 64 byte;
-6. basename/path tidak pernah menjadi identity. Identity adalah content digest/content id plus environment/installation/incarnation binding. Default content id exact mengikuti boundary authority: `sha256:<64 lowercase hex>`, di mana digest untuk object JSON operational dihitung atas canonical bytes dan digest untuk file/artifact non-JSON dihitung atas bytes artifact final. Native artifact yang authoritative memakai streaming/content-id contract berbeda direferensikan dengan scheme/version artifact itu, bukan dipaksa menjadi prefix ini.
+6. basename/path tidak pernah menjadi identity. Identity adalah content digest/content id plus environment/installation/incarnation binding. Dalam `digestRef`/`evidenceRef` Lane 25, content id exact selalu `sha256:<64 lowercase hex>`, di mana digest untuk object JSON operational dihitung atas canonical bytes dan digest untuk file/artifact non-JSON dihitung atas final file bytes. Native artifact authoritative boleh mempunyai streaming/content-id contract internal yang berbeda; identity internal itu tetap milik artifact/schemaRef native dan harus divalidasi consumer semantic check, tetapi tidak menggantikan Lane-25 reference digest atas final file bytes dan tidak mengubah prefix `sha256:` pada `evidenceRef`.
 
 Notation binary exact dalam dokumen ini: `raw32(d)` berarti 32 byte binary digest `d`; bila `d` disimpan/ditulis sebagai lowercase hex, `raw32(d)` adalah hasil hex decode, bukan ASCII hex string. `\0` di dalam formula berarti satu byte `0x00`, bukan dua karakter backslash+nol. `utf8(label)` tidak memakai NUL terminator kecuali formula eksplisit menunjukkan byte `0x00` terpisah.
 
@@ -161,19 +161,20 @@ field?:T       optional property; bila tidak ada nilai, property absent sepenuhn
 array<T,min,max> ordered JSON array dengan min..max item
 str(N)         string UTF-8 1..N byte, tanpa control character U+0000..U+001F,
                tanpa leading/trailing whitespace; tidak dinormalisasi
-pemPublicKey   string UTF-8 <=4096 byte, LF-only, exact PEM SubjectPublicKeyInfo
+pemPublicKey   exact Ed25519 v1 113 byte: header `-----BEGIN PUBLIC KEY-----` + LF + base64 DER SPKI tepat 60 char + LF + footer `-----END PUBLIC KEY-----` + LF; LF-only, tanpa armor/whitespace variant
                Ed25519 yang parse-valid; tidak ada CRLF/control lain
 hex64          lowercase hex tepat 64 karakter
 contentId      exact string `sha256:` + hex64
 micros         integer UTC microseconds sejak Unix epoch, 0..2^53-1
 uint           integer 0..2^53-1
 seq            integer 1..2^53-1
-b64sig64       base64 RFC4648 canonical dengan padding yang decode tepat 64 byte
-               dan encode-roundtrip byte-identical
+b64sig64       standard base64 RFC4648, alphabet A-Z/a-z/0-9/+/, tepat 88
+               karakter, regex exact ^[A-Za-z0-9+/]{86}==$, decode tepat 64
+               byte; whitespace, base64url (- _), padding hilang, dan hex invalid
 failureCode    satu literal exact pada registry §5.2A.6
 ```
 
-Semua object adalah closed objects: unknown property fail-closed. Semua property yang tidak diberi suffix `?` wajib ada, termasuk nullable property. `null` tidak interchangeable dengan absent. Array order signifikan. Enum harus byte-exact/lowercase seperti tertulis. Integer tidak boleh floating-point, exponent notation pada logical input, atau precision-loss; encoder harus menolak input yang tidak representable dalam artifact-class canonicalization §5.2. Total object evidence JSON v1 adalah small-evidence object dan tetap tunduk pada budget artifact-class canonicalization.
+Semua object adalah closed objects: unknown property fail-closed. Semua property yang tidak diberi suffix `?` wajib ada, termasuk nullable property. `null` tidak interchangeable dengan absent. Array order signifikan. Enum harus byte-exact/lowercase seperti tertulis. Integer tidak boleh floating-point, exponent notation pada logical input, atau precision-loss; encoder harus menolak input yang tidak representable dalam artifact-class canonicalization §5.2. Budget canonicalization exact untuk keempat root evidence JSON v1 adalah: max depth 16, max breadth 500 per array/object, max nodes 10000, max key length 256 UTF-8 bytes, max total key bytes 8192, max logical string length 2048 UTF-8 bytes per string, dan max serialized canonical bytes 65536. Budget ini lebih ketat daripada beberapa batas teoritis array/string di schema; pelanggaran budget apa pun membuat artifact invalid. Total object evidence JSON v1 adalah small-evidence object dan tetap tunduk pada budget artifact-class canonicalization.
 
 Enum umum:
 
@@ -189,6 +190,17 @@ attestationMethod = physical-signoff | electronic-signoff | owner-approved-devia
 keyEpochStatus = active | retired | compromised
 artifactAction = create | verify | relocate | backup | restore-verify | approve-destruction | destroy | quarantine
 reportOutcome = pass | fail-closed | quarantined
+domainLabel = kasir-sendiri/signing-trust-custody/key-custody-catalog/v1 |
+              kasir-sendiri/signing-trust-custody/key-ceremony-transcript/v1 |
+              kasir-sendiri/signing-trust-custody/artifact-custody-event/v1 |
+              kasir-sendiri/signing-trust-custody/verification-report/v1
+ceremonyKind = generate-key | capture-fingerprint | register-key | activate-key |
+               export-key | sign-artifact | verify-artifact | rotate-key |
+               retire-key | declare-compromise | relocate-key-copy |
+               backup-key-copy | destroy-key-copy | relocate-artifact |
+               backup-artifact | destroy-artifact | incident-review |
+               owner-succession-review
+ownerDecisionScope = global | environment | installation | artifact | ceremony
 sourceClass = owner-controlled-custody-record | write-protected-catalog |
               offsite-catalog | owner-controlled-other-approved |
               artifact-root | database-under-verify
@@ -211,9 +223,9 @@ digestRef = {
 
 evidenceRef = {
   kind:str(120),
-  contentId:contentId|null,
+  contentId:contentId,
   digest:hex64,
-  byteSize:uint|null,
+  byteSize:uint,
   schemaRef:str(160)|null
 }
 
@@ -224,16 +236,24 @@ issuer = {
 }
 
 ownerDecisionRef = {
-  gateId:str(80),
+  decisionId:str(120),
   decisionRef:str(160),
+  documentRef:digestRef,
   decisionDigest:hex64,
-  chosenOption:str(160),
+  chosenOptionId:str(160)|null,
+  chosenOptionTextHash:hex64|null,
+  witnessTranscriptRef:witnessTranscriptRef|null,
+  applicabilityScope:ownerDecisionScope,
+  scopeEnvironment:environment|null,
+  scopeInstallationId:str(120)|null,
+  scopeArtifactKind:str(120)|null,
+  scopeCeremonyKind:ceremonyKind|null,
   artifactRefs:array<digestRef,0,64>
 }
 
 externallyCapturedFingerprint = {
   fingerprint:hex64,
-  keyEpoch:str(120),
+  keyEpochId:str(120),
   capturedAtUtcMicros:micros,
   capturedBy:str(160),
   captureWitnessDigest:hex64,
@@ -372,16 +392,14 @@ check = {
 
 signature = {
   algorithm:"Ed25519",
-  payloadEncoding:enum(
-    kasir-sendiri/signing-trust-custody/key-custody-catalog/v1 |
-    kasir-sendiri/signing-trust-custody/key-ceremony-transcript/v1 |
-    kasir-sendiri/signing-trust-custody/artifact-custody-event/v1 |
-    kasir-sendiri/signing-trust-custody/verification-report/v1
-  ),
-  fingerprint:hex64,
-  keyEpoch:str(120),
+  domainLabel:domainLabel,
+  keyEpochId:str(120),
+  publicKeyFingerprint:hex64,
+  trustedFingerprint:hex64,
+  signerLabel:str(160)|null,
+  signerIdentityAssertionDigest:hex64|null,
   canonicalPayloadHash:hex64,
-  signature:b64sig64
+  signatureBase64:b64sig64
 }
 
 custodyCopy = {
@@ -432,17 +450,17 @@ verifier = {
 
 Invariants shared:
 
-1. `digestRef.contentId` harus exact `sha256:` + `digestRef.digest`; `artifactObject.contentId` harus exact `sha256:` + `artifactObject.contentDigest`.
+1. `digestRef.contentId` harus exact `sha256:` + `digestRef.digest`; `evidenceRef.contentId` harus exact `sha256:` + `evidenceRef.digest`; `artifactObject.contentId` harus exact `sha256:` + `artifactObject.contentDigest`.
 2. `keyEpochEntry.publicKeyFingerprint` adalah lowercase hex SHA-256 atas SPKI DER yang di-decode dari `publicKeyPem`; verifier wajib recompute.
 3. `externallyCapturedFingerprint.sourceOwnerDecisionRef` dan `.sourceOwnerDecisionDigest` harus keduanya `null` atau keduanya non-null. Untuk `owner-controlled-other-approved` keduanya wajib non-null.
-4. `ownerDecisionRefs`, `participants`, `steps`, `artifacts`, `deviations`, `checks`, `nativeEvidenceRefs`, dan `keyEpochs` tidak boleh berisi duplicate logical identity yang relevan (`decisionRef`+digest, participant label+role, step sequence, artifact contentId, deviationId, checkId, evidence kind+digest, keyEpochId/fingerprint). Duplicate physical evidence yang sama harus direpresentasikan satu kali dan direferensikan ulang.
+4. `ownerDecisionRefs`, `participants`, `steps`, `artifacts`, `deviations`, `checks`, `nativeEvidenceRefs`, `evidenceRefs`, `negativeDrillRefs`, `artifactRefs`, `scannedRefs`, `custodyCopies`, dan `keyEpochs` tidak boleh berisi duplicate logical identity yang relevan (`decisionRef`+digest, participant label+role, step sequence, artifact contentId, deviationId, checkId, evidence kind+digest+contentId, artifact/evidence contentId, copyLabel, keyEpochId/fingerprint). Duplicate physical evidence yang sama harus direpresentasikan satu kali dan direferensikan ulang.
 5. `verification.result=pass` hanya valid bila `recomputedContentDigest` sama dengan content digest artifact yang diverifikasi dan `byteCount` sama dengan byte size artifact itu. Result `fail` dapat menyimpan observed mismatch sebagai evidence.
-6. `signature.canonicalPayloadHash` harus sama dengan root digest object yang memuat signature itu; `payloadEncoding` harus byte-identical dengan domain label family artifact tersebut. Verifier recompute Ed25519 preimage exact §5.3.
+6. `signature.canonicalPayloadHash` harus sama dengan root digest object yang memuat signature itu; `signature.domainLabel` harus byte-identical dengan domain label family artifact tersebut. Verifier membangun preimage exact `utf8(signature.domainLabel) || 0x00 || raw32(signature.canonicalPayloadHash)`, decode `signatureBase64` tepat 64 byte, dan verify Ed25519 memakai public key epoch yang sah.
 7. `secretScan.scanner` dan `secretScan.scannerVersion` harus keduanya `null` atau keduanya non-null. Untuk `result:"not-run"` keduanya wajib `null` dan `scannedRefs` kosong; untuk `pass`/`fail` keduanya wajib non-null.
 8. Untuk production `witness.mode:"independent-witness"`, `identityLabel` dan `attestationArtifactRef` wajib non-null serta `ownerDecisionDigest` boleh null. Untuk `owner-solo-approved-deviation`, `ownerDecisionDigest` wajib non-null. `not-required-fixture` hanya valid pada environment `fixture`; rehearsal production-shaped tetap memakai witness/deviation explicit.
 9. `check.failureCode` wajib non-null tepat bila `check.result:"fail"`; untuk `pass`/`not-applicable` ia wajib null.
 10. `verificationReport.trustBundleDigest` wajib non-null bila subject adalah boundary trust bundle/packet yang memuat bundle; ia nullable hanya untuk subject non-boundary.
-11. `externallyCapturedFingerprint.keyEpoch` dan `signature.keyEpoch` harus byte-identical dengan `keyEpochEntry.keyEpochId` yang mereka referensikan. `trustedFingerprintSource.captureTranscriptDigest` harus sama dengan `externallyCapturedFingerprint.captureWitnessDigest`; dalam satu report, `trustedFingerprintSource.custodyCatalogDigest` harus sama dengan `custodyCatalogRef.catalogDigest`.
+11. `externallyCapturedFingerprint.keyEpochId` dan `signature.keyEpochId` harus byte-identical dengan `keyEpochEntry.keyEpochId` yang mereka referensikan. `signature.publicKeyFingerprint` harus sama dengan `keyEpochEntry.publicKeyFingerprint`; `signature.trustedFingerprint` adalah nilai fingerprint yang dibaca signer dari external trusted source dan verifier membandingkannya dengan trusted input, dengan mismatch menjadi validation failure tetapi tetap parseable sebagai evidence. Untuk production/rehearsal `signerLabel` wajib non-null; untuk fixture ia boleh null bila transcript tetap mengikat operator/actor. `trustedFingerprintSource.captureTranscriptDigest` harus sama dengan `externallyCapturedFingerprint.captureWitnessDigest`; dalam satu report, `trustedFingerprintSource.custodyCatalogDigest` harus sama dengan `custodyCatalogRef.catalogDigest`.
 12. Untuk `keyEpochEntry`: `validUntilTranscriptDigest` wajib `null` untuk status `active` dan non-null untuk `retired`/`compromised`; `compromiseWitnessDigest` wajib non-null tepat bila status `compromised`; `rotationWitnessDigest` wajib non-null untuk epoch yang mempunyai `previousEpochDigest` non-null; genesis epoch wajib `previousEpochDigest:null`.
 13. `verificationReport.outcome:"pass"` hanya valid bila `failureReasons` kosong. Outcome `fail-closed`/`quarantined` wajib mempunyai minimal satu failure reason.
 
@@ -479,13 +497,7 @@ transcript = {
   transcriptSequence:seq,
   environment:environment,
   installationId:str(120),
-  ceremonyKind:enum(
-    generate-key|capture-fingerprint|register-key|activate-key|export-key|
-    sign-artifact|verify-artifact|rotate-key|retire-key|declare-compromise|
-    relocate-key-copy|backup-key-copy|destroy-key-copy|
-    relocate-artifact|backup-artifact|destroy-artifact|
-    incident-review|owner-succession-review
-  ),
+  ceremonyKind:ceremonyKind,
   ownerDecisionRefs:array<ownerDecisionRef,0,64>,
   participants:array<participant,1,64>,
   subject:subject,
@@ -493,7 +505,7 @@ transcript = {
   startedAtUtcMicros:micros,
   completedAtUtcMicros:micros,
   executionContext:executionContext,
-  steps:array<step,1,512>,
+  steps:array<step,1,500>,
   artifacts:array<artifactObject,0,256>,
   deviations:array<deviation,0,128>,
   secretScan:secretScan,
@@ -545,7 +557,7 @@ verificationReport = {
   verifier:verifier,
   startedAtUtcMicros:micros,
   completedAtUtcMicros:micros,
-  checks:array<check,1,512>,
+  checks:array<check,1,500>,
   negativeDrillRefs:array<evidenceRef,0,128>,
   outcome:reportOutcome,
   failureReasons:array<failureCode,0,128>,
@@ -588,7 +600,7 @@ previousEpochDigest = sha256hex(
 )
 ```
 
-`previousKeyEpochEntryExactlyAsPublished` adalah nested `keyEpochEntry` lengkap sebagaimana entry itu muncul pada catalog sequence yang pertama kali mempublikasikan epoch sebelumnya, termasuk status/validUntil/custodyCopies pada publication itu. Koreksi metadata kemudian hari tidak mengubah input bytes historical ini. Untuk genesis epoch nilainya `null`.
+`previousKeyEpochEntryExactlyAsPublished` adalah nested `keyEpochEntry` lengkap sebagaimana entry itu muncul pada catalog sequence yang pertama kali mempublikasikan epoch sebelumnya, **termasuk semua digest fields milik entry tersebut** (`validFromTranscriptDigest`, `validUntilTranscriptDigest`, `previousEpochDigest`, `rotationWitnessDigest`, `compromiseWitnessDigest`, dan digest dalam `custodyCopies[]`) serta status/custodyCopies pada publication itu. Tidak ada digest field yang di-exclude dan tidak ada stripping recursive. Koreksi metadata kemudian hari tidak mengubah input bytes historical ini. Untuk genesis epoch nilainya JSON literal `null`. Worked example/golden vector exact ada di §5.2B.5.
 
 Artifact custody chain head canonical v1:
 
@@ -639,10 +651,13 @@ XG25_EPOCH_MONOTONICITY_FAIL
 XG25_ENVIRONMENT_MISMATCH
 XG25_WITNESS_INVALID
 XG25_OWNER_DECISION_MISSING
+XG25_OWNER_DECISION_INVALID
+XG25_CATALOG_CHAIN_FAIL
 XG25_CUSTODY_CHAIN_FAIL
 XG25_ARTIFACT_CONTENT_MISMATCH
 XG25_NATIVE_EVIDENCE_MISMATCH
 XG25_POLICY_MISSING
+XG25_POLICY_VIOLATED
 XG25_DRILL_STALE
 XG25_SECRET_SCAN_POSITIVE
 XG25_DOMAIN_MISMATCH
@@ -650,6 +665,8 @@ XG25_SIGNATURE_INVALID
 XG25_ZERO_ACTIVE_BLOCKED
 XG25_COMPROMISED
 XG25_FORK_QUARANTINED
+XG25_KEY_COPY_REPRESENTATION_INVALID
+XG25_TRUST_BUNDLE_BINDING_INVALID
 ```
 
 Reader v1 reject unknown failure code. Meaning code existing tidak boleh berubah. Penambahan code baru hanya additive melalui amendment versioned yang juga menyebut schema version/consumer compatibility; code tidak boleh dihapus dari historical reports. `failureReasons` memakai hanya literal registry ini, unik, dan deterministic: urutan first occurrence dalam `checks[]`, tanpa duplikat.
@@ -662,6 +679,330 @@ Private-key copy **dikecualikan** dari `artifact-custody-event.v1`. Ini satu-sat
 2. `keyEpochEntry.custodyCopies[]` pada catalog sequence berikutnya, dengan `lastCustodyTranscriptDigest` menunjuk transcript itu.
 
 `artifact-custody-event.v1` yang menyebut private-key copy, private-key hash, private-key bytes, atau fingerprint sebagai content digest harus invalid. `artifacts[]` transcript juga tidak boleh memuat private-key copy; ia hanya memuat content-bearing evidence artifacts (misalnya transcript/signoff/destruction log yang memang content-addressed).
+
+### 5.2B Normative object-shape registry dan golden vectors
+
+Subsection ini adalah registry property-level normatif untuk semua nested object v1. Blok type di §5.2A.2 adalah indeks ringkas; root shape di §5.2A.3 dan registry ini adalah satu kontrak yang sama. Bila implementer menemukan perbedaan apa pun di antara keduanya, implementer tidak boleh memilih interpretasi: STOP sebagai documentation defect sampai amendment owner-approved. Unknown property pada setiap object fail-closed.
+
+Presence notation exact:
+
+| marker | arti |
+|---|---|
+| `R` | required non-null; property wajib ada dan nilai tidak boleh `null` |
+| `RN` | required nullable; property wajib ada, nilai boleh `null` sesuai rule object |
+| `O` | optional absent-only; bila tidak ada nilai, property absent sepenuhnya dan tidak boleh ditulis `null` |
+
+Array ordering generation rules v1 (verifier membandingkan order exact; logical input yang berbeda order menghasilkan bytes/digest berbeda). Tuple comparison adalah lexicographic left-to-right memakai UTF-16 code-unit ordering pada setiap komponen string:
+
+- `issuer.roles[]` memakai fixed enum order deklarasi §5.2A.1 (`owner`,`operator`,`witness`,`custodian`,`verifier`,`agent`), unik, bukan execution order.
+- `steps[]` diurut ascending numerik oleh `sequence`; sequence harus contiguous `1..len`, tanpa gap/duplikat.
+- `keyEpochs[]` ascending numerik oleh `epochOrdinal`; `custodyCopies[]` ascending UTF-16 oleh `copyLabel`.
+- `ownerDecisionRefs[]` ascending UTF-16 oleh tuple `(decisionId,decisionRef,decisionDigest)`.
+- `participants[]` ascending UTF-16 oleh tuple `(role,label)`; artifact identity lain tidak boleh memengaruhi order.
+- `artifacts[]` ascending UTF-16 oleh tuple `(contentId,role,kind,family)`; `artifactRefs[]`/`scannedRefs[]` ascending UTF-16 oleh `contentId`.
+- `deviations[]` ascending UTF-16 oleh `deviationId`; `checks[]` memakai canonical registry order di tabel checkId, bukan execution order.
+- `evidenceRefs[]`/`nativeEvidenceRefs[]`/`negativeDrillRefs[]` ascending UTF-16 oleh tuple `(kind,digest,contentId)`.
+- Duplikat logical identity tetap dilarang oleh invariant §5.2A.2; sorting tidak boleh dipakai untuk menyembunyikan duplikat.
+
+#### 5.2B.1 Object shape registry exact
+
+| object | property | presence | type/exact value |
+|---|---|---:|---|
+| `digestRef` | `contentId` | R | `contentId` |
+|  | `digest` | R | `hex64` |
+|  | `byteSize` | R | `uint` |
+| `evidenceRef` | `kind` | R | `str(120)` |
+|  | `contentId` | R | `contentId` |
+|  | `digest` | R | `hex64` |
+|  | `byteSize` | R | `uint` |
+|  | `schemaRef` | RN | `str(160)` |
+| `issuer` | `ownerLabel` | RN | `str(160)` |
+|  | `operatorLabel` | RN | `str(160)` |
+|  | `roles` | R | ordered unique array `participantRole`, min 1 max 6 |
+| `ownerDecisionRef` | `decisionId` | R | `str(120)`, stable machine id |
+|  | `decisionRef` | R | `str(160)`, non-secret external locator/reference |
+|  | `documentRef` | R | `digestRef` untuk final decision document/artifact |
+|  | `decisionDigest` | R | `hex64`, exact copy `documentRef.digest` |
+|  | `chosenOptionId` | RN | `str(160)` |
+|  | `chosenOptionTextHash` | RN | `hex64` |
+|  | `witnessTranscriptRef` | RN | `witnessTranscriptRef` |
+|  | `applicabilityScope` | R | `ownerDecisionScope` enum |
+|  | `scopeEnvironment` | RN | `environment` |
+|  | `scopeInstallationId` | RN | `str(120)` |
+|  | `scopeArtifactKind` | RN | `str(120)` |
+|  | `scopeCeremonyKind` | RN | `ceremonyKind` |
+|  | `artifactRefs` | R | ordered array `digestRef`, min 0 max 64; supporting exhibits only, `documentRef` tidak diulang |
+| `externallyCapturedFingerprint` | `fingerprint` | R | `hex64` |
+|  | `keyEpochId` | R | `str(120)` |
+|  | `capturedAtUtcMicros` | R | `micros` |
+|  | `capturedBy` | R | `str(160)` |
+|  | `captureWitnessDigest` | R | `hex64` |
+|  | `sourceClass` | R | `sourceClass` enum |
+|  | `sourceOwnerDecisionRef` | RN | `str(160)` |
+|  | `sourceOwnerDecisionDigest` | RN | `hex64` |
+| `policyRefs` | `custodyPolicy` | RN | `digestRef` |
+|  | `artifactRootPolicy` | RN | `digestRef` |
+|  | `retentionEncryptionDestructionPolicy` | RN | `digestRef` |
+|  | `witnessDeviationPolicy` | RN | `digestRef` |
+| `participant` | `label` | R | `str(160)` |
+|  | `role` | R | `participantRole` enum |
+|  | `presence` | R | `presence` enum |
+|  | `identityAssertionDigest` | RN | `hex64` |
+| `artifactObject` | `family` | R | `str(80)` |
+|  | `kind` | R | `str(120)` |
+|  | `role` | R | `str(80)` |
+|  | `contentId` | R | `contentId` |
+|  | `contentDigest` | R | `hex64` |
+|  | `byteSize` | R | `uint` |
+|  | `environment` | R | `environment` enum |
+|  | `installationId` | R | `str(120)` |
+|  | `incarnationId` | RN | `str(120)` |
+| `procedure` | `documentId` | R | `str(160)` |
+|  | `documentDigest` | R | `hex64` |
+|  | `runbookVersion` | R | `str(80)` |
+|  | `commandSurfaceVersion` | RN | `str(160)` |
+|  | `commandSurfaceDigest` | RN | `hex64` |
+| `executionContext` | `hostClass` | R | `str(80)` |
+|  | `deviceLabel` | RN | `str(160)` |
+|  | `localConsoleAssertionDigest` | RN | `hex64` |
+|  | `networkClass` | R | `networkClass` enum |
+|  | `shortRootAssertionDigest` | RN | `hex64` |
+|  | `encryptedVolumeAssertionDigest` | RN | `hex64` |
+|  | `locatorDigest` | RN | `hex64` |
+| `step` | `sequence` | R | `seq` |
+|  | `stepKind` | R | `str(120)` |
+|  | `expectedValueClass` | R | `str(160)` |
+|  | `expectedDigest` | RN | `hex64` |
+|  | `observedDigest` | RN | `hex64` |
+|  | `result` | R | `checkResult` enum |
+|  | `evidenceRefs` | R | ordered array `evidenceRef`, min 0 max 64 |
+| `deviation` | `deviationId` | R | `str(120)` |
+|  | `ownerDecisionRef` | RN | `str(160)`; bila non-null exact `decisionRef` dari satu `ownerDecisionRef` |
+|  | `reason` | R | `str(2000)` |
+|  | `timeBox` | R | `str(160)` |
+|  | `consequence` | R | `str(1000)` |
+| `secretScan` | `scanner` | RN | `str(160)` |
+|  | `scannerVersion` | RN | `str(80)` |
+|  | `scannedRefs` | R | ordered array `digestRef`, min 0 max 256 |
+|  | `result` | R | exact `pass`/`fail`/`not-run` |
+|  | `canaryNegativeDrillRef` | RN | `str(160)` |
+| `witness` | `mode` | R | `witnessMode` enum |
+|  | `identityLabel` | RN | `str(160)` |
+|  | `attestationMethod` | R | `attestationMethod` enum |
+|  | `attestationArtifactRef` | RN | `digestRef` |
+|  | `ownerDecisionDigest` | RN | `hex64` |
+| `custodyEndpoint` | `storageClass` | R | `str(80)` |
+|  | `mediaLabel` | RN | `str(160)` |
+|  | `custodianLabel` | RN | `str(160)` |
+|  | `locationClass` | R | `str(80)` |
+|  | `locatorDigest` | RN | `hex64` |
+| `verification` | `method` | R | `str(160)` |
+|  | `methodVersion` | R | `str(80)` |
+|  | `result` | R | `checkResult` enum |
+|  | `recomputedContentDigest` | R | `hex64` |
+|  | `byteCount` | R | `uint` |
+|  | `nativeEvidenceRefs` | R | ordered array `evidenceRef`, min 0 max 64 |
+| `trustedFingerprintSource` | `sourceClass` | R | `sourceClass` enum |
+|  | `captureTranscriptDigest` | R | `hex64` |
+|  | `custodyCatalogDigest` | R | `hex64` |
+|  | `ownerDecisionDigest` | RN | `hex64` |
+| `check` | `checkId` | R | exact checkId literal pada §5.2B.3 |
+|  | `severity` | R | `severity` enum; harus sama dengan severity registry checkId |
+|  | `result` | R | `checkResult` enum |
+|  | `evidenceRef` | RN | `evidenceRef` |
+|  | `failureCode` | RN | exact failureCode literal pada §5.2A.6 atau `null` |
+| `signature` | `algorithm` | R | exact string `Ed25519`; tidak ada enum lain di v1 |
+|  | `domainLabel` | R | exact `domainLabel` enum root artifact |
+|  | `keyEpochId` | R | `str(120)` |
+|  | `publicKeyFingerprint` | R | `hex64` |
+|  | `trustedFingerprint` | R | `hex64` |
+|  | `signerLabel` | RN | `str(160)` |
+|  | `signerIdentityAssertionDigest` | RN | `hex64` |
+|  | `canonicalPayloadHash` | R | `hex64` |
+|  | `signatureBase64` | R | `b64sig64` |
+| `custodyCopy` | `copyLabel` | R | `str(160)` |
+|  | `storageClass` | R | `keyCopyStorageClass` enum |
+|  | `custodianLabel` | R | `str(160)` |
+|  | `locationClass` | R | `str(80)` |
+|  | `locatorDigest` | RN | `hex64` |
+|  | `separationAssertionDigest` | R | `hex64` |
+|  | `state` | R | `keyCopyState` enum |
+|  | `lastCustodyTranscriptDigest` | R | `hex64` |
+| `keyEpochEntry` | `keyEpochId` | R | `str(120)` |
+|  | `epochOrdinal` | R | `seq` |
+|  | `keyPurpose` | R | exact string `evidence-signing` |
+|  | `algorithm` | R | exact string `Ed25519` |
+|  | `publicKeyPem` | R | `pemPublicKey` |
+|  | `publicKeyFingerprint` | R | `hex64` |
+|  | `status` | R | `keyEpochStatus` enum |
+|  | `validFromTranscriptDigest` | R | `hex64` |
+|  | `validUntilTranscriptDigest` | RN | `hex64` |
+|  | `previousEpochDigest` | RN | `hex64` |
+|  | `rotationWitnessDigest` | RN | `hex64` |
+|  | `compromiseWitnessDigest` | RN | `hex64` |
+|  | `custodyCopies` | R | ordered array `custodyCopy`, min 0 max 64 |
+| `witnessTranscriptRef` | `transcriptId` | R | `str(120)` |
+|  | `transcriptDigest` | R | `hex64` |
+| `catalogSnapshotRef` | `catalogSequence` | R | `seq` |
+|  | `catalogDigest` | R | `hex64` |
+| `verifier` | `implementationLabel` | R | `str(160)` |
+|  | `implementationVersion` | R | `str(80)` |
+|  | `independenceClass` | R | exact `same-operator`/`separate-operator`/`owner-operated` |
+|  | `actorLabel` | R | `str(160)` |
+|  | `hostClass` | R | `str(80)` |
+
+`subject` adalah discriminated union closed pada discriminator exact `kind`; branch selain tiga branch ini invalid dan property branch lain tidak boleh hadir:
+
+| branch | property | presence | type/exact value |
+|---|---|---:|---|
+| `kind:"signing-key"` | `kind` | R | exact string `signing-key` |
+|  | `keyEpochId` | R | `str(120)` |
+|  | `publicKeyFingerprint` | R | `hex64` |
+|  | `copyLabel` | RN | `str(160)` |
+| `kind:"artifact"` | `kind` | R | exact string `artifact` |
+|  | `artifact` | R | `artifactObject` |
+| `kind:"packet"` | `kind` | R | exact string `packet` |
+|  | `artifactRefs` | R | ordered array `digestRef`, min 1 max 256 |
+
+Digest taxonomy v1 exact:
+
+1. Content/assertion/document digest class — `contentDigest`, `recomputedContentDigest`, `documentDigest`, `decisionDigest`, `identityAssertionDigest`, `localConsoleAssertionDigest`, `shortRootAssertionDigest`, `encryptedVolumeAssertionDigest`, `locatorDigest`, `separationAssertionDigest`, `ownerDecisionDigest`, `sourceOwnerDecisionDigest`, dan digest di dalam `digestRef`/`evidenceRef` — adalah SHA-256 atas final immutable bytes artifact/assertion/document yang mereka referensikan: canonical object bytes untuk small JSON evidence, final file bytes untuk native/binary.
+2. Transcript root digest class — `validFromTranscriptDigest`, `validUntilTranscriptDigest`, `rotationWitnessDigest`, `compromiseWitnessDigest`, `captureWitnessDigest`, `captureTranscriptDigest`, `lastCustodyTranscriptDigest`, `witnessTranscriptRef.transcriptDigest`, `previousTranscriptDigest`, dan `transcriptDigest` — adalah root digest canonical transcript menurut §5.2A.4.
+3. Catalog root digest class — `custodyCatalogDigest`, `catalogSnapshotRef.catalogDigest`, `previousCatalogDigest`, `correctionOfCatalogDigest`, dan `catalogDigest` — adalah root digest canonical catalog menurut §5.2A.4. `previousEventDigest`/`eventDigest` adalah root digest canonical artifact custody event; `reportDigest` root digest report.
+4. `canonicalPayloadHash` adalah root digest object yang memuat signature. `previousEpochDigest` dan chain-head memakai formula domain-separated khusus mereka.
+5. `expectedDigest`/`observedDigest` dalam `step` adalah SHA-256 hanya atas exact bytes yang didefinisikan procedure version untuk `stepKind`+`expectedValueClass` itu. Null berarti step tidak memakai digest-valued evidence, bukan “unknown”. Verifier reject digest yang procedure tidak definisikan input bytes-nya.
+
+Implementer tidak boleh memilih interpretation lain.
+
+`evidenceRef.digest` adalah `sha256hex` atas final immutable bytes evidence yang direferensikan. Untuk small JSON evidence bytes itu adalah canonical object bytes exact; untuk native/binary evidence bytes itu adalah final file bytes exact. `byteSize` adalah byte length bytes yang sama. `contentId` wajib exact `sha256:` + `digest`. Evidence yang tidak immutable/content-addressable tidak valid sebagai production `evidenceRef`; ia hanya boleh menjadi diagnostic prose di luar machine evidence.
+
+Custody transition tidak memakai nested object terpisah. Root `artifact-custody-event.v1` memakai exact properties `fromCustody` dan `toCustody`, masing-masing `custodyEndpoint|null`; presence matrix per action di §5.2A.5 adalah normative schema bagian ini. `verification` pada event mendeskripsikan endpoint sesuai kolom matrix itu. Implementer tidak boleh menambah `transition`, `from`, `to`, `source`, atau `destination` sebagai nama alternatif.
+
+#### 5.2B.2 Owner decision binding exact
+
+`decisionDigest` adalah digest bytes final decision document/artifact yang dirujuk `documentRef`; untuk canonical JSON artifact itu berarti canonical bytes final tanpa trailing newline, untuk native artifact itu berarti final file bytes exact. Karena itu `decisionDigest` harus byte-identical dengan `documentRef.digest`. `decisionDigest` tidak pernah digest atas prose pilihan saja dan tidak boleh mereferensikan dokumen yang belum final.
+
+`chosenOptionId` adalah id machine-stable dari opsi yang dipilih di dalam decision document. `chosenOptionTextHash`, bila non-null, adalah `sha256hex(utf8(exact chosen option text))` tanpa trailing newline tambahan, tanpa normalisasi Unicode, dan tanpa template wrapper. Null rules exact:
+
+- decision document single-outcome approval yang tidak mempunyai opsi: `chosenOptionId:null` dan `chosenOptionTextHash:null` valid;
+- decision document mempunyai opsi: minimal satu dari `chosenOptionId`/`chosenOptionTextHash` wajib non-null; bila keduanya non-null keduanya harus merujuk opsi yang sama;
+- null tidak boleh dipakai untuk menghindari binding pada approval destruction/compromise/trust-source yang memang multi-option.
+
+Applicability matrix exact:
+
+| `applicabilityScope` | `scopeEnvironment` | `scopeInstallationId` | `scopeArtifactKind` | `scopeCeremonyKind` |
+|---|---|---|---|---|
+| `global` | null | null | null | null |
+| `environment` | non-null | null | null | null |
+| `installation` | non-null | non-null | null | null |
+| `artifact` | non-null | non-null | non-null | null |
+| `ceremony` | non-null | non-null | null | non-null |
+
+Scope semantics exact: `global` berlaku lintas environment/installation hanya bila decision document explicitly says so; `environment` berlaku untuk semua installation dalam satu environment; `installation` untuk exact `(environment,installationId)`; `artifact` untuk exact artifact kind dalam installation itu; `ceremony` untuk exact ceremony kind dalam installation itu. Scope metadata harus sesuai isi decision document; mismatch adalah `XG25_OWNER_DECISION_INVALID`.
+
+`witnessTranscriptRef` non-null bila decision dibuat/disahkan dalam custody ceremony transcript; ia null hanya bila decision artifact final sendiri adalah evidence authority dan tidak bergantung pada ceremony witness. `artifactRefs[]` hanya berisi supporting exhibits/additional artifacts, bukan `documentRef`, dan tidak boleh kosong-artinya “unknown”; tidak adanya supporting exhibit adalah array kosong.
+
+#### 5.2B.3 CheckId registry, outcome aggregation, dan failure-code mapping
+
+`checkId` v1 closed registry. Urutan baris adalah canonical ordering wajib untuk `checks[]`. Severity bagian schema; consumer tidak boleh downgrade/upgrade severity. `not-applicable` valid hanya bila consumer dapat membuktikan scope non-applicability lewat evidenceRef; ia tidak berarti skipped-without-evidence.
+
+| canonical order | `checkId` | severity | authoritative meaning |
+|---:|---|---|---|
+| 1 | `canonical-schema` | critical | schema, closed object, canonical bytes, enum, presence/nullability valid |
+| 2 | `artifact-content-binding` | critical | content digest/contentId/byteSize cocok dengan artifact bytes |
+| 3 | `artifact-existence-sidecars` | major | artifact dan sidecar storage/manifest yang required ada dan readable |
+| 4 | `trusted-fingerprint-source` | critical | external trusted fingerprint source admissible, independent, dan current |
+| 5 | `fingerprint-recompute` | critical | fingerprint/public key/epoch binding direcompute dan cocok |
+| 6 | `catalog-chain` | critical | custody catalog sequence/previous digest/monotonicity valid |
+| 7 | `epoch-lifecycle` | critical | epoch active/retired/compromised, rotation, dan previousEpoch chain valid |
+| 8 | `witness-transcript` | critical | witness transcript/attestation/ceremony binding valid |
+| 9 | `owner-decision-binding` | critical | owner decision required ada, valid, dan scope-nya applicable |
+| 10 | `domain-signature` | critical | domain label, preimage, signature encoding, key epoch, cryptographic verify valid |
+| 11 | `custody-chain` | critical | artifact custody event sequence/endpoint/action/chain head valid |
+| 12 | `native-evidence-binding` | major | native evidence refs ada, digest cocok, dan substantively support claim |
+| 13 | `policy-binding` | critical | required policy refs ada, current, dan digest-valid |
+| 14 | `negative-drill-currency` | major | required negative drills ada dan tidak stale |
+| 15 | `secret-scan` | critical | secret scan negative/canary valid dan tidak positive |
+| 16 | `environment-binding` | critical | environment/installation/incarnation separation valid |
+| 17 | `boundary-semantic-input` | critical | boundary semantic input/trust bundle binding admissible dan digest-valid |
+
+Outcome aggregation deterministic v1:
+
+1. bila ada `check.result:"fail"` dengan severity `critical` => root `outcome:"fail-closed"`;
+2. else bila ada `check.result:"fail"` dengan severity `major` atau `info` => root `outcome:"quarantined"`;
+3. else => root `outcome:"pass"`.
+4. `failureReasons[]` adalah ordered unique list `failureCode` dari failed checks dalam canonical check order di atas. `pass` wajib empty; `fail-closed`/`quarantined` wajib non-empty. Tidak ada pass-with-gaps.
+
+Mapping failure-code v1 exact; satu code dapat muncul dari lebih dari satu check, tetapi implementer tidak boleh memakai code di luar normative meaning:
+
+| failureCode | normative meaning | canonical checkId(s) |
+|---|---|---|
+| `XG25_SCHEMA_INVALID` | object/canonical shape invalid | `canonical-schema` |
+| `XG25_DIGEST_MISMATCH` | digest/contentId/root digest tidak cocok | `artifact-content-binding`, `catalog-chain`, atau `custody-chain` |
+| `XG25_TRUST_SOURCE_INVALID` | trusted fingerprint source class/authority/currentness invalid | `trusted-fingerprint-source` |
+| `XG25_FINGERPRINT_MISMATCH` | fingerprint/public key/trusted value mismatch | `trusted-fingerprint-source`, `fingerprint-recompute` |
+| `XG25_EPOCH_INVALID` | epoch tidak ditemukan, tidak admissible, atau lifecycle field invalid | `epoch-lifecycle` |
+| `XG25_EPOCH_MONOTONICITY_FAIL` | epoch ordinal/rotation/previousEpoch chain tidak monotonic/valid | `epoch-lifecycle`, `catalog-chain` |
+| `XG25_ENVIRONMENT_MISMATCH` | fixture/rehearsal/production atau installation/incarnation tercampur | `environment-binding` |
+| `XG25_WITNESS_INVALID` | witness mode/attestation/transcript binding invalid | `witness-transcript` |
+| `XG25_OWNER_DECISION_MISSING` | owner decision yang required tidak ada | `owner-decision-binding` |
+| `XG25_OWNER_DECISION_INVALID` | owner decision digest/scope/chosen-option/witness binding invalid | `owner-decision-binding` |
+| `XG25_CATALOG_CHAIN_FAIL` | catalog sequence/previous digest/rollback/overwrite/correction chain invalid | `catalog-chain` |
+| `XG25_CUSTODY_CHAIN_FAIL` | custody event endpoint/sequence/chain-head/action invalid | `custody-chain` |
+| `XG25_ARTIFACT_CONTENT_MISMATCH` | artifact/sidecar required missing/unreadable, atau artifact bytes/byteSize/content digest mismatch | `artifact-content-binding`, `artifact-existence-sidecars` |
+| `XG25_NATIVE_EVIDENCE_MISMATCH` | native evidence missing, unreadable, digest mismatch, atau tidak support claim | `native-evidence-binding` |
+| `XG25_POLICY_MISSING` | required policy ref/document tidak ada atau invalid | `policy-binding` |
+| `XG25_POLICY_VIOLATED` | policy ada tetapi threshold/separation/approval requirement dilanggar | `policy-binding` |
+| `XG25_DRILL_STALE` | required negative drill missing/stale | `negative-drill-currency` |
+| `XG25_SECRET_SCAN_POSITIVE` | secret/private-key scan positive atau canary invalid | `secret-scan` |
+| `XG25_DOMAIN_MISMATCH` | domain label/payload family tidak cocok | `domain-signature` |
+| `XG25_SIGNATURE_INVALID` | signature encoding/preimage/key verify invalid | `domain-signature` |
+| `XG25_ZERO_ACTIVE_BLOCKED` | tidak ada active production signing epoch | `epoch-lifecycle` |
+| `XG25_COMPROMISED` | key/artifact/custody authority compromised | `epoch-lifecycle`, `custody-chain` |
+| `XG25_FORK_QUARANTINED` | competing authority/fork tidak bisa diputuskan; quarantine | `catalog-chain`, `custody-chain` |
+| `XG25_KEY_COPY_REPRESENTATION_INVALID` | private-key copy direpresentasikan sebagai artifact content/content digest/hash, atau copy binding hilang | `custody-chain`, `witness-transcript` |
+| `XG25_TRUST_BUNDLE_BINDING_INVALID` | trust bundle/boundary semantic input binding invalid | `boundary-semantic-input` |
+
+Versioning/extensibility: `XG25_*` failure codes dan checkId existing tidak boleh berubah meaning/order/severity. Penambahan hanya additive melalui amendment versioned yang menamai schema version, consumer compatibility, canonical insertion order, dan severity. Reader v1 fail-closed pada unknown checkId/failureCode. Historical reports tetap valid di bawah registry version saat dibuat; registry tidak boleh retroactively menghapus literal.
+
+#### 5.2B.4 Signature object exact semantics
+
+Root property `signature` adalah `O` pada empat root object. Bila absent, artifact unsigned. Bila present, object `signature` closed dan semua sembilan properties di atas required sesuai presence marker; tidak ada property tambahan seperti `signedAt`, `publicKeyPem`, `signature`, `sig`, `algorithmVersion`, atau free-form signer object.
+
+Exact encoding/verification rules:
+
+1. `algorithm` tepat `"Ed25519"`; v1 tidak mengenal alias case/curve/provider.
+2. `signatureBase64` memakai standard base64 bukan base64url/hex: tepat 88 chars, regex `^[A-Za-z0-9+/]{86}==$`, decode tepat 64 byte, encode-roundtrip byte-identical.
+3. `canonicalPayloadHash` adalah root digest exact menurut §5.2A.4. Signature tidak menandatangani file JSON mentah, pretty-print bytes, atau nested object terpisah.
+4. preimage byte-exact adalah `utf8(domainLabel) || 0x00 || raw32(canonicalPayloadHash)`; tidak ada prefix panjang, newline, schemaVersion string terpisah, atau trailing byte.
+5. `domainLabel` harus exact family root artifact: catalog, transcript, artifact-custody event, atau verification report. Nama property normatif v1 adalah `domainLabel`.
+6. verifier mencari `keyEpochId` pada trusted custody catalog, recompute `publicKeyFingerprint` dari `publicKeyPem` epoch itu, membandingkan dengan `signature.publicKeyFingerprint`, lalu memakai SPKI epoch untuk Ed25519 verify. `trustedFingerprint` adalah binding ke externally captured fingerprint yang dibaca signer. Untuk verification pass, `trustedFingerprint` harus sama dengan `signature.publicKeyFingerprint` dan trusted input untuk epoch yang sama; mismatch dengan salah satu menghasilkan `XG25_FINGERPRINT_MISMATCH` meskipun cryptographic signature valid. Object mismatch tetap parseable sebagai evidence, bukan schema-malformed.
+7. `signerLabel` adalah non-secret human/machine identity label yang juga harus cocok dengan participant/actor evidence pada transcript bila transcript tersedia. `signerIdentityAssertionDigest` adalah digest assertion artifact/evidence, bukan credential. Production/rehearsal wajib `signerLabel` non-null; fixture boleh null hanya bila transcript/artifact tetap mengikat actor.
+8. Canonical serialization tidak memakai table/property order dokumentasi; object keys disortir UTF-16 code unit sesuai `kasir-sendiri-canonical-json-sha256-v1`. Unknown field, optional-field-null, wrong padding, whitespace base64, base64url alphabet, wrong digest input, atau domain mismatch semuanya fail-closed; consumer tidak boleh “best effort” verify.
+
+#### 5.2B.5 `previousEpochDigest` worked example / golden vector
+
+Genesis exact representation adalah JSON literal `null` pada required property `previousEpochDigest`. Genesis tidak memakai string `"null"`, empty string, zero digest, absent property, atau digest atas object kosong. Epoch non-genesis wajib memakai formula §5.2A.4 atas nested `keyEpochEntry` lengkap exactly as first published, termasuk semua digest fields milik entry tersebut dan `previousEpochDigest` historical entry itu. Tidak ada stripping recursive.
+
+Golden vector fixture berikut normative untuk implementasi v1. Ia menguji canonical bytes/digest formula saja; placeholder transcript digest `1111...` tidak menjadikannya evidence chain lengkap atau production-valid. Object input logical:
+
+```json
+{"keyEpochId":"epoch-fixture-001","epochOrdinal":1,"keyPurpose":"evidence-signing","algorithm":"Ed25519","publicKeyPem":"-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAZCmMQWKhnb41ltfXCxx3XUdCp1OICaa/t9RCvwhRXB0=\n-----END PUBLIC KEY-----\n","publicKeyFingerprint":"c65ce721a1dbb456ce98cf55db4ed337240af35e3159f16db7b7972086174ffb","status":"active","validFromTranscriptDigest":"1111111111111111111111111111111111111111111111111111111111111111","validUntilTranscriptDigest":null,"previousEpochDigest":null,"rotationWitnessDigest":null,"compromiseWitnessDigest":null,"custodyCopies":[]}
+```
+
+Canonical object bytes exact (UTF-8 JSON, no whitespace, key sort UTF-16, `\n` di bawah adalah two-character JSON escape sequence dalam byte canonical, bukan literal newline setelah decoding string):
+
+```text
+{"algorithm":"Ed25519","compromiseWitnessDigest":null,"custodyCopies":[],"epochOrdinal":1,"keyEpochId":"epoch-fixture-001","keyPurpose":"evidence-signing","previousEpochDigest":null,"publicKeyFingerprint":"c65ce721a1dbb456ce98cf55db4ed337240af35e3159f16db7b7972086174ffb","publicKeyPem":"-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAZCmMQWKhnb41ltfXCxx3XUdCp1OICaa/t9RCvwhRXB0=\n-----END PUBLIC KEY-----\n","rotationWitnessDigest":null,"status":"active","validFromTranscriptDigest":"1111111111111111111111111111111111111111111111111111111111111111","validUntilTranscriptDigest":null}
+```
+
+Length canonical object bytes adalah 582 byte. Preimage length adalah 636 byte: 53 byte UTF-8 label `kasir-sendiri/signing-trust-custody/previous-epoch/v1`, satu byte `0x00`, lalu 582 byte canonical object bytes. Expected digest exact:
+
+```text
+bf780e764fb2da3105f83368dcf755db63d21e069b620e1ddcfde2b4aaeda23a
+```
+
+Negative controls yang harus menghasilkan digest berbeda dan karena itu invalid untuk chain yang sama: menghash hanya `publicKeyFingerprint`; menghash object epoch setelah status/custodyCopies diubah; menghilangkan digest fields; menghilangkan domain label/NUL; menambah trailing newline; memakai string `"null"` untuk genesis; atau memakai pretty-print JSON.
 
 ### 5.3 Domain separation signature
 
@@ -703,14 +1044,14 @@ Catalog adalah append-only/versioned external custody record. Koreksi dilakukan 
 | `catalogSequence` | integer `>=1`, naik tepat satu dari published catalog sebelumnya |
 | `previousCatalogDigest` | `null` hanya untuk sequence 1; selain itu digest catalog sequence sebelumnya |
 | `issuedAtUtcMicros` | integer UTC microseconds observation time |
-| `issuer` | owner/operator labels non-secret dan role labels |
-| `ownerDecisionRefs[]` | decision reference + digest + chosen option refs yang relevan; production key lifecycle wajib terikat D3/decision turunannya |
-| `keyEpochs[]` | daftar epoch signing yang pernah dikenal catalog; metadata public only |
-| `externallyCapturedFingerprint` | fingerprint/keyEpoch, capture time, capture actor/witness transcript digest, `sourceClass` exact. Production-valid classes: `owner-controlled-custody-record`, `write-protected-catalog`, `offsite-catalog`, `owner-controlled-other-approved`. Diagnostic invalid classes `artifact-root`/`database-under-verify` boleh diparse untuk incident/report tetapi tidak pernah pass. `owner-controlled-other-approved` wajib memiliki owner decision ref/digest yang menjelaskan custody source itu; ia bukan escape hatch tanpa decision |
-| `policyRefs` | artifact refs/digests untuk custody, artifact root, retention/encryption/destruction, witness/deviation policy yang owner-approved |
+| `issuer` | object exact `issuer` §5.2B.1: owner/operator labels non-secret dan ordered roles |
+| `ownerDecisionRefs[]` | entries exact `ownerDecisionRef` §5.2B.1/§5.2B.2: decision id/ref, content-addressed decision document, chosen option binding, witness transcript binding bila applicable, applicability scope; production key lifecycle wajib terikat D3/decision turunannya |
+| `keyEpochs[]` | entries exact `keyEpochEntry` §5.2B.1; daftar epoch signing yang pernah dikenal catalog, metadata public only |
+| `externallyCapturedFingerprint` | object exact `externallyCapturedFingerprint` §5.2B.1. Production-valid classes: `owner-controlled-custody-record`, `write-protected-catalog`, `offsite-catalog`, `owner-controlled-other-approved`. Diagnostic invalid classes `artifact-root`/`database-under-verify` boleh diparse untuk incident/report tetapi tidak pernah pass. `owner-controlled-other-approved` wajib memiliki owner decision ref/digest yang menjelaskan custody source itu; ia bukan escape hatch tanpa decision |
+| `policyRefs` | object exact `policyRefs` §5.2B.1; nullable digest refs untuk custody, artifact root, retention/encryption/destruction, witness/deviation policy yang owner-approved |
 | `correctionOfCatalogDigest` | required nullable digest; non-null bila sequence ini koreksi non-secret atas metadata sequence sebelumnya, `null` bila bukan koreksi |
 | `catalogDigest` | digest canonical sesuai §5.2 |
-| `signature` | optional untuk catalog fixture/rehearsal; production mengikuti policy, tetapi tidak pernah menjadi root tunggal |
+| `signature` | optional-absent object exact §5.2B.1/§5.2B.4 untuk catalog fixture/rehearsal; production mengikuti policy, tetapi tidak pernah menjadi root tunggal |
 
 Setiap `keyEpochs[]` entry:
 
@@ -720,15 +1061,15 @@ Setiap `keyEpochs[]` entry:
 | `epochOrdinal` | integer monotonic `>=1` dalam `(installationId,environment,keyPurpose)`; tidak reuse |
 | `keyPurpose` | exact `evidence-signing` |
 | `algorithm` | exact `Ed25519` |
-| `publicKeyPem` | SPKI PEM public key; public metadata, bukan secret |
+| `publicKeyPem` | exact `pemPublicKey` §5.2A.1: Ed25519 SPKI PEM 113 byte LF-only; public metadata, bukan secret |
 | `publicKeyFingerprint` | lowercase SHA-256 SPKI DER; verifier recompute dari `publicKeyPem` |
 | `status` | `active`/`retired`/`compromised` |
 | `validFromTranscriptDigest` | digest transcript activation/registration/rotation yang membuat epoch valid; transcript itu wajib menyertakan evidence refs ke `generate-key` dan `capture-fingerprint` transcripts atau owner-approved generation-provenance deviation bila key dibuat sebelum custody system ini |
 | `validUntilTranscriptDigest` | `null` untuk active; digest transcript retirement/rotation/compromise untuk non-active |
-| `previousEpochDigest` | digest entry/epoch sebelumnya pada rotation chain, atau `null` untuk genesis |
+| `previousEpochDigest` | digest exact sesuai formula/golden vector §5.2A.4+§5.2B.5 atas nested `keyEpochEntry` sebelumnya exactly-as-first-published, atau JSON `null` untuk genesis |
 | `rotationWitnessDigest` | wajib untuk epoch hasil rotation |
 | `compromiseWitnessDigest` | wajib untuk status `compromised` |
-| `custodyCopies[]` | copy label, storage class, custodian label, location class, separation assertion digest; tidak memuat private key/hash private key/full path/serial sensitive |
+| `custodyCopies[]` | entries exact `custodyCopy` §5.2B.1; tidak memuat private key/hash private key/full path/serial sensitive |
 
 Invariants catalog:
 
@@ -751,20 +1092,20 @@ Witness transcript adalah satu canonical object per ceremony atau per ceremony s
 | `transcriptSequence` | integer `>=1`, naik tepat satu dalam transcript ledger `(installationId,environment)`; production custody operations serial pada ledger ini kecuali owner-approved incident branch yang tetap quarantined |
 | `environment`/`installationId` | binding exact |
 | `ceremonyKind` | salah satu `generate-key`,`capture-fingerprint`,`register-key`,`activate-key`,`export-key`,`sign-artifact`,`verify-artifact`,`rotate-key`,`retire-key`,`declare-compromise`,`relocate-key-copy`,`backup-key-copy`,`destroy-key-copy`,`relocate-artifact`,`backup-artifact`,`destroy-artifact`,`incident-review`,`owner-succession-review` |
-| `ownerDecisionRefs[]` | refs+digests; production wajib untuk custody-critical ceremony |
-| `participants[]` | owner/operator/witness/custodian/verifier labels, role, presence class, identity assertion digest; tidak memuat credential |
-| `subject` | key epoch/fingerprint public metadata atau artifact content refs yang menjadi subject |
-| `procedure` | document id+digest, runbook/version, command surface/version/digest bila ada |
+| `ownerDecisionRefs[]` | entries exact `ownerDecisionRef` §5.2B.1/§5.2B.2; production wajib untuk custody-critical ceremony |
+| `participants[]` | entries exact `participant` §5.2B.1; labels/role/presence/identity assertion digest non-credential |
+| `subject` | discriminated union exact §5.2B.1: signing-key `keyEpochId`/`publicKeyFingerprint`/`copyLabel`, artifact object, atau packet refs |
+| `procedure` | object exact `procedure` §5.2B.1: document id+digest, runbook version, command surface version/digest nullable |
 | `startedAtUtcMicros`/`completedAtUtcMicros` | integer observation timestamps; completed >= started |
-| `executionContext` | host class/device label, local-console assertion digest, network class, short-root/encrypted-volume assertions bila relevan; full path optional diagnostic saja |
-| `steps[]` | ordered step records: sequence, step kind, expected digest/value class, observed digest, result `pass`/`fail`/`not-applicable`, evidence refs |
-| `artifacts[]` | artifact role/kind/content id/digest/byte size/environment refs yang dibuat/diverifikasi/dipindah/dimusnahkan |
-| `deviations[]` | deviation id, owner decision ref bila approved, reason non-secret, time box, consequence |
-| `secretScan` | scanner/version (bila automated), scanned refs, result, canary-negative-drill ref; tidak menyimpan hit secret mentah |
+| `executionContext` | object exact `executionContext` §5.2B.1; locator/assertion digests non-secret, full path bukan identity |
+| `steps[]` | entries exact `step` §5.2B.1 dalam contiguous sequence order; evidence refs exact `evidenceRef` |
+| `artifacts[]` | entries exact `artifactObject` §5.2B.1 untuk content-bearing artifacts yang dibuat/diverifikasi/dipindah/dimusnahkan |
+| `deviations[]` | entries exact `deviation` §5.2B.1 |
+| `secretScan` | object exact `secretScan` §5.2B.1; tidak menyimpan hit secret mentah |
 | `witness` | object controlled: `mode` exact `independent-witness`/`owner-solo-approved-deviation`/`not-required-fixture`; witness identity label non-secret; `attestationMethod` exact `physical-signoff`/`electronic-signoff`/`owner-approved-deviation`/`not-required-fixture`; content-addressed `attestationArtifactRef` wajib untuk production independent witness; owner decision digest wajib untuk solo deviation. Bare participant label tidak cukup sebagai production witness evidence |
 | `previousTranscriptDigest` | digest transcript sebelumnya dalam ledger installation/environment atau `null` genesis |
 | `transcriptDigest` | digest canonical object |
-| `signature` | signature operational bila policy mensyaratkan; tidak menggantikan witness/physical evidence |
+| `signature` | object exact §5.2B.1/§5.2B.4 bila policy mensyaratkan; tidak menggantikan witness/physical evidence |
 
 Transcript harus cukup bagi verifier untuk menjawab: siapa melakukan apa, pada key/artifact digest apa, dalam environment apa, mengikuti prosedur versi apa, dengan keputusan owner apa, hasil setiap check apa, deviasi apa, dan bagaimana witness mengesahkannya. Transcript bukan narrative bebas; narrative operator boleh menjadi artifact terpisah yang diikat by digest.
 
@@ -779,18 +1120,18 @@ Artifact custody ledger adalah JSONL canonical object per line, satu event per l
 | `sequence` | integer `>=1`, naik tepat satu |
 | `previousEventDigest` | `null` genesis; selain itu digest event sequence sebelumnya |
 | `eventId` | unique non-secret id |
-| `artifact` | family/kind/role/content id/content digest/byte size/environment/installation/incarnation binding bila relevan |
+| `artifact` | object exact `artifactObject` §5.2B.1, termasuk `incarnationId` required-nullable |
 | `action` | exact closed enum §5.2A: `create`,`verify`,`relocate`,`backup`,`restore-verify`,`quarantine`,`approve-destruction`,`destroy` |
 | `occurredAtUtcMicros` | integer observation time |
 | `actorLabel`/`custodianLabel` | role labels non-secret |
-| `witnessTranscriptRef` | digest/id transcript untuk critical events; fixture boleh tagged absent |
-| `ownerDecisionRefs[]` | refs+digests saat action memerlukan owner approval/policy |
-| `fromCustody`/`toCustody` | storage/location class, media/device label, custodian label, locator digest; full path tidak wajib dan tidak menjadi identity |
-| `verification` | method/version, result, content digest recomputed, byte count, native evidence refs |
+| `witnessTranscriptRef` | object exact `witnessTranscriptRef` §5.2B.1 atau null sesuai matrix/policy; fixture boleh tagged absent |
+| `ownerDecisionRefs[]` | entries exact `ownerDecisionRef` §5.2B.1/§5.2B.2 saat action memerlukan owner approval/policy |
+| `fromCustody`/`toCustody` | exact `custodyEndpoint` atau `null` sesuai §5.2B.1 dan action matrix §5.2A.5; full path tidak menjadi identity |
+| `verification` | object exact `verification` §5.2B.1 |
 | `reason` | bounded non-empty non-secret reason |
-| `nativeEvidenceRefs[]` | digest refs ke EM6 relocation sidecar, backup verification, destruction form, copy inventory, dsb. |
+| `nativeEvidenceRefs[]` | entries exact `evidenceRef` §5.2B.1 ke EM6 relocation sidecar, backup verification, destruction form, copy inventory, dsb. |
 | `eventDigest` | digest canonical event |
-| `signature` | operational signature bila policy mensyaratkan |
+| `signature` | object exact §5.2B.1/§5.2B.4 bila policy mensyaratkan |
 
 Chain formula exact adalah formula domain-separated §5.2A.4 (`H1` dari genesis label + first event digest; `Hn` dari link label + previous chain head + event digest). Formula lain tidak valid untuk v1.
 
@@ -807,33 +1148,20 @@ Verification report adalah output independent verifier. Outcome machine-checkabl
 | `schemaVersion` | exact `kasir-sendiri.signing-trust-verification-report.v1` |
 | `reportId` | unique non-secret id |
 | `environment`/`installationId` | binding exact |
-| `subject` | artifact kind/content id/digest/incarnation/execution window yang diverifikasi |
-| `trustedFingerprintSource` | source class exact dari §5.4 plus capture transcript/catalog digest yang dipakai operator/verifier; `artifact-root`/`database-under-verify` harus menghasilkan failure, bukan pass |
-| `custodyCatalogRef` | object exact `{catalogSequence,catalogDigest}` yang diverifikasi |
+| `subject` | discriminated union exact §5.2B.1 yang menjadi subject verification |
+| `trustedFingerprintSource` | object exact `trustedFingerprintSource` §5.2B.1; source class valid sesuai §5.4 dan `artifact-root`/`database-under-verify` harus menghasilkan failure, bukan pass |
+| `custodyCatalogRef` | object exact `catalogSnapshotRef` §5.2B.1 yang diverifikasi |
 | `trustBundleDigest` | digest `archive-cutoff-trust-bundle.v1` bila subject boundary; optional untuk exact-money legacy validation |
-| `verifier` | implementation/tool version/digest dan verifier actor label |
+| `verifier` | object exact `verifier` §5.2B.1: implementation label/version, independence class, actor label, host class |
 | `startedAtUtcMicros`/`completedAtUtcMicros` | integer observation times |
-| `checks[]` | check id, severity, result, evidence digest/ref, machine-readable failure code |
-| `negativeDrillRefs[]` | drill evidence yang menjadi precondition bila ada |
+| `checks[]` | entries exact sesuai registry §5.2B.1/§5.2B.3: closed checkId, severity fixed registry, result, evidence ref, failure code nullable sesuai result |
+| `negativeDrillRefs[]` | entries exact `evidenceRef` §5.2B.1 untuk drill evidence yang menjadi precondition bila ada |
 | `outcome` | exact `pass`/`fail-closed`/`quarantined`; tidak ada machine outcome `pass-with-gaps`/`inconclusive` |
 | `failureReasons[]` | stable machine-readable codes; tidak memuat secret/path sensitif |
 | `reportDigest` | digest canonical |
-| `signature` | optional/required by policy; tidak membuat fail menjadi pass |
+| `signature` | optional-absent/required by policy sebagai object exact §5.2B.1/§5.2B.4; tidak membuat fail menjadi pass |
 
-Minimum check groups:
-
-1. schema/version/environment/installation/binding;
-2. artifact existence/content digest/canonicalization/sidecar completeness;
-3. external fingerprint source class dan capture transcript;
-4. catalog sequence/digest chain/monotonic epoch/exactly-one-active/fingerprint recompute;
-5. epoch validity at signing event, rotation chain, retirement/compromise status;
-6. witness transcript completeness/deviation approval;
-7. domain label exact dan signature cryptographic verification;
-8. artifact custody ledger continuity/relocation/backup/destruction evidence;
-9. owner decision/policy refs;
-10. negative fixture/rehearsal drill currency;
-11. secret-scan result;
-12. boundary/copy/EM6/bridge semantic evidence sesuai consumer artifact contract.
+Minimum checks adalah closed registry §5.2B.3, dalam canonical order: `canonical-schema`, `artifact-content-binding`, `artifact-existence-sidecars`, `trusted-fingerprint-source`, `fingerprint-recompute`, `catalog-chain`, `epoch-lifecycle`, `witness-transcript`, `owner-decision-binding`, `domain-signature`, `custody-chain`, `native-evidence-binding`, `policy-binding`, `negative-drill-currency`, `secret-scan`, `environment-binding`, dan `boundary-semantic-input`. Consumer semantic checks boundary/copy/EM6/bridge dimasukkan lewat `boundary-semantic-input` atau amendment checkId baru; lane ini tidak mengimplementasikan semantic upstream sebagai loose free-text category.
 
 ### 5.8 Mapping ke `archive-cutoff-trust-bundle.v1`
 
@@ -844,7 +1172,7 @@ Dokumen ini tidak mengubah schema boundary. Ia menentukan sumber operational evi
 | `custodyCatalog.version` | exact schema catalog §5.4 |
 | `custodyCatalog.contentId?/digest` | content id/digest catalog sequence current yang dipakai |
 | `custodyCatalog.monotonicCatalogSequence` | `catalogSequence` + previous digest chain |
-| `keyEpochs[].keyEpoch/fingerprint/algorithm` | key epoch public metadata pada catalog |
+| `keyEpochs[].keyEpoch/fingerprint/algorithm` | `keyEpochId`/`publicKeyFingerprint`/`algorithm` pada `keyEpochEntry` catalog |
 | `validFromEventDigest/validUntilEventDigest` | witness transcript/artifact custody event digests aktivasi dan termination |
 | `status` | database/public registry status yang direconcile dengan catalog external |
 | `previousEpochDigest/rotationWitnessDigest/compromiseWitnessDigest` | rotation/compromise chain fields catalog dan transcript digests |
@@ -963,7 +1291,7 @@ Langkah contract:
 4. plaintext signing key export hanya untuk window sah melalui command surface yang ada, pada owner-controlled media/filesystem yang dapat menegakkan ACL; path jaringan/relatif/overwrite tidak boleh;
 5. operator memeriksa fingerprint confirmation exact sebelum export/signing;
 6. signer proof roundtrip dilakukan tanpa menulis private key ke log/evidence;
-7. artifact signature metadata memuat key epoch/fingerprint/domain/payload digest exact;
+7. artifact signature metadata adalah object exact §5.2B.4 dan memuat `keyEpochId`/`publicKeyFingerprint`/`trustedFingerprint`/`domainLabel`/`canonicalPayloadHash`/`signatureBase64`;
 8. witness transcript mengikat artifact content ids/digests, canonical payload hash, signer identity metadata, waktu, owner approval, dan verification report refs;
 9. plaintext key dikembalikan/dilepas/diamankan setelah window; host residue dicari dan dibersihkan sesuai procedure; cleanup dicatat;
 10. environment variable shell/credential dibersihkan setelah window sesuai runbook existing.
@@ -972,7 +1300,7 @@ STOP bila artifact belum semantically valid, fingerprint source tidak external, 
 
 ### 7.4 Verification ceremony
 
-Verifier independent wajib menjalankan urutan konseptual berikut:
+Verifier independent wajib menjalankan urutan konseptual berikut. Ini execution order, bukan serialization order: `checks[]` dalam report tetap wajib canonical registry order §5.2B.3.
 
 1. parse schema/version/kind dan reject unknown/missing critical;
 2. validate environment, installation, incarnation/branch, roles, execution window, artifact uniqueness;
@@ -1072,38 +1400,38 @@ Ikuti `docs/runbooks/backup-key-custody.md` dan incident/owner succession legal 
 
 Negative drills dilakukan pada fixture/rehearsal key material dan synthetic artifacts, bukan production data. Drill report harus machine-checkable dan menunjukkan expected failure benar-benar terjadi sebelum positive pass diterima.
 
-| ID | Drill | Expected fail-closed/STOP evidence |
-|---|---|---|
-| ND-01 | Operator memakai fingerprint yang berbeda satu hex character | signature/trust verification reject; tidak ada artifact pass |
-| ND-02 | Fingerprint dibaca dari artifact root/database target meskipun nilainya benar | procedural trust-source check fail; verifier report mencatat untrusted source class |
-| ND-03 | `public_key_pem`/catalog public key disubstitusi tetapi fingerprint field tetap | recompute fingerprint mismatch; reject sebelum signature verify |
-| ND-04 | Evidence baru memakai epoch `retired` | reject karena epoch not active untuk signing event |
-| ND-05 | Evidence memakai epoch `compromised` | reject/quarantine; tidak production authority |
-| ND-06 | Catalog memiliki dua active epochs | catalog invalid; signing STOP |
-| ND-07 | Catalog sequence turun/rollback ke sequence lama | catalog invalid; quarantine fork/rollback |
-| ND-08 | `epochOrdinal` reuse/turun atau fingerprint reuse | catalog invalid; STOP |
-| ND-09 | Rotation tanpa witness digest/transcript | catalog/epoch invalid |
-| ND-10 | Compromise tanpa exposure review/clean replacement plan | production operation STOP/zero-active blocked |
-| ND-11 | Fixture key menandatangani artifact tagged production | environment separation fail |
-| ND-12 | Rehearsal evidence disajikan sebagai production | environment mismatch fail; no upgrade silent |
-| ND-13 | Domain label boundary diganti ke custody/verification label | signature preimage/domain mismatch; reject |
-| ND-14 | Signature valid untuk payload A ditempel ke payload B | payload hash/content digest mismatch; reject |
-| ND-15 | Signature base64 memiliki whitespace/padding salah/non-canonical | malformed signature reject |
-| ND-16 | Satu byte artifact berubah setelah signing | artifact content digest mismatch |
-| ND-17 | Dua artifact berbeda memiliki basename sama | basename collision tidak cukup; content-id uniqueness/binding fail bila identity bergantung basename |
-| ND-18 | Relocation content-bearing artifact tanpa custody event | artifact custody incomplete; production seal STOP |
-| ND-19 | Relocation event ada tetapi destination digest salah | content verification fail; event tidak dapat mengesahkan bytes |
-| ND-20 | EM6 relocation native sidecar hilang pada EM6 package | package incomplete/fail sesuai R3-09 |
-| ND-21 | Backup copy count/separation tidak memenuhi owner policy | custody policy check fail/STOP |
-| ND-22 | Content-bearing artifact destruction tanpa before digest/witness/residual scan, atau key-copy destruction tanpa transcript/catalog update yang sah | destruction evidence incomplete; copy dianggap belum destroyed; artifact-event untuk key copy atau fingerprint-as-content-digest harus invalid |
-| ND-23 | Witness transcript hilang participant/step/artifact digest, attestation artifact/method, atau generation/capture linkage wajib | transcript invalid; ceremony tidak pass |
-| ND-24 | Technical approval dipakai sebagai economic approval atau sebaliknya | approval kind separation fail |
-| ND-25 | Owner decision reference absent/digest mismatch/chosen option absent | production signing STOP |
-| ND-26 | Canary private-key armor dimasukkan fixture transcript | secret scan harus mendeteksi dan menolak transcript |
-| ND-27 | Catalog fork: dua sequence sama dengan digest berbeda | tidak auto-pick; quarantine/incident owner |
-| ND-28 | Verification report memakai outcome `pass-with-gaps` | schema invalid; outcome machine hanya pass/fail-closed/quarantined |
-| ND-29 | Re-sign artifact lama setelah compromise tanpa independent semantic verification+owner decision | revalidation reject/quarantine tetap |
-| ND-30 | Witness solo-owner tanpa owner-approved deviation untuk production | production witness gate fail |
+| ID | Drill | primary expected `failureCode` | Expected fail-closed/STOP evidence |
+|---|---|---|---|
+| ND-01 | Operator memakai fingerprint yang berbeda satu hex character | `XG25_FINGERPRINT_MISMATCH` | signature/trust verification reject; tidak ada artifact pass |
+| ND-02 | Fingerprint dibaca dari artifact root/database target meskipun nilainya benar | `XG25_TRUST_SOURCE_INVALID` | procedural trust-source check fail; verifier report mencatat untrusted source class |
+| ND-03 | `public_key_pem`/catalog public key disubstitusi tetapi fingerprint field tetap | `XG25_FINGERPRINT_MISMATCH` | recompute fingerprint mismatch; reject sebelum signature verify |
+| ND-04 | Evidence baru memakai epoch `retired` | `XG25_EPOCH_INVALID` | reject karena epoch not active untuk signing event |
+| ND-05 | Evidence memakai epoch `compromised` | `XG25_COMPROMISED` | reject/quarantine; tidak production authority |
+| ND-06 | Catalog memiliki dua active epochs | `XG25_EPOCH_INVALID` | catalog invalid; signing STOP |
+| ND-07 | Catalog sequence turun/rollback ke sequence lama | `XG25_CATALOG_CHAIN_FAIL` | catalog invalid; quarantine fork/rollback |
+| ND-08 | `epochOrdinal` reuse/turun atau fingerprint reuse | `XG25_EPOCH_MONOTONICITY_FAIL` | catalog invalid; STOP |
+| ND-09 | Rotation tanpa witness digest/transcript | `XG25_WITNESS_INVALID` | catalog/epoch invalid |
+| ND-10 | Compromise tanpa exposure review/clean replacement plan | `XG25_ZERO_ACTIVE_BLOCKED` | production operation STOP/zero-active blocked |
+| ND-11 | Fixture key menandatangani artifact tagged production | `XG25_ENVIRONMENT_MISMATCH` | environment separation fail |
+| ND-12 | Rehearsal evidence disajikan sebagai production | `XG25_ENVIRONMENT_MISMATCH` | environment mismatch fail; no upgrade silent |
+| ND-13 | Domain label boundary diganti ke custody/verification label | `XG25_DOMAIN_MISMATCH` | signature preimage/domain mismatch; reject |
+| ND-14 | Signature valid untuk payload A ditempel ke payload B | `XG25_SIGNATURE_INVALID` | payload hash/content digest mismatch; reject |
+| ND-15 | Signature base64 memiliki whitespace/padding salah/non-canonical | `XG25_SIGNATURE_INVALID` | malformed signature reject |
+| ND-16 | Satu byte artifact berubah setelah signing | `XG25_ARTIFACT_CONTENT_MISMATCH` | artifact content digest mismatch |
+| ND-17 | Dua artifact berbeda memiliki basename sama | `XG25_ARTIFACT_CONTENT_MISMATCH` | basename collision tidak cukup; content-id uniqueness/binding fail bila identity bergantung basename |
+| ND-18 | Relocation content-bearing artifact tanpa custody event | `XG25_CUSTODY_CHAIN_FAIL` | artifact custody incomplete; production seal STOP |
+| ND-19 | Relocation event ada tetapi destination digest salah | `XG25_ARTIFACT_CONTENT_MISMATCH` | content verification fail; event tidak dapat mengesahkan bytes |
+| ND-20 | EM6 relocation native sidecar hilang pada EM6 package | `XG25_NATIVE_EVIDENCE_MISMATCH` | package incomplete/fail sesuai R3-09 |
+| ND-21 | Backup copy count/separation tidak memenuhi owner policy | `XG25_POLICY_VIOLATED` | custody policy check fail/STOP |
+| ND-22 | Content-bearing artifact destruction tanpa before digest/witness/residual scan, atau key-copy destruction tanpa transcript/catalog update yang sah | `XG25_KEY_COPY_REPRESENTATION_INVALID` | key-copy artifact-event/fingerprint-as-content-digest harus invalid dengan primary code ini; content-bearing destruction incomplete tetap harus gagal sebagai `XG25_CUSTODY_CHAIN_FAIL`; copy dianggap belum destroyed |
+| ND-23 | Witness transcript hilang participant/step/artifact digest, attestation artifact/method, atau generation/capture linkage wajib | `XG25_WITNESS_INVALID` | transcript invalid; ceremony tidak pass |
+| ND-24 | Technical approval dipakai sebagai economic approval atau sebaliknya | `XG25_POLICY_VIOLATED` | approval kind separation fail |
+| ND-25 | Owner decision reference absent/digest mismatch/chosen option absent | `XG25_OWNER_DECISION_MISSING` | production signing STOP; bila reference ada tetapi digest/scope/option invalid, code exact `XG25_OWNER_DECISION_INVALID` |
+| ND-26 | Canary private-key armor dimasukkan fixture transcript | `XG25_SECRET_SCAN_POSITIVE` | secret scan harus mendeteksi dan menolak transcript |
+| ND-27 | Catalog fork: dua sequence sama dengan digest berbeda | `XG25_FORK_QUARANTINED` | tidak auto-pick; quarantine/incident owner |
+| ND-28 | Verification report memakai outcome `pass-with-gaps` | `XG25_SCHEMA_INVALID` | schema invalid; outcome machine hanya pass/fail-closed/quarantined |
+| ND-29 | Re-sign artifact lama setelah compromise tanpa independent semantic verification+owner decision | `XG25_COMPROMISED` | revalidation reject/quarantine tetap |
+| ND-30 | Witness solo-owner tanpa owner-approved deviation untuk production | `XG25_WITNESS_INVALID` | production witness gate fail |
 
 Drill minimum sebelum production-shaped use: ND-01..ND-17 untuk key/signature/custody core, ND-18..ND-22 untuk artifact lifecycle, ND-23..ND-30 untuk witness/policy/incident semantics. Drill harus direfresh bila schema/tooling berubah.
 

@@ -11,6 +11,8 @@ R5 correction update: independent review `docs/reviews/ws03-r4-independent-revie
 
 R6 correction update: independent review `docs/reviews/ws03-r5-independent-review-2026-12.md` (git object `f512570558aceaddcfd41d5bdd9115667201c323`) memberi verdict NEEDS-CHANGES dengan empat blocker baru R5-01..R5-04. Koreksi ini: (1) row/family machine model dipasang — `artifactRowModel` berisi 72 rows dengan `rowId` stabil, `artifactSchema` key unik, `familyId` exact, dan `normalizationState` per-row byte-copy dari family state; pseudo-family `lane-dispatch-context`/`test-contract-context` diformalkan sebagai `contextScopes` di luar affectedFamilies; `independent-negative-drill-report` terhubung ke dependency edges artifact-CAS/XG-25; mapping versioned custody↔currency family namespace dipasang. (2) `cross-design-artifact-registry-revalidation.v1` kini fully-specified di section 0B — canonicalization, closed schema, cardinality/ordering, digest formulas, decision tiers, witness rules, golden vectors — tanpa artifact valid yang memenuhinya currency closure tetap dilarang. (3) Keeper direconcile pada pin baru: WS-01 round-4 (`effectiveQtyUnits`/three-state quantity/exact-existing precedence) sudah terintegrasi dan family wire WS-01 di-upgrade; pernyataan R5 yang false tentang review WS-04 dikoreksi; state trust/WS-04/CAS/owner mencerminkan review terintegrasi terbaru. (4) XG-22 wire exactness: `snapshotOrIncarnationRef` byte-exact menggantikan invensi `productionIncarnationRef`, `proofPhase` ditempatkan exact, activation proof reference fields dinyatakan, `evidenceClass` dihapus dari family XG-22, trust/custody refs diputus opaque digest references. (5) XG-25 vocabulary machine-readable dengan native schemaRef inventory. (6) WS-04: transitional enum TIDAK distandardisasi — rows explicitly blocked; deviation-log wire schema dilengkapi dengan golden vectors. (7) Rekonsiliasi naming lintas-lane diputus per konflik. Tidak ada bagian R6 yang membuka Lane 28 atau production GO.
 
+R7 correction update: independent review `docs/reviews/ws03-r6-independent-review-2026-12.md` (git object `0b6a1328d66440bf8646fa7da5f5dfdeda087fb3`) memberi verdict NEEDS-CHANGES dengan enam blocker R6-01..R6-06. Koreksi staged R7: (C1) R6-01/R6-02 — payload XV-P1 exact ASCII 226 bytes diterbitkan byte-exact beserta positive envelope object dan mutation rules XV-N1..N8; diskriminasi fase `firstWriteProofRef` diganti matrix exact (activation barrier memerlukan `activation-rehearsal-proof`, production closure memerlukan `production-first-write`, rehearsal tidak pernah memuaskan production closure, wrong-phase fail-closed). (C2) R6-03 — `artifactRowModel` v2 memuat per-row `custodyFamily` (versioned rule `custody-family-assignment.v1`, 72/72 covered) dan `artifactRole` machine field byte-exact; sentinel native diganti out-of-map versioned exception `native-evidence-out-of-map.v1`. (C3) R6-04 — deviation wire diputus **byte-preserved upstream** (tanpa semantic loss): row closed shape 22 fields exact per WS04PIN section 5.3 dengan types/nullability/cardinality/enums lengkap upstream-verbatim, inheritance consistency machine, DV-P1 terbit byte-exact (canonical 896 bytes, rowsDigest `b74ee34b5f74d06a84afd780449f2e74fc994b22d54f6924f49d2cf613f8130c`) dan DV-N1..N9 exact. (C4) R6-05 — `blobSha256` dinyatakan sole authoritative pinned digest (`dependency-digest-semantics.v1`); legacy field `sha256` withdrawn setelah terbukti STALE pada 3 dokumen pasca WS-01 round-4 (bukti dual-field berbahaya); fill rule `pinnedSha256` explicit. (C5) R6-06 — false statement CAS dikoreksi: round-3 review terintegrasi at pin NEEDS-CHANGES dengan round-4 dispatched; review evidence digest ditambahkan. (C6) FINAL-REFRESH GATE — pin refresh `9a3e8f6` -> `3f24ddd` (keeper tip authoring-time; nol dependency document berubah di antaranya, mechanical name-status proof), empat review terintegrasi baru (owner round-3, trust round-4, ws04 round-4, ws03-r6) masuk evidence group; state moving lanes exact per keeper ledger; rows upstream belum settle tetap conditional/deferred fail-closed. Tidak ada bagian R7 yang membuka Lane 28 atau production GO.
+
 ## 0A. Provenance pin, dependency manifest, dan invalidation machine contract
 
 Registry R5 memisahkan tiga hal yang pada R4 tercampur:
@@ -30,9 +32,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "9a3e8f66714801810086db7852b0834e8e47f348",
+    "integrationCommit": "3f24dddc3fa26ec0ca61449331071a18aeecfc33",
     "role": "provenance-only-point-in-time-inspection-not-currency",
-    "digestAlgorithm": "sha256-over-git-blob-bytes"
+    "digestAlgorithm": "sha256-over-git-blob-bytes",
+    "refreshNote": "r7 final-refresh: pin advanced 9a3e8f6 -> 3f24ddd (keeper tip at authoring). Zero of the pinned dependency documents changed in between (mechanical name-status diff proof: only conveyor-status.md ledger modified plus four review documents added); all pre-existing blobSha256 values remain byte-exact valid at the new pin. Four newly integrated review documents join moving-lane-integrated-review-evidence."
   },
   "selfIdentity": {
     "candidateRevision": "r6",
@@ -82,26 +85,30 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "familyId": "xg25-signing-trust-custody",
       "normalizationState": "conditional-deferred-upstream-moving",
       "blockingDependencies": [
-        "trust-custody remediation R3 independent review integrated at pin with verdict NEEDS-CHANGES (8 blockers R3-B01..B08; lane claims R2-B01..B09 judged overclaim)",
-        "trust-custody correction round-4 in flight unintegrated at pin",
+        "trust-custody remediation R3 independent review integrated at pin with verdict NEEDS-CHANGES (8 blockers R3-B01..B08)",
+        "trust-custody round-4 independent review integrated at pin with verdict NEEDS-CHANGES",
+        "trust-custody corrections round-7 (22f1e5f, partial) and round-8 (f70079e) completed post-pin; watcher reported unacknowledged defect protected metadata digest non-recomputable; round-9 correction in flight unintegrated",
         "signing-trust-custody crypto adversarial r2 owner disposition absent"
       ],
       "stateEvidenceRefs": [
-        "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence"
+        "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence",
+        "docs/reviews/trust-custody-round4-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence"
       ]
     },
     {
       "familyId": "ws04-rehearsal-exact-artifacts",
       "normalizationState": "conditional-deferred-upstream-moving",
       "blockingDependencies": [
-        "ws04 remediation R2 independent review integrated at pin with verdict NEEDS-CHANGES (7 blockers); review rejects transitional dataClass literals production-copy-pure/controlled-write-diagnostic in favor of copyRole/mutationOverlay/trackClass/admissibilityClass axes",
+        "ws04 remediation R2 independent review integrated at pin with verdict NEEDS-CHANGES (7 blockers); review rejects transitional dataClass literals production-copy-pure/controlled-write-diagnostic",
         "ws04 remediation R3 independent review integrated at pin with verdict NEEDS-CHANGES (4 blockers R3-01..R3-04)",
-        "ws04 correction round-4 in flight unintegrated at pin; WS-04 remains NOT_DISPATCHABLE",
+        "ws04 remediation round-4 independent review integrated at pin with verdict NEEDS-CHANGES (R3-03 CLOSED-CONTRACT; R4-01/02/03 open)",
+        "ws04 correction round-5 completed post-pin at 3d1b8f5 with re-review in flight unintegrated; WS-04 remains NOT_DISPATCHABLE",
         "upstream taxonomy unsettled: registry does not standardize any transitional enum; rows explicitly blocked per section 2.7"
       ],
       "stateEvidenceRefs": [
         "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md pinned digest-exact",
-        "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md pinned digest-exact"
+        "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md pinned digest-exact",
+        "docs/reviews/ws04-remediation-r4-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence"
       ]
     },
     {
@@ -123,11 +130,13 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "normalizationState": "conditional-deferred-upstream-moving",
       "blockingDependencies": [
         "owner-surface round-2 independent review integrated at pin with verdict NEEDS-CHANGES (blockers R2-B-01..04)",
-        "owner round-3 correction in flight unintegrated at pin",
+        "owner-surface round-3 independent review integrated at pin with verdict NEEDS-CHANGES (R2-B-02/03/04 CLOSED; R2-B-01 residual evidenceEnvironment case pinning + decisionBinding type/domain)",
+        "owner round-4 correction completed post-pin at d348cad with re-review in flight unintegrated",
         "owner packet machine closure artifacts not schema-normalized"
       ],
       "stateEvidenceRefs": [
-        "docs/reviews/owner-surface-round2-independent-review-2026-12.md pinned digest-exact"
+        "docs/reviews/owner-surface-round2-independent-review-2026-12.md pinned digest-exact",
+        "docs/reviews/owner-surface-round3-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence"
       ]
     },
     {
@@ -664,9 +673,19 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
           "role": "owner round-2 review NEEDS-CHANGES blockers R2-B-01..04"
         },
         {
+          "path": "docs/reviews/owner-surface-round3-independent-review-2026-12.md",
+          "blobSha256": "50b9adcb968e809df77e66c0a8199405d985e7b77fa82fea9e8b9e35a88f0300",
+          "role": "owner surface round-3 independent review NEEDS-CHANGES integrated at pin; R2-B-02/03/04 CLOSED, R2-B-01 residual (evidenceEnvironment case pinning, decisionBinding type/domain)"
+        },
+        {
           "path": "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
           "blobSha256": "733794dc97f3246c1795b4069c49fc73c05cf3b5ab43c8685d02af2626624a02",
           "role": "trust-custody R3 review NEEDS-CHANGES 8 blockers R3-B01..B08"
+        },
+        {
+          "path": "docs/reviews/trust-custody-round4-independent-review-2026-12.md",
+          "blobSha256": "2f8df9b6d8a27e795f2332a8da431684633dc9abef67a878cc480f9e61695d8a",
+          "role": "trust-custody round-4 independent review NEEDS-CHANGES integrated at pin"
         },
         {
           "path": "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md",
@@ -679,6 +698,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
           "role": "registry R5 independent review NEEDS-CHANGES blockers R5-01..04; this candidate correction input"
         },
         {
+          "path": "docs/reviews/ws03-r6-independent-review-2026-12.md",
+          "blobSha256": "d8b0da8fbf0dfc1d3665d57fa4f54f6c2119b6cf4e2c5cdc83295395f9626491",
+          "role": "registry R6 independent review NEEDS-CHANGES blockers R6-01..06 integrated at pin; drives this r7 correction"
+        },
+        {
           "path": "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
           "blobSha256": "ecf90badd6f9fb54ad1347746d7aa9c05486e3a54bed579318ee131515e75bf1",
           "role": "ws04 remediation R2 review NEEDS-CHANGES 7 blockers; rejects transitional dataClass literals"
@@ -687,6 +711,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
           "path": "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
           "blobSha256": "8b415ef6e5aa9740f5dd88dde8e071cad273b0623c5e775cfbcacd0103ef76c3",
           "role": "ws04 remediation R3 review NEEDS-CHANGES 4 blockers R3-01..04"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r4-independent-review-2026-12.md",
+          "blobSha256": "e26cc01add09fbc86f43a85cb9a858afcac1be10dc7aaef1af25b6fbfbbae82c",
+          "role": "ws04 remediation round-4 independent review NEEDS-CHANGES integrated at pin; R3-03 CLOSED-CONTRACT, R4-01/02/03 open"
         }
       ],
       "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored"
@@ -1449,8 +1478,14 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "postPinObservations": {
     "role": "informational-only-non-normative",
-    "note": "the provenance pin is refreshed to the keeper tip at authoring time in this r6 candidate; documents integrated after this pin are handled exclusively by the revalidation artifact of section 0B, not by this array",
-    "documents": []
+    "note": "the provenance pin is refreshed to the keeper tip at authoring time in this r7 candidate; documents integrated after this pin are handled exclusively by the revalidation artifact of section 0B, not by this array",
+    "documents": [],
+    "movingLanePostPinStatesAtRefresh": [
+      "trust-custody: round-4 review integrated at pin NEEDS-CHANGES; post-pin corrections round-7 partial at 22f1e5f and round-8 at f70079e completed with watcher-reported unacknowledged defect (protected metadata digest non-recomputable); round-9 correction in flight; rows remain conditional-deferred fail-closed",
+      "ws04-rehearsal: round-4 review integrated at pin NEEDS-CHANGES (R4-01/02/03 open); post-pin round-5 correction completed at 3d1b8f5 with re-review in flight; rows remain explicitly blocked",
+      "owner-packet: round-3 review integrated at pin NEEDS-CHANGES (R2-B-01 residual); post-pin round-4 correction completed at d348cad with re-review in flight; rows remain conditional-deferred fail-closed",
+      "artifact-cas: round-4 correction completed post-pin at 00a59e4 with re-review in flight; family remains deferred-out-of-scope fail-closed"
+    ]
   },
   "dependencyManifestDigestSemantics": {
     "semanticsVersion": "dependency-digest-semantics.v1",

@@ -1,7 +1,7 @@
-# Review/self-audit amendment candidate R4/R5 — 2026-12
+# Review/self-audit amendment candidate R4/R5/R6/R7 — 2026-12
 
 Tanggal: 2026-12
-Status: **self-review lane koreksi R5; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
+Status: **self-review lane koreksi R7; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
 
 Dokumen ini menilai dua artifact candidate yang ditulis lane yang sama:
 
@@ -12,6 +12,27 @@ serta prompt blocked `lane-prompts/post-migration/28-artifact-registry-implement
 
 Karena reviewer adalah lane yang sama dengan penulis, hasilnya tidak boleh diperlakukan sebagai independent adversarial approval. Ia hanya memeriksa cakupan, konsistensi internal, dan residual risk sebelum owner/independent review.
 
+
+## 0. R7 honest self-review update
+
+Review independent R6 ber-verdict NEEDS-CHANGES (blocker R6-01..R6-06; progress diakui: R5-01/R5-04 CLOSED, RV-P1 recompute exact, 57/57 blobSha256 byte-exact, machine row/family consumption PASS). Self-review jujur R7:
+
+| Blocker | Disposition R7 | Evidence exact |
+|---|---|---|
+| R6-01 XV-P1 non-recomputable | `closed-by-byte-exact-publication` | payload ASCII 226 bytes + envelope object diterbitkan; digest `1b6d0d62…` recompute-verified end-to-end dari file ter-commit; XV-N1..N8 exact mutation rules |
+| R6-02 phase discrimination contradiction | `closed-by-exact-phase-matrix` | matrix activation-barrier vs production-closure; rehearsal never satisfies production closure; wrong-phase fail-closed; positive/negative phase-mismatch vectors |
+| R6-03 XG-25 family/role prose-only | `closed-by-machine-fields` | `artifactRowModel` v2 per-row `custodyFamily`+`artifactRole`; versioned assignment rule 72/72 coverage; native sentinel diganti `native-evidence-out-of-map.v1` |
+| R6-04 deviation wire contradictory/non-pin-faithful | `closed-by-byte-preserved-upstream` | keputusan eksplisit byte-preserved (no semantic loss); 22-field closed shape upstream-verbatim; DV-P1 byte-exact (896 bytes, `b74ee34b…`) recompute-verified; DV-N1..N9 exact |
+| R6-05 digest shape/precedence | `closed-by-single-authoritative-digest` | `dependency-digest-semantics.v1`; legacy `sha256` withdrawn — terbukti STALE pada 3 dokumen (empirical proof dual-field danger); fill rule explicit |
+| R6-06 CAS state false at pin | `closed-by-pin-state-correction` | round-3 review integrated-at-pin NEEDS-CHANGES diakui + evidence digest ditambahkan; label `quantity_missing_or_unconvertible` exact |
+
+Pengakuan jujur tambahan R7:
+
+1. Koreksi dilakukan commit bertahap per blocker (C1..C6) sesuai steering; checkpoint SHA dilaporkan parent.
+2. FINAL-REFRESH GATE dieksekusi tepat sebelum commit final: pin refresh ke keeper tip `3f24ddd` dengan mechanical proof nol dependency document berubah; 62/62 digest re-verified byte-exact di pin baru.
+3. Empat review terintegrasi baru (owner round-3, trust round-4, ws04 round-4, ws03-r6 — semua NEEDS-CHANGES) kini dalam evidence group; moving lanes post-pin (trust round-9, WS-04/owner/CAS re-reviews) dicatat exact sebagai observasi non-normatif dan rows tetap conditional/deferred fail-closed.
+4. Revalidation artifact `cross-design-artifact-registry-revalidation.v1` tetap belum pernah diproduksi — currency closure tidak dapat diklaim sampai artifact valid ada.
+5. Self-review ini tetap bukan independent review; fresh independent review diperlukan, kini dapat menguji machine consumption end-to-end: XG-25 custody role/family machine fields, XG-22 activation proof reference phase matrix, one-row deviation log recompute, mechanically generated revalidation entries dari `blobSha256`.
 
 ## 0. R6 honest self-review update
 

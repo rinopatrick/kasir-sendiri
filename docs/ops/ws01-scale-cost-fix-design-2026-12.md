@@ -347,8 +347,8 @@ Implementasi memiliki dua varian schema-aware seperti pola `retired ? … : …`
 ### 12.1 WS-02 (EM6 streaming redesign)
 
 - WS-02 wajib memakai baseline pasca-WS-01: row report shape dengan outcome `owner_corrected` + provenance fields adalah bagian kontrak byte-exact digest v1 (`docs/ops/em6-streaming-redesign-2026-12.md` line 57, 501). Golden vector streaming diambil **setelah** WS-01 merged.
-- Owner-correction lookup dalam streaming scan adalah per-row map lookup memori-bounded: jumlah corrections ≤ artifact size budget 1 MiB (orde ribuan rows), tidak membatalkan memory-bound proof streaming.
-- Sequencing: WS-01 implementasi serial **mendahului** WS-02 final integration karena keduanya menyentuh conversion semantics/scan/staging EM-6 (program R2 section 7: tidak aman paralel).
+- Owner-correction lookup pada path production-scale WS-02 adalah streaming/count/hash/accessor contract sesuai EM6 R3-08: validator mengembalikan count, artifact content hash, validation-rules version, dan workspace lookup accessor; artifact size budget 1 MiB tetap input budget tetapi bukan lisensi `ReadonlyMap` total. Map kecil hanya boleh untuk fixture/legacy compatibility yang bounded oleh harness.
+- Sequencing: WS-01 implementasi serial dan amendment streaming/count/hash/accessor harus selesai/terratifikasi **sebelum coding WS-02** karena keduanya menyentuh conversion semantics/scan/staging EM-6 (program R2 section 7: tidak aman paralel). WS-01 juga mendahului final integration WS-02.
 
 ### 12.2 WS-03 (archive-cutoff copy-forward) — pertimbangan baru r2
 

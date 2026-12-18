@@ -12,6 +12,7 @@ Kamu lane implementasi `post-migration-18-em6-streaming-fix` untuk repo `kasir-s
    - `docs/reviews/em6-streaming-design-adversarial-2026-12.md` — temuan A-01..A-18/F-01..F-06 yang harus diselesaikan, bukan hanya disebut;
    - `docs/reviews/em6-design-amendments-r2-2026-12.md` — changelog amendemen r2 dan coverage findings;
    - `docs/reviews/em6-design-amendments-r3-2026-12.md` — traceability penutupan R2-01..R2-15 dan residual owner gate exact;
+   - `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` — lexicon, artifact matrix, sequencing, dan gate register lintas desain;
    - `docs/reviews/em6-canonical-characterization-2026-12.md` — canonical byte/sparse/null authority;
    - `docs/ops/ws01-scale-cost-fix-design-2026-12.md` — owner-correction semantics dan dependency baseline;
    - `docs/reviews/migration-scaling-curve-2026-12.md` — bukti failure 100k/250k/500k;

@@ -219,3 +219,11 @@ Lane `x/audit-migration-docs-drift` terminal completed dan direview independen R
 ## Iteration — 2026-12-18T05:31Z — partition spec scope correction
 
 Pre-merge inspection menemukan `x/plan-partition-registry-executable-spec` melanggar write-scope karena commit lane `e87c701587e3595f3d5f109196f14a1fa8e3ab30` ikut mengubah `conveyor-status.md`; prompt lane hanya mengizinkan tiga deliverable (`docs/ops/partition-closure-registry-executable-spec-2026-12.md`, `docs/reviews/partition-registry-spec-r1-2026-12.md`, `lane-prompts/post-migration/27-partition-registry-spec.md`). Lane tidak di-merge. Pesan scope-correction dikirim ke thread yang sama sebagai run ordinal 2; watcher pengganti dipasang. Ini koreksi operasional scope, bukan keputusan substantif owner.
+
+## Iteration — 2026-12-18T05:48Z — audit adversarial + EM7plus integration state
+
+`x/audit-ws03-reconciliation-adversarial` sudah diintegrasikan pada merge `daf8016`; post-merge verify PASS 1941/1941. Artifact adalah audit-only, tidak membuka freeze/owner gate/GO. Catatan nit minor: section sequencing menyebut “18 finding” padahal enumerasi/ringkasan berisi 19; ini nit editorial untuk patch integrasi berikutnya, bukan perubahan substansi.
+
+`x/plan-em7plus-scale-contract` sudah diintegrasikan pada merge `7d799c1` sebagai contract candidate/NO-GO, bukan izin dispatch implementation lane 23. Review independen READY-INTEGRATE. Post-merge full verify pertama gagal hanya pada time-based performance smoke `tests/accounting-performance.test.ts`: `gl p95 320.2899ms exceeds 250ms` saat banyak lane paralel berjalan. Test sempit `node --test tests/accounting-performance.test.ts` kemudian PASS 2/2. Root-cause sementara: resource contention/measurement flake pada threshold wall-clock, bukan regression implementation karena diff lane hanya markdown. Full `npm run verify` tetap wajib diulang sebelum integration dinyatakan hijau final.
+
+Owner-r4 dikembalikan untuk koreksi scope/sealing kecil: worksheet legacy harus diberi banner routing ke worksheet XG canonical agar SV-05 tidak separuh tertutup. Partition-spec dan test-coverage juga sedang correction run untuk scope/nit artifact. Jangan merge lane tersebut sampai correction terminal-valid.

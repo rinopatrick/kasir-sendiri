@@ -797,3 +797,9 @@ WS-04 round-5 correction selesai di `3d1b8f5` (4 checkpoints, 3 file, 222+/29-: 
 ## 2026-12-18T18:00:46Z — R4 round-6 review terintegrasi; round-7 correction berjalan
 
 R4 round-6 independent review (`0b6a132`) terintegrasi; NEEDS-CHANGES dengan 6 blocker R6-01..06 (4 high: XV-P1 non-recomputable, phase contradiction, artifactRole prose-only, WS-04 deviation wire) — tetapi progress nyata: R5-01/R5-04 CLOSED, RV-P1/57-57 digest recompute exact. Verify PASS 1941/1941. Round-7 correction dispatched ke lane `mcp:9e5bd5c8` dari `4cca7ad` dengan final-refresh gate (watcher `8b4d1a13`).
+
+---
+
+## 2026-12-18T18:11:09Z — trust round-8 kemajuan material + defect baru ditemukan; round-9 berjalan
+
+Trust round-8 selesai di `f70079e` (2 checkpoints): root-family vectors unsigned+signed terbit, watcher recompute canonical/Ed25519/hashes cocok. TETAPI watcher menemukan defect tidak diakui lane: protected metadata digest tidak recomputable dari documented field set (signerIdentityAssertionDigest diam-diam dieksklusi). Gap tersisa: quorum suite, lifecycle transitions, mutation negatives, scan topology, serialized failure baseline. Round-9 correction dispatched: freeze field set authoritative + regenerate + self-recompute-verify wajib + lengkapi suites (watcher `9e176ed8`).

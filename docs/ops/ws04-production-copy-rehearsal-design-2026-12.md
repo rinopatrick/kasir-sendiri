@@ -431,6 +431,9 @@ stateRefs {
   spreSnapshotRef, spreContentDigest,
   sfinalSnapshotRef, sfinalContentDigest
 }
+endpointDigestRelation        // closed enum machine-computed: equal|not-equal;
+                              // byte-comparison spre vs sfinal contentDigest under
+                              // shared canonical digest profile
 proofRefs {
   pureNoWriteProofRef?, cloneDerivationProofRef?, preMutationEqualityProofRef?,
   controlledWriteLedgerRef?
@@ -440,7 +443,8 @@ events[] {
                         // MUTATION_WINDOW_OPEN|CONTROLLED_WRITE_BATCH|
                         // MUTATION_WINDOW_CLOSE|DRAIN_QUIESCE|
                         // S_FINAL_CAPTURE|CLOSEOUT_RECOMPUTE
-  occurredAtUtc, evidenceRefs[], copyId, stateDigestRef?, dependsOnOrdinals[]
+  occurredAtUtc, evidenceRefs[], copyId, stateDigestRef?, dependsOnOrdinals[],
+  ledgerEntryRefs[]?          // conditional exact lihat matrix D/A-batch
 }
 orderingProof {
   eventOrderDigest, sameCopyInvariantResult, windowOrderingInvariantResult,
@@ -460,6 +464,12 @@ Lifecycle event order minimum: `S_PRE_CAPTURE` → pre-copy/staging execution �
 
 Invariant berikut adalah logical validation obligation yang membuat kelima artifact di atas benar-benar proof, bukan envelope refs. "Equal" berarti byte-equal canonical value di bawah canonical digest/comparison profile yang dirujuk. "Resolve" berarti referenced artifact ada, schema/version benar, `runId`/`candidateId`/`environment`/`dataClass`/`artifactPurpose`/`migrationMode` cocok dengan artifact yang menunjuknya. Validator yang tidak dapat memeriksa invariant ini berarti registry/harness dependency belum closed dan evidence tetap incomplete.
 
+**A0. Canonical digest/comparison profile compatibility exact:**
+
+1. Setiap `canonicalDigestProfileRef` pada kelima proof artifacts dan pada run manifest track binding untuk run yang sama wajib byte-equal satu sama lain; setiap `canonicalComparisonProfileRef` pada premutation proof dan artifact lain yang memakainya wajib byte-equal satu sama lain dan equal dengan comparison profile yang dideklarasikan run manifest. Tidak ada artifact yang boleh memilih profile berbeda untuk run yang sama.
+2. Penyimpangan hanya sah lewat owner-frozen profile-compatibility registry amendment versioned pre-run yang enumerate exact profile pairs equivalent beserta equivalence proof ref; tanpa amendment itu equality claim di bawah profile berbeda invalid dan tidak membuktikan semantic equality content.
+3. "Equal under profile" pada semua matrix di bawah berarti kedua operand dihitung/direpresentasikan di bawah profile yang sama menurut rule 1-2; validator wajib menolak comparison yang operandnya lintas profile tanpa amendment sah.
+
 **A. Foreign-key/copy/digest equality matrix exact:**
 
 | Artifact | Equality/join wajib |
@@ -476,7 +486,7 @@ Invariant berikut adalah logical validation obligation yang membuat kelima artif
 |---|---|
 | ledger `entries[]` | `entryOrdinal` contiguous integer 1..N tanpa gap/duplikat; `entryTotals.entryCount` == N; controlled-churn track mensyaratkan N >= 1; setiap CF-MUT drill yang dieksekusi pada controlled churn matrix wajib mempunyai >= 1 entry `writeClass=cf-mut-drill` dengan `drillRef` menunjuk drill itu; `orderingProof.firstWriteAtUtc` == `entries[ordinal=1].occurredAtUtc`; `orderingProof.lastWriteAtUtc` == `entries[ordinal=N].occurredAtUtc`; setiap `occurredAtUtc` berada dalam `[mutationWindow.startUtc, mutationWindow.endUtc]` dan monotonic non-decreasing terhadap ordinal. |
 | clone `comparisonRows[]` | `fieldClass` closed enum `whole-copy-content`/`table-inventory`/`schema-migration-state`/`custody-manifest`; minimum cardinality: exactly one `whole-copy-content` row, exactly one `table-inventory` row, exactly one `schema-migration-state` row; `derivationResult=pass` mensyaratkan ketiganya `result=pass`; extra rows boleh tetapi tidak menggantikan minimum. |
-| pre-mutation `comparisonRows[]` | `scopeId` closed enum `whole-copy`/`table-inventory`/`schema-migration-state`; minimum exactly one `whole-copy` row; `equalityResult=pass` mensyaratkan semua rows `contentEqualityResult=pass` dan `rowCountEqualityResult=pass` bila applicable. |
+| pre-mutation `comparisonRows[]` | `scopeId` closed enum `whole-copy`/`table-inventory`/`schema-migration-state`; minimum exactly one `whole-copy` row. Conditional nullability exact: `rowCountEqualityResult` wajib non-null untuk rows `scopeId=whole-copy` dan `scopeId=table-inventory`, dan wajib null untuk `scopeId=schema-migration-state` (tidak ada row-count semantics; equality lewat state digest); `equalityResult=pass` mensyaratkan semua rows `contentEqualityResult=pass` dan `rowCountEqualityResult=pass` pada setiap row yang mewajibkannya. |
 | lifecycle `events[]` | `ordinal` contiguous 1..N; timestamp non-decreasing terhadap ordinal; `dependsOnOrdinals[]` hanya boleh merujuk ordinal lebih kecil; cardinality/order per `claimClass` pada matrix di bawah. |
 
 Lifecycle event cardinality/order matrix per `claimClass`:
@@ -487,7 +497,7 @@ Lifecycle event cardinality/order matrix per `claimClass`:
 | `PRE_COPY_START` | exactly 1 | exactly 1 |
 | `PRE_COPY_END` | exactly 1 | exactly 1 |
 | `MUTATION_WINDOW_OPEN` | forbidden (0) | exactly 1, setelah `PRE_COPY_END` |
-| `CONTROLLED_WRITE_BATCH` | forbidden (0) | >= 1; union `evidenceRefs[]` batch events wajib mencakup semua ledger entries exactly once |
+| `CONTROLLED_WRITE_BATCH` | forbidden (0) | >= 1; exactly-once ledger coverage machine-checkable: setiap batch event wajib membawa `ledgerEntryRefs[]` non-empty; setiap ref wajib resolve ke `entries[].entryId` pada ledger yang dirujuk `proofRefs.controlledWriteLedgerRef` (same track/copy/run); union seluruh `ledgerEntryRefs[]` lintas batch events wajib tepat sama sebagai set dengan seluruh ledger `entryId` — tanpa missing, tanpa extra, dan tanpa duplikat lintas maupun dalam satu event (multiset equality exact); `ledgerEntryRefs[]` wajib null pada semua event class lain |
 | `MUTATION_WINDOW_CLOSE` | forbidden (0) | exactly 1 |
 | `DRAIN_QUIESCE` | forbidden (0) | exactly 1, setelah window close |
 | `S_FINAL_CAPTURE` | exactly 1 | exactly 1, setelah drain |
@@ -513,8 +523,19 @@ Lifecycle event cardinality/order matrix per `claimClass`:
 | premutation ordering final binding | n/a | `firstControlledWriteAtUtc` == `ledger.entries[ordinal=1].occurredAtUtc` pada ledger yang dirujuk; `ledgerFirstEntryRef` resolve ke entry itu; `proofCompletedAtUtc` (waktu equality check selesai pre-write) < `firstControlledWriteAtUtc` |
 | ledger `orderingProof` first/last fields | n/a | wajib non-null pada final controlled evidence |
 | lifecycle mutation event classes | forbidden | required sesuai cardinality matrix |
+| clone `comparisonRows[].mismatchRef` | n/a (artifact tidak ada pada pure) | wajib non-null bila row `result` bukan pass; wajib null bila `result=pass` |
+| premutation `comparisonRows[].mismatchRef` | n/a | wajib non-null bila `contentEqualityResult` atau `rowCountEqualityResult` yang applicable bukan pass; wajib null bila keduanya pass |
+| premutation `comparisonRows[].rowCountEqualityResult` | n/a | wajib non-null untuk `scopeId` `whole-copy`/`table-inventory`; wajib null untuk `schema-migration-state` |
+| lifecycle `events[].stateDigestRef` | wajib non-null hanya untuk `S_PRE_CAPTURE`/`S_FINAL_CAPTURE`; null untuk class lain | sama; tambahan join exact: digest pada `stateDigestRef` event `S_PRE_CAPTURE` == `stateRefs.spreContentDigest`; digest pada `stateDigestRef` event `S_FINAL_CAPTURE` == `stateRefs.sfinalContentDigest` |
+| lifecycle `events[].ledgerEntryRefs[]` | forbidden — wajib null/absent pada semua event | non-empty wajib hanya pada `CONTROLLED_WRITE_BATCH`; wajib null pada semua event class lain |
 
-**E. Negative validator expectations logical contract:** validator wajib menolak/menandai invalid bila (1) proof ref resolve ke artifact dengan copyId/trackId/runId berbeda; (2) pure coverage evidence hanya mencakup subinterval atau ada gap continuity; (3) writer inventory hanya satu sisi window; (4) comparison row minimum absent atau fieldClass di luar enum; (5) digest chain source/copyBytes/clone base/`S_pre` tidak equal pada artifact yang mengklaim pass; (6) lifecycle event cardinality/order menyimpang dari matrix, mutation event muncul pada pure claim, atau event merujuk copy lain; (7) interim pre-mutation artifact (null first-write binding) dirujuk sebagai final evidence; (8) ledger ordinal gap/duplikat atau entry di luar mutation window; (9) closeout recompute tidak memakai `S_final` digest/copy yang sama. Setiap rejection membuat artifact invalid dan run tidak evidence-complete; tidak ada owner acceptance yang mencuci invalidity ini menjadi pass.
+**D2. Controlled endpoint digest relation exact:**
+
+1. `endpointDigestRelation` wajib machine-computed: `equal` bila `stateRefs.spreContentDigest` byte-equal `stateRefs.sfinalContentDigest` under shared canonical digest profile; `not-equal` sebaliknya. Field ini deskriptif, bukan pass/fail criterion.
+2. Net-zero controlled writes (entries ada tetapi net content effect nol) adalah legal; karena itu `equal` tidak invalid dan tidak membuktikan absence of writes — absence of writes hanya klaim pure track lewat `ws04-pure-nowrite-proof.v1`. Sebaliknya `not-equal` tidak membuktikan writes lengkap/benar; controlled validity diturunkan semata dari ledger completeness, ordering, reconciliation, dan proof chain, bukan endpoint relation.
+3. Negative validator expectations: artifact yang menolak controlled track semata karena `endpointDigestRelation=equal` invalid; artifact yang mengklaim lifecycle pass semata karena `not-equal` tanpa ledger/proof chain lengkap invalid; `endpointDigestRelation` yang inconsistent dengan actual byte-comparison invalid.
+
+**E. Negative validator expectations logical contract:** validator wajib menolak/menandai invalid bila (1) proof ref resolve ke artifact dengan copyId/trackId/runId berbeda; (2) pure coverage evidence hanya mencakup subinterval atau ada gap continuity; (3) writer inventory hanya satu sisi window; (4) comparison row minimum absent atau fieldClass di luar enum; (5) digest chain source/copyBytes/clone base/`S_pre` tidak equal pada artifact yang mengklaim pass; (6) lifecycle event cardinality/order menyimpang dari matrix, mutation event muncul pada pure claim, atau event merujuk copy lain; (7) interim pre-mutation artifact (null first-write binding) dirujuk sebagai final evidence; (8) ledger ordinal gap/duplikat atau entry di luar mutation window; (9) closeout recompute tidak memakai `S_final` digest/copy yang sama; (10) digest/comparison profile refs lintas artifact/manifest tidak byte-equal tanpa owner-frozen compatibility amendment sah; (11) conditional nullability matrix D dilanggar — `mismatchRef`/`rowCountEqualityResult`/`stateDigestRef`/`ledgerEntryRefs` absent-pada-wajib atau present-pada-forbidden; (12) batch `ledgerEntryRefs[]` merujuk entry ledger track/copy lain, missing/extra/duplikat terhadap ledger entry set, atau non-empty pada non-batch event; (13) `endpointDigestRelation` inconsistent dengan byte-comparison aktual atau dipakai sebagai pass/fail proxy. Setiap rejection membuat artifact invalid dan run tidak evidence-complete; tidak ada owner acceptance yang mencuci invalidity ini menjadi pass.
 
 ### 5.2 Artifact roles minimum
 

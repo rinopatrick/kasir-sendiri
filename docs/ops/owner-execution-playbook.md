@@ -396,7 +396,7 @@ Bahasa sederhananya: **mesin cadangan belum boleh dianggap siap menyelamatkan to
 
 > **superseded / pending-r2-program untuk execution monolitik:** item backup/key/drill masih berguna sebagai kontrol umum, tetapi checklist migration EM-6..EM-10 di bawah tidak boleh dijalankan sebagai persiapan production window monolitik.
 
-- [ ] Semua keputusan D1–D6 sudah ditandatangani.
+- [ ] Semua owner gate R4 yang menjadi precondition window sudah diratifikasi pada worksheet canonical XG-01..XG-28; residue non-migration yang memang masih dipakai terdokumentasi terpisah dan tidak dipakai sebagai ratification migration.
 - [ ] `docs/ops/exact-money-production-migration-runbook.md` dibaca operator teknis, bukan hanya owner.
 - [ ] Implementation identity diverifikasi oleh operator sesuai runbook bagian 1. Command yang dipakai runbook adalah:
 
@@ -527,7 +527,7 @@ scripts/ops/post-migration-smoke.cmd --db $Db --report (Join-Path $Ops "post-mig
 STOP segera bila salah satu terjadi:
 
 - [ ] Owner/operator mencoba memakai chain monolitik EM-6..EM-10 untuk produksi; itu superseded / pending-r2-program.
-- [ ] Owner belum menandatangani D1–D6 yang masih berlaku dan keputusan arsitektur D2 program-r2.
+- [ ] Owner belum meratifikasi gate XG-01..XG-28 yang menjadi precondition window pada worksheet R4; legacy D1–D6 tidak boleh dipakai sebagai pengganti.
 - [ ] Implementation surface berbeda dari baseline runbook.
 - [ ] Node bukan 26.x atau `npm run verify` gagal pada mesin migration.
 - [ ] Preflight memuat satu pun `FAIL`.

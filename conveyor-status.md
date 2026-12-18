@@ -674,3 +674,11 @@ Lane aktif saat ini (semua SWE-2.1 Max): trust R3 review, WS-04 R3 review, R4 ro
 ## 2026-12-18T15:38:07Z — backup fast-forward kedua setelah incremental scan bersih
 
 Remote backup `origin/integrate/keeper` di-fast-forward `368e462..e268e2f24ee7a39b878194ff2e1d3222834b4ab7`. Incremental scan parent-level delta: 7 file semua markdown (WS-01 round-4 contract/review, CAS/owner review evidence, ledger); non-markdown 0; freeze implementation 0; diffcheck clean; **nol secret-shaped additions**; nol absolute-path additions; satu-satunya phone-shaped hit `+6281234567890` adalah fixture QA yang sudah public di `origin/main`. Tidak ada kategori disclosure baru. Tetap backup-only — merge `main` tetap blocked.
+
+---
+
+## 2026-12-18T15:48:21Z — owner round-2 selesai; re-review dibuka
+
+Owner surface correction round-2 terminal di `f4fbdbfbeba6dd1d12f7065a3ee73c8d560725ba` (kontinuasi valid atas `b25e556`, 5 file, 506+/354-; scope kumulatif tetap 9 file owner-facing; diffcheck clean diverifikasi watcher independen). Spot-check watcher: zero `[x]` owner checkbox; B-02 ADR 0017 hash cocok exact git blob bytes (false-precision CRLF round-1 diperbaiki benar). Klaim lane: B-01..B-09 corrected structurally; CP-01/CP-12 tetap honestly blocked.
+
+Independent re-review round-2 dibuka: thread `mcp:f51603e0-7741-4c76-8420-f1b92734943c`, branch `x/review-owner-surface-round2-independent`, watcher aktif. Correction round-2 **belum diintegrasikan** — menunggu verdict.

@@ -367,7 +367,7 @@ Script memeriksa integrity database drill, batch committed tetap utuh, batch in-
 
 ### 9.5 Hardware restore drill di mesin cadangan — status HEAD
 
-Owner decision packet D6 memang menandai kebutuhan hardware/restore drill fisik. Pada HEAD ini, yang tersedia untuk owner adalah:
+Owner decision packet legacy D6 memang menandai kebutuhan hardware/restore drill fisik; pada routing R4 bagian migration evidence/backup/rehearsal-nya dipetakan ke XG-17/XG-23/XG-27 pada worksheet R4, sedangkan drill rutin di section ini tetap kontrol operasional non-migration. Pada HEAD ini, yang tersedia untuk owner adalah:
 
 1. restore drill scratch-only pada mesin yang memiliki control-plane database, catalog, signing custody, dan recovery key yang cocok;
 2. power-loss hardware drill pada database drill terpisah;

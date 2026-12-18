@@ -125,7 +125,7 @@ Tetapi sistem tidak bisa menjadi **tamper-proof**. Bila penyerang menguasai komp
 
 ## Isian owner D1
 
-> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+> **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
 - [ ] **A — Saya menerima residual risk single-host dengan syarat penjagaan ketat.**
@@ -178,7 +178,7 @@ Migrasi penuh atau chunked hanya menjadi cadangan bila suatu hari terbukti seles
 
 ## Isian owner D2
 
-> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+> **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
 - [ ] **A — Saya melanjutkan program archive-cutoff + rehearsal.**
@@ -231,7 +231,7 @@ Measurement gate berarti angka harus diukur dulu, bukan ditebak. Pengukuran dila
 
 ### Isian owner D2a
 
-> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+> **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
 - [ ] **A — Saya setuju 14 hari kalender sebagai titik awal, dengan measurement gate.**
@@ -273,7 +273,7 @@ Tidak ada opsi aman yang berbunyi “lanjutkan archive-cutoff tetapi abaikan lap
 
 ### Isian owner D2b
 
-> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+> **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
 - [ ] **A — Saya menerima federated reporting sebagai syarat wajib.**
@@ -323,7 +323,7 @@ Tanpa dua perbaikan ini, migrasi tetap **NO-GO**.
 
 ### Isian owner D2c
 
-> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+> **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
 - [ ] **A — Saya memberi izin unfreeze terbatas hanya untuk `WS-01` dan `WS-02`.**
@@ -382,7 +382,7 @@ Rehearsal harus menunjukkan:
 
 ### Isian owner D2d
 
-> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+> **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
 - [ ] **A — Saya setuju tanggal exact hanya dipilih setelah rehearsal PASS.**
@@ -429,7 +429,7 @@ Signing key adalah tanda tangan digital owner. Key ini menjaga evidence migrasi.
 
 ## Isian owner D3
 
-> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+> **VOID untuk migration — non-executable historical reference.** Migration signing-key custody hanya diratifikasi pada XG-25 worksheet R4; jangan mengisi field section ini sebagai keputusan migration. Yang masih boleh berjalan di luar worksheet ini hanyalah custody backup-key rutin non-migration sesuai `docs/runbooks/backup-key-custody.md` — itu kontrol operasional, bukan keputusan migration, dan tidak dicatat sebagai ratification di sini.
 
 
 **Pola signing key yang dipilih (`A` atau `B`):** `________________`
@@ -586,7 +586,7 @@ Validasi software menemukan dua sisa masalah:
 
 ## Isian owner D6
 
-> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+> Routing R4 dua-layer: bagian migration/evidence/cutover pada section ini **VOID — jangan diisi**; bagian itu hanya sah pada worksheet R4 (XG-17/XG-23/XG-27). Hanya field residue operasional rutin non-migration — jadwal rotasi USB harian dan drill rutin di luar window migration — yang boleh diisi di sini, dan isian itu bukan keputusan migration, tidak membuka freeze, dan bukan GO.
 
 
 - [ ] **A — Saya menetapkan jadwal dan penanggung jawab sekarang.**

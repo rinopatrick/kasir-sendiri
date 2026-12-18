@@ -104,8 +104,9 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 
 ```text
                          ┌──────────────────────────────┐
-                         │ Owner Decision Packet        │
-                         │ Enam keputusan owner tertulis│
+                         │ Owner Decision Packet R4     │
+                         │ XG-01..XG-28 canonical;       │
+                         │ residue D4/D5/D6 non-migration│
                          └──────────────┬───────────────┘
                                         │ memberi batas/otorisasi manusia
                                         ▼

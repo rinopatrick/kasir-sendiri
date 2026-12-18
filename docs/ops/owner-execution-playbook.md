@@ -156,6 +156,8 @@ Cetak bagian ini hanya bila owner memang memakai residue non-migration. Isi deng
 
 ### D1 — Trust boundary
 
+> **VOID untuk migration — non-executable.** Keputusan trust boundary migration tidak diisi di annex ini; canonical routing-nya adalah XG-25 beserta gate XG terkait pada worksheet R4. Field/opsi D1 di bawah rekam historis saja. Residue risiko host harian, bila masih dipakai, adalah catatan operasional non-migration dan bukan ratification.
+
 - [ ] **A — Terima residual risk.** Saya memahami evidence production bersifat tamper-evident, bukan tamper-proof, karena database dan evidence berada pada satu host. Saya juga memahami clone byte-identical sebelum consumption hanya boleh diperlakukan sebagai restore/rollback custody sah atau incident, bukan installation independen. Saya akan menjaga signing key sesuai pola D3; copy pada media owner hanya dipasang sementara untuk evidence, akses fisik/OS host dibatasi, dan window migration dilakukan dengan saksi.
 - [ ] **B — Investasi external custody anchoring.** Saya tidak menerima residual risk single-host dan meminta lane desain/implementasi terpisah sebelum production GO.
 
@@ -202,6 +204,8 @@ Saya menyetujui:
 
 ### D3 — Signing key custody
 
+> **VOID untuk migration — non-executable.** Migration signing-key custody diratifikasi hanya pada XG-25 worksheet R4; field fingerprint/custody di bawah tidak boleh dipakai sebagai evidence migration. Yang boleh berjalan hanya backup-key custody rutin non-migration sesuai `docs/runbooks/backup-key-custody.md` — kontrol operasional, bukan keputusan migration.
+
 Dua pola yang dapat dijalankan pada HEAD perlu dipahami sebelum memilih:
 
 | Pola | Arti sederhana | Konsekuensi operasional |
@@ -247,6 +251,8 @@ Keputusan D5: `TERIMA / TOLAK`
 Catatan owner: `________________________________________________`
 
 ### D6 — USB rotation dan drill fisik
+
+> **Dua-layer — migration VOID, rutin non-migration.** Bagian migration evidence/backup/rehearsal (XG-17/XG-23/XG-27) tidak diisi di annex ini. Hanya jadwal rotasi USB harian dan drill rutin di luar window migration yang boleh dicatat sebagai kontrol operasional non-migration; itu bukan keputusan migration dan tidak membuka freeze/cutover/GO.
 
 USB-A dibawa oleh: `________________________________` ke `________________________________`  
 USB-B dibawa oleh: `________________________________` ke `________________________________`  

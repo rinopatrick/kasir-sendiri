@@ -7,6 +7,18 @@
 > **Post-merge semantic caveat:** XG-01..XG-28 adalah owner-decision surface canonical, bukan artifact registry lengkap dan bukan bukti bahwa semua technical contract sudah implementable. Owner dapat memilih policy atau meratifikasi evidence, tetapi cross-design contract, artifact registry, dan amendment R4 dapat menambah technical precondition yang tetap blocking walau owner memilih opsi “setuju”. Bila ada ketidakcocokan, implementer tidak boleh memilih interpretasi; lane fail closed sampai amendment/versioned contract jelas.
 >
 > **EM7+ supplemental gates:** index XG-01..XG-28 canonical tetapi **incomplete untuk implementation dispatch** — integrated EM7+ surface memuat supplemental owner gates di luar XG-01..XG-28 yang sengaja tidak diputuskan/dinomori di packet ini. Supplemental gates itu hanya dapat masuk lewat owner-packet amendment/canonical register versioned; tidak ada lane dispatch, termasuk lane 23/EM7+, yang boleh menganggap packet/worksheet round ini otorisasi lengkap.
+
+**Pemetaan supplemental EM7+ adjudications (undecided — bukan keputusan):** tabel ini mencegah dead-end tanpa memutuskan apa pun. Overlap XG hanya konteks, bukan jawaban. Setiap item menunggu owner-packet amendment versioned `EM7+ supplemental gates` (forthcoming; belum ada sebagai dokumen; bukan worksheet/packet round ini).
+
+| Supplemental owner adjudication | Overlap konteks XG (bukan keputusan) | Routing canonical |
+|---|---|---|
+| shadow-target/blue-green architecture | XG-18/XG-28 konteks cutover | amendment `EM7+ supplemental gates` forthcoming — undecided |
+| evidence cadence | XG-05/XG-06 konteks evidence operasional | amendment forthcoming — undecided |
+| artifact/format names | XG-26 konteks artifact inventory | amendment forthcoming — undecided |
+| schema/publication strategy | XG-22/XG-26 konteks artifact/authorization | amendment forthcoming — undecided |
+| direct in-place fallback | XG-18/XG-28 konteks fallback/GO | amendment forthcoming — undecided |
+| downtime/multi-window policy | XG-18/XG-27/XG-28 konteks window | amendment forthcoming — undecided |
+| EM6 staging/lineage retention | XG-06 konteks retention EM6 | amendment forthcoming — undecided |
 >
 > **Completeness konservatif:** machine-checkable sekarang terbatas pada struktur/kekosongan closure fields, status checkbox, dan conformance enum pada worksheet. Artifact registry R4 final, disposition ADV-01..ADV-19, supplemental EM7+ gates, dan keberadaan evidence nyata tetap pending; tidak ada bagian packet ini yang mengklaim sebaliknya.
 

@@ -370,3 +370,18 @@ Lane lain yang masih aktif/pending:
 
 - WS-01 correction round 3: thread `mcp:34d4ba9d-6980-4068-90d3-8ac8faa0146b`, branch `x/plan-ws01-streaming-contract`
 - R4 artifact registry critical path: thread `mcp:8213d4d7-8f3c-4857-8aa5-18748a89ddee`, branch `x/plan-ws03-reconciliation-r4`
+
+---
+
+## 2026-12-18T07:39:28Z — parent validation WS-01 B1 residual
+
+Parent memeriksa exact blob `039f11c` dan source conversion. Kesimpulan: blocker independent reviewer valid, bukan stale-worktree artifact.
+
+Evidence ringkas:
+
+- `evaluateLegacyValue` mengembalikan `legacy` langsung ketika legacy outcome `rejected`, meskipun `existingExactValue` non-null; dirty/overscale/conflict legacy karena itu dapat menghasilkan baseline `rejected` pada row yang physical exact-existing.
+- Contract WS-01 remediation tip `039f11c` hanya mensyaratkan baseline `rejected` + business eligibility dan tidak memiliki physical exact-presence guard eksplisit sebelum staging/owner correction.
+- Discovery query masih `unit_cost_minor IS NULL`, sehingga surface tool dan validator contract tidak koheren.
+- Koreksi yang benar adalah fail-closed immutability guard: `unit_cost_minor IS NOT NULL` wajib terminal `movement_already_exact`/canonical equivalent sebelum correction write; bukan owner-override implicit.
+
+Catatan ini tidak mengubah status integrasi; WS-01 tetap **integrated but defective pending round-3**.

@@ -19,6 +19,8 @@ Lane ini bukan copy-forward engine WS-03d, bukan baseline derivation ekonomi pen
    - `docs/ops/federated-reporting-bridge-design-2026-12.md` untuk consumer visibility/exactly-once contract;
    - lane prompts 20 dan 21 untuk boundary downstream expectations.
 5. Specification adalah input implementable, bukan semantic authority di atas reconciliation. Bila spec, reconciliation, archive design, atau copy-forward design bertentangan, STOP dan minta amendment lintas workstream. Jangan memilih interpretasi sendiri.
+
+Tambahan integrasi R4/adversarial: wajib baca adversarial audit WS-03 terintegrasi dan R4 cross-design artifact registry/amendment resmi sebelum coding. Pada saat prompt ini dikoreksi artifact itu belum ada di branch; karena itu lane tetap dispatch-candidate saja dan wajib STOP sebelum implementation. ADV-01 (`P0` objective ingestion/knowledge evidence independent dari baseline artifact), ADV-04/ADV-16 temporal wire/entity semantics, ADV-08 baseline-proof lineage, ADV-19 ordering families, resolver spelling conflict, dan artifact identity/ownership precedence adalah hard dependencies. Prompt ini bukan implementation authorization dan tidak membuka owner gate.
 6. Jangan menambah dependency tanpa persetujuan Patrick. Node menjalankan TypeScript langsung; tests mengimpor `.ts` dengan ekstensi eksplisit.
 7. Push dilarang kecuali Patrick explicitly memerintahkan. Commit incremental sesuai slice TDD. `npm run verify` wajib hijau sebelum lane dilaporkan selesai.
 8. Synthetic artifacts/fixtures wajib environment tag `fixture` atau `rehearsal` sesuai scope. Jangan pernah menyebut fixture sebagai production artifact, production seal, implementation-ready production, atau production GO.

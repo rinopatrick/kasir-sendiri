@@ -45,25 +45,31 @@ Ini self-review oleh lane penulis, bukan independent adversarial review. Ia tida
 
 | Mandat | Status | Catatan |
 |---|---|---|
-| schema/versioning/canonical bytes | PASS | §1–§3 mendefinisikan canonical JSON, SQLite typed encoding, key/row digests, versioning, top-level artifact schema, table entry shape. |
-| table selector DSL/predicate semantics | PASS | §7 closed-set AST, strict error propagation, boundary-aware evaluation, no SQL/free-form execution. |
-| closure groups | PASS | §8.2–8.3 atomic groups, digest, completion semantics; partial group failure. |
-| precedence | PASS | §9.1 dan §9.4 memakai enum upstream `CF-PARTITION-ENUM-V1` dan precedence authoritative. |
-| conflict resolution | PASS | §9.3–9.5 truth table, exact-at-`E0`, ambiguity quarantine, exactly-once invariants. |
-| fail-closed validation | PASS | §13 validation order, reason taxonomy, unknown table/field/type/value matrix. |
-| typed boundary references | PASS | §5 typed union, `P0`/`H` separation, no scalar shorthand, validation against independent counts/digests. |
-| oracle rows | PASS | §10 pair manifest+rows JSONL, row schema, ordering, reconciliation rules. |
-| fixture algebra | PASS | §11 deterministic fixture operations/expectations/composition/negative transforms. |
-| unknown table/field/type behavior | PASS | §13.3 explicit matrix. |
+| schema/versioning/canonical bytes | CONDITIONAL/BLOCKED | §1–§3 mendefinisikan canonical JSON, SQLite typed encoding, key/row digests, versioning, top-level artifact schema, table entry shape. |
+| table selector DSL/predicate semantics | CONDITIONAL/BLOCKED | §7 closed-set AST, strict error propagation, boundary-aware evaluation, no SQL/free-form execution. |
+| closure groups | CONDITIONAL/BLOCKED | §8.2–8.3 atomic groups, digest, completion semantics; partial group failure. |
+| precedence | CONDITIONAL/BLOCKED | §9.1 dan §9.4 memakai enum upstream `CF-PARTITION-ENUM-V1` dan precedence authoritative. |
+| conflict resolution | CONDITIONAL/BLOCKED | §9.3–9.5 truth table, exact-at-`E0`, ambiguity quarantine, exactly-once invariants. |
+| fail-closed validation | CONDITIONAL/BLOCKED | §13 validation order, reason taxonomy, unknown table/field/type/value matrix. |
+| typed boundary references | CONDITIONAL/BLOCKED | §5 typed union, `P0`/`H` separation, no scalar shorthand, validation against independent counts/digests. |
+| oracle rows | CONDITIONAL/BLOCKED | §10 pair manifest+rows JSONL, row schema, ordering, reconciliation rules. |
+| fixture algebra | CONDITIONAL/BLOCKED | §11 deterministic fixture operations/expectations/composition/negative transforms. |
+| unknown table/field/type behavior | CONDITIONAL/BLOCKED | §13.3 explicit matrix. |
 | hash equality dengan selection matrix | PASS WITH CONDITION | §12 exact binding; see R1-RES-02. |
 | temporal rules per entity | PASS WITH CONDITION | §6.4 matrix minimum; must validate against schema descriptor, see R1-RES-03. |
-| conservation invariants | PASS | §14 universal/inventory/GL/clearing/receivable/cash/opname/fraud. |
-| archive-only complement sufficiency | PASS | §15 exact set-difference and row-level default conservative. |
-| negative tests | PASS | §17 36-case minimum matrix. |
+| conservation invariants | CONDITIONAL/BLOCKED | §14 universal/inventory/GL/clearing/receivable/cash/opname/fraud. |
+| archive-only complement sufficiency | CONDITIONAL/BLOCKED | §15 exact set-difference and row-level default conservative. |
+| negative tests | CONDITIONAL/BLOCKED | §17 36-case minimum matrix. |
 | golden fixture vectors | PASS WITH CONDITION | §16 vectors present; independent implementation verification pending, see R1-RES-05. |
 | tidak implementasi | PASS | Lane hanya membuat tiga markdown files; tidak ada perubahan source/package/scripts. |
 | tidak memutus owner gate | PASS | §19 spec explicitly keeps gates open. |
 | tidak klaim implementation-ready/GO | PASS | Header, §18, §19, review ini menolak klaim itu. |
+
+## 4A. R4/adversarial integration correction addendum
+
+Independent deep review verdict NEEDS-CHANGES diterima. Technical rows di coverage table yang semula PASS sekarang CONDITIONAL/BLOCKED sampai hard dependencies berikut terselesaikan dalam adversarial audit terintegrasi/R4 amendment: ADV-01 objective `P0` evidence independent dari baseline artifact; ADV-04/ADV-16 temporal wire/date/non-midnight semantics; ADV-08 baseline-proof lineage contradiction; ADV-19 ordering families; resolver spelling inventory exhaustive; complement proof-level per report family; artifact identity/ownership precedence. Audit/R4 output belum ada di branch ini, jadi lane 27 tetap dispatch-candidate hard owner-gated, bukan implementation authorization.
+
+Spec bukan competing registry authority: identity/ownership/producer-consumer precedence didefer ke R4 cross-design artifact registry. Spec hanya narrow partition/closure input.
 
 ## 5. Residual findings
 
@@ -167,6 +173,10 @@ Tidak ada write ke `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 6. Implement fixture algebra negative transforms sedari awal; jangan menambah negative tests di akhir.
 7. Treat owner gates sebagai hard external input. Jangan mengisi unresolved gates dengan default “reasonable”.
 8. Lakukan independent adversarial review sebelum menyebut registry artifact implementation complete.
+
+## 8A. Verification evidence — integration correction
+
+`npm run verify` dijalankan pada worktree koreksi integrasi sebelum commit final: exit `0`, `tests 1941`, `pass 1941`, `fail 0`, `duration_ms 58516.2235`. Freeze surface tetap tidak disentuh; koreksi ini docs-only.
 
 ## 9. Final R1 conclusion
 

@@ -88,6 +88,107 @@ Precedence interpretation:
 
 Registry berikut adalah satu-satunya semantic authority closure/partition. `copyforward-selection-matrix.v1` adalah derived executable binding terhadap registry + schema descriptor + snapshot; ia bukan authority semantik kedua.
 
+## 1A. R4/adversarial integration corrections — normative overlay
+
+Section ini mengoreksi/membatasi seluruh dokumen. Bila ada prose lain yang lebih permisif, section ini menang.
+
+### 1A.1 Authority boundary dan required reading
+
+Spec ini hanya narrow partition/closure input untuk WS-03b/c. Artifact identity, ownership, producer/consumer precedence, dan cross-artifact registry authority didefer ke R4 cross-design artifact registry/amendment; dokumen ini **bukan** competing registry authority. Lane 27 adalah dispatch-candidate saja, hard owner-gated, bukan implementation authorization.
+
+Required reading/STOP dependencies baru:
+
+1. adversarial audit WS-03 terintegrasi (`docs/reviews/ws03-reconciliation-adversarial-2026-12.md` atau successor R4 resmi);
+2. R4 cross-design artifact registry/amendment output resmi.
+
+Pada branch ini output tersebut belum ada. Karena itu implementation lane wajib STOP sampai artifact itu tersedia dan terbaca. `P0` tidak executable sampai ADV-01 diselesaikan: harus ada objective ingestion/knowledge evidence independent dari baseline artifact yang dibuktikan. Oracle membership `P0` dalam spec ini hanya target contract, bukan evidence yang sudah cukup.
+
+### 1A.2 Temporal wire dictionary v1 dan DSL operands
+
+Canonical temporal wire object `archive-cutoff-temporal-wire.v1` wajib canonical JSON dengan fields exact:
+
+| field | type | nullable | encoding |
+|---|---|---:|---|
+| `wireVersion` | integer `1` | no | JSON number |
+| `environment` | `"fixture"`/`"rehearsal"`/`"production"` | no | exact enum |
+| `businessTimezone` | IANA text | no | UTF-8 exact |
+| `timezoneDatabaseVersion` | text | no | UTF-8 exact |
+| `cutoffPolicyKind` | `"LOCAL_MIDNIGHT_DAYS_BEFORE_FREEZE"`/`"EXPLICIT_UTC"` | no | exact enum |
+| `daysBeforeFreeze` | integer nonnegative | yes, required iff local policy | JSON integer |
+| `explicitUtcMicros` | decimal int64 text | yes, required iff explicit policy | canonical decimal |
+| `e0UtcMicros` | decimal int64 text | no | microseconds since Unix epoch UTC |
+| `b0Ordinal` | decimal int64 text | no | days since 1970-01-01 ordinal |
+| `localMidnightOffsetMinutes` | integer | no | signed minutes |
+| `compilationDigest` | lowercase hex sha256 | no | hex |
+| `ownerDecisionRef` | text | yes in fixture, forbidden null production | UTF-8 exact |
+
+`e0UtcMicros` adalah instant integer microseconds; `b0Ordinal` adalah date ordinal, bukan instant. Date-only compare hanya ordinal terhadap `b0Ordinal`. Production default mewajibkan local midnight Asia/Jakarta; non-midnight production hanya owner amendment tertulis, otherwise STOP. Fixture/rehearsal boleh explicit UTC bila environment tag cocok. Golden vectors wajib untuk wire canonical bytes, digest, Jakarta midnight invariant, exact-at-`E0`, ±1 microsecond, date ordinal `B0`, non-midnight production reject, missing nullable production owner ref reject.
+
+Selector AST ditambah operand symbolic exact:
+
+```text
+{"node":"BOUNDARY_TIME","boundary":"E0"}
+{"node":"BOUNDARY_TIME","boundary":"B0"}
+```
+
+`COMPARE_TIME` tidak boleh memakai literal cutoff magic number sebagai pengganti symbolic operand pada registry production. Type `E0` = instant microsecond; type `B0` = date ordinal; mixing keduanya type error. ADV-04/ADV-16 tetap hard dependencies sepanjang audit/R4 belum meratifikasi entity-level date/non-midnight semantics.
+
+### 1A.3 Resolver vocabulary block
+
+Conflict `receivable_payment` versus `receivable_payment_document` dan lowercase versus uppercase resolver existence output **belum diselesaikan** pada source authority yang tersedia di branch ini. Canonical resolver dictionary R4/generated HEAD inventory wajib memutuskan satu wire spelling. Sampai itu ada, implementation STOP; jangan infer alias. Prose table minimum di section 3.6 bukan exhaustive authority: resolver seed wajib dibangkitkan dari generated HEAD/runtime inventory dan diverifikasi exhaustive terhadap audit/attachment/fraud/journal/reference surfaces.
+
+### 1A.4 Typed boundary projection exact
+
+Generic `PcBoundaryRef` adalah projection, bukan wire variant. Mapping exact:
+
+| variant | projection |
+|---|---|
+| `INTEGER_HIGHWATER_V1` | `countInUniverse=countInUniverse`; `keyDigest=keyDigest`; `rowDigest=rowDigest`; `highwaterInteger` populated |
+| `MEMBERSHIP_DIGEST_V1` | `membershipDigest` wire maps to generic `keyDigest`; row digest maps `rowDigest` |
+| `TUPLE_MEMBERSHIP_DIGEST_V1` | tuple `membershipDigest` maps to generic `keyDigest`; null component rule wajib explicit |
+| `MUTABLE_FULL_REFRESH_V1` | `rowCount` maps `countInUniverse`; `fullRowDigest` maps `rowDigest`; `keyMembershipDigest` maps `keyDigest`; `reconcileDigest` tetap terpisah |
+
+Comparison schema exact: `boundary.keyColumns` harus equal ordered list `rowIdentity.columns[*].column`, bukan object equality. Collation/nullability divalidasi komponen-per-komponen terhadap `PcColumnRef`.
+
+### 1A.5 Archive-only complement exact key algebra
+
+Definisikan disjoint authoritative assignment sets per table: `K_U` universe at `H`, `K_E` exact activity, `K_B` baseline-effect represented/late, `K_R` reference copy, `K_A` archive-only detail, `K_Q` quarantined. Wajib:
+
+```text
+K_U = K_E ⊔ K_B ⊔ K_R ⊔ K_A ⊔ K_Q
+K_A = K_U \ (K_E ∪ K_B ∪ K_R ∪ K_Q)
+```
+
+Misalkan `K_phys` physically copied keys dan `K_base_repr` keys represented in signed baseline. Baseline-represented tetapi physically uncopied **dilarang** masuk `K_A`; invariant wajib `(K_base_repr \ K_phys) ∩ K_A = ∅` dan lebih kuat `K_B ∩ K_A = ∅`. Complement proof exact harus membuktikan:
+
+```text
+K_complement = K_U \ (K_phys ∪ K_base_repr ∪ K_R ∪ K_Q)
+K_complement == K_A
+count(K_complement) == complement.sourceRowCount
+canonicalKeyDigest(K_complement) == complement.canonicalKeyDigest
+```
+
+`K_ref_uncopied_evidence` hanya boleh muncul bila R4 artifact registry mendefinisikan evidence reference uncopied; otherwise reference wajib physically copied atau quarantine. Tiap table wajib `complementProofLevel` machine enum: `KEY_STREAM_REQUIRED` atau `COUNT_DIGEST_ONLY_ALLOWED`, plus report-family coverage list. Count/digest-only illegal bila ada report drill-down/as-of/fraud/audit/key reuse/consumer yang memerlukan row/key detail.
+
+### 1A.6 ADV-08/ADV-19 blocks
+
+ADV-08 baseline-proof lineage contradiction dan ADV-19 ordering families adalah hard STOP. Spec ini tidak memutuskan lineage proof ataupun ordering family alternatif. Jika R4 amendment resmi tersedia, amendment itu menggantikan overlay ini hanya untuk butir yang explicit diselesaikan.
+
+### 1A.7 Baseline row digest formula self-contained
+
+```text
+baselineRowPreimage =
+  "archive-cutoff-baseline-digest/v1\0"
+  || text32(logicalBaselineTable)
+  || u32be(columnCount)
+  || concat(text32(columnName) || typedValueEncoding(columnValue))
+baselineRowHash = sha256(baselineRowPreimage)
+baselineOutputDigest =
+  orderedDigestChain("archive-cutoff-baseline-rows/v1", baselineRowHashes)
+```
+
+Ordering ascending canonical `tupleKeyBytes` atas identifying fields schema grain; nullable dimension memakai typed NULL, bukan omission. Domain ini terpisah dari archive row digest dan tidak boleh disubstitusi.
+
 ## 2. Canonical bytes dan encoding
 
 ### 2.1 Canonical JSON

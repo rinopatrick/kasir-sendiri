@@ -379,8 +379,10 @@ Validator mengikuti ordering deterministic berikut:
 6. **Correction semantic streaming:** setiap correction divalidasi ulang shape/order/scalar, lalu semantic validation indexed terhadap database sumber:
    - row `movements.id` harus ada;
    - `movements.item_id` harus sama dengan `itemId`;
-   - row harus memenuhi deterministic repair-candidate classification section 4.2: baseline conversion `rejected`, berada pada `scale_or_conflict_repair_candidate`, dan business/system-derived eligible; raw dirty predicate saja tidak cukup;
-   - row baseline `converted`, `already_exact`, atau `null_preserved` invalid; manual-input/type/sign/reversal ineligible juga invalid;
+   - semantic lookup movement wajib membaca minimum `id`, `item_id`, `type`, `qty`, `qty_scaled`, `unit_cost`, `unit_cost_minor`, `from_loc`, `to_loc`, `ref_id`, dan `reversal_of` dengan bigint read mode untuk integer columns;
+   - physical exact-presence guard wajib berjalan sebelum correction eligibility: bila `movements.unit_cost_minor IS NOT NULL`, validation terminal `movement_already_exact` untuk correction itu, walaupun baseline legacy conversion `rejected` karena dirty/overscale/conflict;
+   - hanya untuk null-exact row (`unit_cost_minor IS NULL`; istilah ini tidak menyiratkan apa pun tentang `qty_scaled`), row harus memenuhi deterministic repair-candidate classification section 4.2: baseline cost conversion `rejected`, quantity baseline usable, berada pada `scale_or_conflict_repair_candidate`, dan business/system-derived eligible; raw dirty predicate saja tidak cukup;
+   - null-exact row baseline cost `converted` atau `null_preserved` invalid dengan `movement_not_cost_repair_candidate`; quantity missing/unconvertible/conflicted dan manual-input/type/sign/reversal ineligible pada null-exact row juga invalid dengan code yang sama;
    - `approvedBy` harus user aktif dengan role owner yang valid.
 7. **Batch write:** setelah maksimum 512 correction terakumulasi, atau pada akhir array, sink `writeBatch()` menulis rows+checkpoint dalam satu transaction.
 8. **Completion:** setelah correction terakhir, validator menghitung count/chain/hash akhir dan memanggil `completeIngestion()`. Hanya result dengan `ingestionComplete: true` yang dapat dipakai scan. Inventory archived final byte-identical dengan inventory pre-ingestion karena count memang diperoleh dari survey deterministic; bila ingestion gagal tidak ada success inventory/archive state.
@@ -388,17 +390,53 @@ Validator mengikuti ordering deterministic berikut:
 
 ### 4.2 Deterministic repair-candidate classification exact
 
-Raw predicate `unit_cost IS NOT NULL AND qty_scaled IS NOT NULL AND unit_cost_minor IS NULL` hanya discovery filter. Ia tidak boleh menjadi eligibility proof karena row ordinary-convertible juga memenuhi predicate itu. Validator semantic dan scan runtime wajib memakai ordering berikut:
+Raw predicate dirty legacy hanya discovery filter. Ia tidak boleh menjadi eligibility proof. Validator semantic dan scan runtime wajib memakai precedence machine-readable berikut:
 
-1. **Baseline conversion/classification first.** Evaluasi `movements.unit_cost` dengan deterministic conversion semantics yang sama seperti scan EM6. Hasil baseline yang relevant adalah `converted`, `already_exact`, `null_preserved`, atau `rejected`.
-2. **Non-rejected terminal.** Baseline `converted`, `already_exact`, atau `null_preserved` bukan owner-correction domain. Scan memakai outcome baseline apa adanya, tidak memanggil correction lookup, dan artifact apa pun yang menarget row itu invalid semasa validation.
-3. **Rejected is necessary but not sufficient.** Hanya baseline `rejected` yang dapat masuk classification cost repair. Dari row `rejected`, validator menentukan `scale_or_conflict_repair_candidate` hanya bila kegagalan berada pada domain cost legacy/conflict yang dapat direkonstruksi deterministic dari moving-average evidence; malformed structural evidence, missing quantity evidence, unsupported movement shape, atau input-cost fact manual bukan repair candidate automatic.
-4. **Business eligibility v1.** Dengan `reconstructionMethod='moving_average_replay'`, cost harus system-derived:
-   - eligible bila dibuktikan replay: `sale` outbound negative; `adjust` dengan `qty_scaled < 0`; `transfer` outbound/inbound dengan pair cost sama; `reversal` yang mereversal movement yang sendiri eligible;
-   - tidak eligible/manual-owner-required: `purchase`; `adjust` dengan `qty_scaled > 0`; `bundle_out` (transformation cost memerlukan evidence model terpisah dan berada di luar `moving_average_replay` v1); reversal dari purchase/positive-adjust/manual-input-cost row; reversal tanpa `reversal_of` valid; row downstream `blocked_by_manual_input_cost`; row dengan missing quantity evidence; row yang ordinary-convertible;
-   - type/sign/shape exact: row harus memenuhi CHECK schema movement. `sale` eligible hanya outbound negative (`qty_scaled < 0`, `from_loc` ada, `to_loc` null); negative `adjust` memakai shape outbound yang sama. `transfer` eligible hanya outbound negative atau inbound positive yang dapat dipair deterministic pada `(item_id, ref_id)` dengan counterpart transfer berlawanan sign dan cost evidence sama. `reversal` harus memiliki `reversal_of` valid ke satu source movement dan shape sign/location yang sah menurut schema; eligibility cost reversal diwarisi dari source yang direversal. Shape type/sign/location yang melanggar CHECK atau pair transfer yang missing/ambiguous adalah structural failure, bukan cost-repair candidate.
-5. **Artifact targeting rule.** Correction untuk row yang tidak memenuhi kedua syarat — baseline `rejected` dan business/system-derived eligible — gagal dengan `movement_not_cost_repair_candidate`. Detail diagnostic boleh menyebut kelas spesifik, tetapi machine code v1 tetap satu.
-6. **Scan order invariant.** Scan baseline-first sama seperti validation. Correction lookup hanya untuk baseline `rejected` + eligible. Ordinary conversion tetap `converted`, tidak pernah `owner_corrected`; manual-input row tanpa correction tetap ordinary conversion `rejected` dan tidak dapat diselamatkan artifact v1.
+| precedence | kondisi target movement | validation/scan consequence exact |
+|---|---|---|
+| 0 | `movements.id` tidak ada | `movement_not_found` |
+| 1 | `movements.item_id` berbeda | `movement_item_mismatch` |
+| 2 | physical `unit_cost_minor IS NOT NULL` | terminal `movement_already_exact`; owner-correction path berhenti sebelum eligibility, staging write, use-accounting owner-correction, atau overwrite apa pun |
+| 3 | null-exact dan baseline cost `converted`/`null_preserved` | `movement_not_cost_repair_candidate`; ordinary conversion tetap baseline |
+| 4 | null-exact dan baseline cost `rejected`, tetapi quantity usable predicate false (quantity baseline `rejected`, missing/unconvertible/conflicted, atau `effectiveQtyUnits` absent) | `movement_not_cost_repair_candidate` |
+| 5 | null-exact, baseline cost `rejected`, quantity usable, tetapi structural/manual-input/type/sign/reversal/transfer-pair tidak eligible | `movement_not_cost_repair_candidate` |
+| 6 | null-exact, baseline cost `rejected`, quantity usable, `scale_or_conflict_repair_candidate`, dan business/system-derived eligible | satu-satunya target owner-correction valid |
+
+Guard precedence 2 adalah immutability invariant exact-existing evidence. Ia menang atas seluruh jalur owner-correction walaupun baseline conversion menghasilkan `rejected` karena legacy dirty/overscale/conflict, dan tetap menang walaupun `unitCostMinor` correction kebetulan sama dengan exact value existing. `movement_already_exact` adalah satu canonical code untuk semua target physical exact-existing; jangan memakai `movement_not_cost_repair_candidate` untuk kasus itu. `movement_not_cost_repair_candidate` hanya untuk null-exact rows yang bukan eligible repair candidate/type/manual/input-cost/ordinary convertible menurut aturan baseline-first. Dalam kontrak ini `null-exact` berarti `unit_cost_minor IS NULL`; ia tidak menyiratkan apa pun tentang `qty_scaled`.
+
+Quantity evidence exact untuk sign/shape/eligibility:
+
+| state | kriteria deterministic | `effectiveQtyUnits` / repair consequence |
+|---|---|---|
+| `quantity_exact_existing` | physical `qty_scaled IS NOT NULL`, dibaca bigint typed, int64, dan nonzero | `effectiveQtyUnits` adalah physical `qty_scaled`; repair-eligible hanya bila full baseline quantity outcome `already_exact` |
+| `quantity_legacy_convertible` | `qty_scaled IS NULL` dan deterministic baseline conversion legacy `movements.qty` menghasilkan outcome `converted` | `effectiveQtyUnits` adalah exact units hasil conversion; ini keadaan normal pre-migration, bukan missing evidence |
+| `quantity_missing_or_unconvertible` | tidak ada effective exact quantity karena legacy qty missing/unreadable/unsupported/overscale/int64 overflow atau exact qty malformed/zero/out-of-range | quantity evidence failure; row tidak repair-eligible |
+
+Derivation deterministic untuk `effectiveQtyUnits`:
+
+1. Bila physical `qty_scaled IS NOT NULL` dan value dibaca sebagai bigint typed valid int64 nonzero → state `quantity_exact_existing` dan `effectiveQtyUnits=qty_scaled`.
+2. Otherwise, bila `qty_scaled IS NULL` dan deterministic baseline conversion legacy `movements.qty` menghasilkan outcome `converted` → state `quantity_legacy_convertible` dan `effectiveQtyUnits` adalah `exactUnits` conversion itu.
+3. Otherwise → state `quantity_missing_or_unconvertible`; tidak ada `effectiveQtyUnits`.
+
+Full baseline conversion `movements.qty` tetap dievaluasi dengan semantics EM6 yang sama, termasuk dual-evidence comparison terhadap `qty_scaled` bila exact value ada. **Quantity usable predicate exact** adalah true hanya untuk salah satu kondisi berikut:
+
+1. state `quantity_exact_existing` dan full baseline quantity outcome `already_exact`; atau
+2. state `quantity_legacy_convertible` (yang berarti baseline outcome `converted`).
+
+Semua state/kombinasi lain — termasuk exact-existing dengan legacy conflict, exact malformed, quantity missing, scale violation, unsupported representation, atau int64 overflow — adalah quantity unusable dan tidak repair-eligible. `effectiveQtyUnits` diturunkan sebelum predicate ini untuk kebutuhan sign/shape diagnostic: physical `qty_scaled` valid bila ada; otherwise exact units conversion legacy bila `qty_scaled IS NULL` dan conversion berhasil. Bila state `quantity_exact_existing` tetapi baseline outcome `rejected` karena legacy dirty/conflict, physical exact value boleh dipakai untuk membaca sign diagnostic, tetapi row tetap tidak repair-eligible karena quantity migration sendiri fail closed. Bila `qty_scaled IS NULL` dan legacy `qty` convertible, sign/shape wajib dinilai dari exact units conversion tersebut. Semua comparison/arithmetic quantity memakai bigint exact, bukan `Number`/float.
+
+Ordering classification untuk null-exact rows:
+
+1. **Baseline cost conversion/classification first.** Setelah exact-presence guard menyatakan row null-exact, evaluasi `movements.unit_cost` dengan deterministic conversion semantics yang sama seperti scan EM6. Hasil baseline yang relevant adalah `converted`, `null_preserved`, atau `rejected` untuk row null-exact.
+2. **Non-rejected terminal.** Null-exact baseline cost `converted` atau `null_preserved` bukan owner-correction domain. Scan memakai outcome baseline apa adanya, tidak memanggil correction lookup, dan artifact apa pun yang menarget row itu invalid semasa validation.
+3. **Quantity gate.** Untuk null-exact baseline cost `rejected`, validator mengevaluasi `movements.qty` dengan deterministic baseline conversion semantics yang sama seperti scan EM6 dan menurunkan `effectiveQtyUnits` sesuai tabel quantity state. Quantity baseline `rejected`, missing, unconvertible, atau conflicted membuat row ineligible/outside-lane untuk owner-cost repair; `qty_scaled IS NULL` sendirian bukan missing evidence bila legacy `qty` convertible.
+4. **Rejected is necessary but not sufficient.** Hanya null-exact baseline cost `rejected` dengan quantity usable yang dapat masuk classification cost repair. Dari row `rejected`, validator menentukan `scale_or_conflict_repair_candidate` hanya bila kegagalan berada pada domain cost legacy/conflict yang dapat direkonstruksi deterministic dari moving-average evidence; malformed structural evidence, quantity evidence failure, unsupported movement shape, atau input-cost fact manual bukan repair candidate automatic.
+5. **Business eligibility v1.** Dengan `reconstructionMethod='moving_average_replay'`, cost harus system-derived dan sign/shape memakai `effectiveQtyUnits`:
+   - eligible bila dibuktikan replay: `sale` outbound negative; `adjust` dengan `effectiveQtyUnits < 0`; `transfer` outbound/inbound dengan pair cost sama; `reversal` yang mereversal movement yang sendiri eligible;
+   - tidak eligible/manual-owner-required: `purchase`; `adjust` dengan `effectiveQtyUnits > 0`; `bundle_out` (transformation cost memerlukan evidence model terpisah dan berada di luar `moving_average_replay` v1); reversal dari purchase/positive-adjust/manual-input-cost row; reversal tanpa `reversal_of` valid; row downstream `blocked_by_manual_input_cost`; row dengan missing/unconvertible/conflicted quantity evidence; row yang ordinary-convertible;
+   - type/sign/shape exact: row harus memenuhi CHECK schema movement. `sale` eligible hanya outbound negative (`effectiveQtyUnits < 0`, `from_loc` ada, `to_loc` null); negative `adjust` memakai shape outbound yang sama. `transfer` eligible hanya outbound negative atau inbound positive yang dapat dipair deterministic pada `(item_id, ref_id)` dengan counterpart transfer berlawanan sign dan cost evidence sama. `reversal` harus memiliki `reversal_of` valid ke satu source movement dan shape sign/location yang sah menurut schema; eligibility cost reversal diwarisi dari source yang direversal. Shape type/sign/location yang melanggar CHECK atau pair transfer yang missing/ambiguous adalah structural failure, bukan cost-repair candidate.
+6. **Artifact targeting rule.** Correction untuk null-exact row yang tidak memenuhi ketiga syarat — baseline cost `rejected`, quantity usable, dan business/system-derived eligible — gagal dengan `movement_not_cost_repair_candidate`. Detail diagnostic boleh menyebut kelas spesifik, tetapi machine code v1 tetap satu. Physical exact-existing tidak pernah sampai rule ini karena precedence 2.
+7. **Scan order invariant.** Scan exact-presence-guard-first lalu baseline-first sama seperti validation. Correction lookup hanya untuk null-exact baseline cost `rejected` + quantity usable + eligible. Ordinary conversion tetap `converted`, tidak pernah `owner_corrected`; manual-input row tanpa correction tetap ordinary conversion `rejected` dan tidak dapat diselamatkan artifact v1. Physical exact-existing evidence tidak boleh ditulis ulang ke staging oleh correction path.
 
 ### 4.3 Duplicate detection tanpa map
 
@@ -559,11 +597,12 @@ Invariant tambahan: state absent tetapi rows/checkpoints orphan ada adalah corru
 
 1. Artifact reference hash dipakai sebagai pending input digest saat workspace/data-binding bootstrapping. Validator kemudian wajib membuktikan actual byte hash sama; mismatch membuat binding/workspace invalid.
 2. Ingestion owner-correction selesai sebelum conversion scan dimulai.
-3. Scan `movements` berjalan row-major `ORDER BY id` dan menjalankan baseline conversion/classification `movements.unit_cost` terlebih dahulu untuk setiap row. Lookup owner-correction hanya terjadi bila baseline outcome `rejected` dan row eligible menurut section 4.2.
-4. Bila baseline `converted`/`already_exact`/`null_preserved`, scan memakai outcome baseline itu dan tidak melakukan lookup. Ordinary conversion tetap `converted`, tidak pernah `owner_corrected`.
-5. Bila baseline `rejected` + eligible dan correction ada, scan memakai correction, mengisi outcome `owner_corrected`, dan memanggil `markUsed(movementId, scanBatchSequence)` dalam transaction batch scan yang sama.
-6. Bila baseline `rejected` + eligible tetapi correction tidak ada, row tetap `rejected` dan EM6 fail closed. Bila baseline `rejected` tetapi manual-input/type/sign/reversal ineligible, row juga tetap ordinary conversion `rejected`; artifact tidak boleh mencakupnya.
-7. Setelah conversion scan selesai dan sebelum staging projection/archive writing/final write, `accessor.assertAllUsed()` wajib dipanggil. `correction_unused` menggagalkan migration sebagai `owner_correction_use_accounting_failed`.
+3. Scan `movements` berjalan row-major `ORDER BY id` dan menjalankan physical exact-presence guard sebelum baseline conversion/classification `movements.unit_cost`. Row dengan `unit_cost_minor IS NOT NULL` tidak pernah lookup owner-correction dan tidak pernah ditulis ulang correction, walaupun baseline outcome `rejected` karena legacy dirty/overscale/conflict.
+4. Untuk null-exact row, scan menjalankan baseline cost conversion/classification dan baseline quantity evaluation terlebih dahulu. Saat owner-correction artifact present, batch scan `movements` juga membaca minimum `type`, `item_id`, `qty`, `qty_scaled`, `unit_cost`, `unit_cost_minor`, `from_loc`, `to_loc`, `ref_id`, dan `reversal_of` sebagai conversion-necessary gate fields; field ini tidak mengubah source-hash boundary EM6. Lookup owner-correction hanya terjadi bila baseline cost outcome `rejected`, quantity usable predicate true, dan row eligible menurut section 4.2.
+5. Bila null-exact baseline `converted`/`null_preserved`, scan memakai outcome baseline itu dan tidak melakukan lookup. Ordinary conversion tetap `converted`, tidak pernah `owner_corrected`. Exact-existing baseline `already_exact` juga tidak melakukan lookup; exact-existing baseline `rejected` tetap ordinary conversion failure dan migration fail closed.
+6. Bila null-exact baseline cost `rejected` + quantity usable + eligible dan correction ada, scan memakai correction, mengisi outcome `owner_corrected`, dan memanggil `markUsed(movementId, scanBatchSequence)` dalam transaction batch scan yang sama.
+7. Bila null-exact baseline cost `rejected` + quantity usable + eligible tetapi correction tidak ada, row tetap `rejected` dan EM6 fail closed. Bila baseline cost `rejected` tetapi quantity missing/unconvertible/conflicted atau manual-input/type/sign/reversal ineligible, row juga tetap ordinary conversion `rejected`; artifact tidak boleh mencakupnya.
+8. Setelah conversion scan selesai dan sebelum staging projection/archive writing/final write, `accessor.assertAllUsed()` wajib dipanggil. `correction_unused` menggagalkan migration sebagai `owner_correction_use_accounting_failed`.
 
 ### 6.2 Outcome/report shape exact
 
@@ -603,8 +642,8 @@ scannedCount = convertedCount + alreadyExactCount + nullPreservedCount + rejecte
 
 Untuk `exact_money_em6_movement_staging`:
 
-- `conversion_status='owner_corrected'` bila salah satu field row movement menghasilkan outcome `owner_corrected`. Status ini memiliki precedence di atas `converted`/`already_exact`; `rejected` tetap mencegah staging success path.
-- `unit_cost_minor` berisi `unitCostMinor` correction sebagai integer minor.
+- `conversion_status='owner_corrected'` bila salah satu field row movement menghasilkan outcome `owner_corrected` pada null-exact row. Status ini memiliki precedence di atas `converted` untuk null-exact row; ia tidak pernah menimpa physical exact-existing row. `rejected` tetap mencegah staging success path.
+- `unit_cost_minor` berisi `unitCostMinor` correction sebagai integer minor hanya untuk `owner_corrected` null-exact row. Untuk exact-existing row yang baseline `already_exact`, staging memakai physical `unit_cost_minor` existing; correction tidak boleh menggantinya. Exact-existing row yang baseline `rejected` tidak masuk success staging path.
 - `source_row_hash` tetap hash row sumber legacy apa adanya dan tidak berubah karena correction.
 - `exact_row_hash` dihitung dari output exact setelah correction, menggunakan grouping/hash existing `exactGroupOutputHash`.
 - EM7 dan verifier berikutnya membaca cryptographic linkage staging/report EM6; mereka tidak memvalidasi ulang artifact owner-correction yang sudah single-use/bound pada EM6.
@@ -712,10 +751,13 @@ Katalog minimum exact:
 | `scan-no-correction-report-v1` | fixture tanpa artifact; semua `ownerCorrectedCount=0`; provenance keys absent pada seluruh rows |
 | `scan-dirty-unrejected-report-v1` | row dirty tanpa correction tetap `rejected`; failure report digest baseline post-WS-01 |
 | `workspace-resume-v1` | dua batch committed, simulated crash sebelum completion, resume tidak duplicate/gap dan chain/checkpoint parity exact |
-| `artifact-int64-safe-plus-one-v1` | `movementId='9007199254740993'` (`Number.MAX_SAFE_INTEGER + 1`), `itemId='9007199254740994'`; insert/lookup/order exact tanpa precision drift |
+| `artifact-int64-first-unrepresentable-v1` | `movementId='9007199254740993'` (`Number.MAX_SAFE_INTEGER + 2`, positive integer pertama yang tidak representable exact sebagai JS `Number`), `itemId='9007199254740994'`; insert/lookup/order exact tanpa precision drift |
 | `artifact-int64-max-cost-v1` | `unitCostMinor='9223372036854775807'` valid pada wire/canonical hash dan tersimpan bigint exact |
-| `validation-rejects-ordinary-convertible-v1` | artifact mencakup row baseline `converted`; validation gagal `movement_not_cost_repair_candidate` |
-| `validation-rejects-manual-input-cost-v1` | artifact mencakup purchase atau positive adjust/manual-input-cost row; validation gagal `movement_not_cost_repair_candidate` |
+| `validation-rejects-ordinary-convertible-v1` | artifact mencakup null-exact row baseline `converted`; validation gagal `movement_not_cost_repair_candidate` |
+| `validation-rejects-manual-input-cost-v1` | artifact mencakup null-exact purchase atau positive adjust/manual-input-cost row; validation gagal `movement_not_cost_repair_candidate` |
+| `validation-rejects-exact-existing-dirty-v1` | artifact mencakup row physical exact-existing yang legacy dirty/overscale/conflict; validation terminal `movement_already_exact`; correction tidak ditulis/dipakai dan exact value tidak berubah |
+| `scan-effective-legacy-quantity-v1` | chain item dengan purchase inbound valid `qty=2`, `unit_cost=10` convertible, lalu null-exact sale outbound valid dengan `qty_scaled IS NULL`, legacy `qty=-1.5` convertible menjadi `effectiveQtyUnits=-1500000`, dan legacy `unit_cost=12.345` scale 3 dirty/overscale; discovery menemukan sale target, validation/scan memakai effective quantity, replay business rules lolos, dan correction `unitCostMinor='1000'` dapat menjadi `owner_corrected` |
+| `validation-rejects-unconvertible-quantity-v1` | null-exact row dengan legacy `qty=-1.0000001` scale 7 sehingga unconvertible pada quantity scale 6 dan `unit_cost=12.345` dirty; validation terminal `movement_not_cost_repair_candidate`; scan/plan classification `quantity_missing_or_unconvertible` |
 
 Generator vector harus menyimpan input JSON literal atau generator deterministic yang cukup untuk mereproduksi byte, hash, dan expected report. Digest pre-WS-01 tidak boleh dipakai sebagai expected post-WS-01 kecuali test compatibility membuktikan perbedaan shape yang disengaja.
 
@@ -737,8 +779,8 @@ Minimum wajib:
 12. approvedBy nonexistent/inactive/non-owner -> `approved_by_not_active_owner`;
 13. unknown movement -> `movement_not_found`;
 14. wrong item -> `movement_item_mismatch`;
-15. target row already exact -> `movement_already_exact`;
-16. target row ordinary-convertible, already-exact/null-preserved, purchase, positive adjust/manual-input-cost, reversal dari manual-input row, atau downstream blocked manual input -> `movement_not_cost_repair_candidate`;
+15. target row physical exact-existing, termasuk exact-existing dengan legacy dirty/overscale/conflict yang baseline-nya `rejected` dan termasuk correction yang nilainya sama dengan exact existing -> terminal `movement_already_exact`; exact value tidak overwritten;
+16. null-exact target row ordinary-convertible/null-preserved, purchase, positive adjust/manual-input-cost, reversal dari manual-input row, downstream blocked manual input, malformed reversal, atau ambiguous/missing transfer pair -> `movement_not_cost_repair_candidate`;
 17. crash mid-batch -> rollback batch penuh, tidak ada partial row tanpa checkpoint;
 18. crash after committed checkpoint sebelum completion -> resume skip committed rows tanpa duplicate dan chain parity;
 19. tamper workspace correction row/checkpoint/state -> `ingestion_checkpoint_mismatch` atau `ingestion_chain_mismatch` dan scan tidak boleh lanjut;
@@ -747,7 +789,8 @@ Minimum wajib:
 22. static scan/guard membuktikan production runtime tidak membuat total movement-cost `ReadonlyMap`;
 23. accessor/verifier truncation/corruption mengikuti posture EM6: fail closed, bukan silent partial read;
 24. sparse provenance negative: key `ownerCorrectionEvidenceHash`/`reconstructionEvidenceHash` harus absent pada outcome non-`owner_corrected` dan tidak muncul sebagai null/undefined dalam canonical bytes;
-25. int64 boundary: ordering/insert/lookup untuk movement/item/cost di atas `Number.MAX_SAFE_INTEGER` tidak memakai `Number` dan tidak precision-drifting; reversed pair `9007199254740994` sebelum `9007199254740993` gagal ordering exact.
+25. int64 boundary: ordering/insert/lookup untuk movement/item/cost di atas `Number.MAX_SAFE_INTEGER` tidak memakai `Number` dan tidak precision-drifting; reversed pair `9007199254740994` sebelum `9007199254740993` gagal ordering exact. Label vector exact untuk nilai itu adalah first-unrepresentable/`Number.MAX_SAFE_INTEGER + 2`, bukan max-safe-plus-one.
+26. quantity negative boundary: null-exact row dengan `qty_scaled IS NULL` tetapi legacy `qty` convertible tidak boleh ditolak hanya karena exact column null; row dengan legacy quantity unconvertible/overscale atau exact quantity malformed/conflicted -> `movement_not_cost_repair_candidate` dan tidak ada correction writeback.
 
 ## 11. Acceptance measurements
 
@@ -814,12 +857,17 @@ Nama/key yang harus konsisten lintas implementasi:
 | checkpoint canonical label | `movement-cost-owner-corrections-checkpoint-json/v1` |
 | use-accounting failure kind | `owner_correction_use_accounting_failed` |
 | use-accounting diagnostic label | `em6-owner-correction-use-accounting-diagnostic/v1` |
+| exact-presence validation code | `movement_already_exact` |
+| effective exact quantity derivation value | `effectiveQtyUnits` |
+| quantity exact-existing state | `quantity_exact_existing` |
+| quantity legacy-convertible state | `quantity_legacy_convertible` |
+| quantity missing/unconvertible state | `quantity_missing_or_unconvertible` |
 | ingestion operational failure state | `failed` |
 | chain initial domain string | `movement-cost-owner-corrections-chain/v1 ` |
 
 ## 15. Verification lane dokumentasi ini
 
-Lane ini documentation-only. Tidak ada perubahan `src/`, `scripts/`, `package.json`, atau `package-lock.json`. Evidence exact machine-summary `npm run verify` untuk remediation post-merge ini:
+Lane ini documentation-only. Tidak ada perubahan `src/`, `scripts/`, `package.json`, atau `package-lock.json`. Evidence exact machine-summary `npm run verify` berikut adalah evidence remediation round 3 pada tree/commit `96af696f7a5471d3f7eada58406c4351d31db3ed`:
 
 ```text
 verify_exit=0
@@ -830,7 +878,7 @@ verify_exit=0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 64527.1745
+ℹ duration_ms 47684.9656
 ```
 
-Catatan evidence lengkap: run verify pertama pada remediation ini gagal pada timing-sensitive performance smoke `trial balance general ledger and journal list stay bounded on 1000 journals times four lines` dengan assertion exact `list p95 451.8765999999996ms exceeds 250ms memory-db smoke bound`; rerun identical source tree menghasilkan exit `0` dan summary hijau di atas. Tidak ada perubahan `src/`, `scripts/`, `package.json`, atau `package-lock.json` di antara kedua run. Evidence ini bukan klaim implementation-ready, bukan owner gate decision, dan bukan production GO.
+Catatan evidence lengkap: run verify pertama untuk remediation round 3 ini langsung exit `0` dengan summary hijau di atas; tidak ada timing-sensitive performance-smoke failure pada run tersebut, sehingga tidak ada rerun yang diperlukan. Round 4 quantity-evidence semantic amendment sengaja tidak menjalankan full `npm run verify` di lane ini karena instruksi parent: parent verification serial dilakukan setelah merge; gate lokal round 4 adalah exact file-scope inspection dan `git diff --check`. Evidence ini bukan klaim implementation-ready, bukan owner gate decision, dan bukan production GO.

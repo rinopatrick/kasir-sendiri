@@ -32,6 +32,106 @@ Gunakan tabel ini untuk menjawab: **form mana yang sah untuk keputusan X hari in
 | `docs/ops/pre-migration-program-r2-2026-12.md` | `LIVE-PROGRAM-NONOWNERFORM` | program/routing evidence; bukan signature form |
 | `docs/ops/production-copy-owner-checklist-2026-12.md` | `LIVE-OPERATIONAL-SUBORDINATE` tetapi sync dependency | subordinate ke production-copy governance/register; bila belum sinkron, register menang |
 
+### Decision-level canonical form index R1
+
+Index ini menjawab form sah per decision ID. Ia bukan klaim decision/evidence sudah ada; CP-12 tetap blocked sampai upstream artifact/input-cost gap diselesaikan.
+
+| decisionId exact | form/canonical home sah | status |
+|---|---|---|
+| `XG-01` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-01` | live canonical; kosong |
+| `XG-02` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-02` | live canonical; kosong |
+| `XG-03` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-03` | live canonical; kosong |
+| `XG-04` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-04` | live canonical; kosong |
+| `XG-05` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-05` | live canonical; kosong |
+| `XG-06` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-06` | live canonical; kosong |
+| `XG-07` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-07` | live canonical; kosong |
+| `XG-08` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-08` | live canonical; kosong |
+| `XG-09` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-09` | live canonical; kosong |
+| `XG-10` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-10` | live canonical; kosong |
+| `XG-11` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-11` | live canonical; kosong |
+| `XG-12` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-12` | live canonical; kosong |
+| `XG-13` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-13` | live canonical; kosong |
+| `XG-14` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-14` | live canonical; kosong |
+| `XG-15` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-15` | live canonical; kosong |
+| `XG-16` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-16` | live canonical; kosong |
+| `XG-17` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-17` | live canonical; kosong |
+| `XG-18` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-18` | live canonical; kosong |
+| `XG-19` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-19` | live canonical; kosong |
+| `XG-20` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-20` | live canonical; kosong |
+| `XG-21` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-21` | live canonical; kosong |
+| `XG-22` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-22` | live canonical; kosong |
+| `XG-23` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-23` | live canonical; kosong |
+| `XG-24` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-24` | live canonical; kosong |
+| `XG-25` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-25` | live canonical; kosong |
+| `XG-26` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-26` | live canonical; kosong |
+| `XG-27` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-27` | live canonical; kosong |
+| `XG-28` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-28` | live canonical; kosong |
+| `XG-S04-OPEN` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-OPEN` | live canonical; kosong |
+| `XG-S04-COPY-SCOPE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-COPY-SCOPE` | live canonical; kosong |
+| `XG-S04-MIGRATION-MODE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-MIGRATION-MODE` | live canonical; kosong |
+| `XG-S04-CHAIN-SCOPE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-CHAIN-SCOPE` | live canonical; kosong |
+| `XG-S04-CONTINUATION-SCOPE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-CONTINUATION-SCOPE` | live canonical; kosong |
+| `XG-S04-ROSTER-ABORT` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-ROSTER-ABORT` | live canonical; kosong |
+| `XG-ARCH-BUSINESS-ACCESS` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-ARCH-BUSINESS-ACCESS` | live canonical; kosong |
+| `EM7P-SUP-01` | `owner-decision-register-r1` row `EM7P-SUP-01` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-02` | `owner-decision-register-r1` row `EM7P-SUP-02` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-03` | `owner-decision-register-r1` row `EM7P-SUP-03` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-04` | `owner-decision-register-r1` row `EM7P-SUP-04` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-05` | `owner-decision-register-r1` row `EM7P-SUP-05` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-06` | `owner-decision-register-r1` row `EM7P-SUP-06` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-07A` | `owner-decision-register-r1` row `EM7P-SUP-07A` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-07B` | `owner-decision-register-r1` row `EM7P-SUP-07B` + amendment/closure refs | structure only; amendment/undecided |
+| `PCG-G0-01` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-02` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-03` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-04` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-05` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-06` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-07` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-08` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-09` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-10` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-11` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-12` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-RULE-AI-DATA-HANDLING` | register row `PCG-RULE-AI-DATA-HANDLING` + PCG exact section | non-decision governance/amendment rule |
+| `PCG-RULE-DEVIATION-AMENDMENT` | register row `PCG-RULE-DEVIATION-AMENDMENT` + PCG exact section | non-decision governance/amendment rule |
+| `OPR-D4-WHATSAPP` | legacy worksheet residue section `OPR-D4-WHATSAPP` | non-migration operational only |
+| `OPR-D5-POS-DRAFT` | legacy worksheet residue section `OPR-D5-POS-DRAFT` | non-migration operational only |
+| `OPR-D6-USB-ROUTINE` | legacy worksheet residue section `OPR-D6-USB-ROUTINE` | non-migration operational only |
+| `OP-D1` | legacy worksheet historical section `OP-D1` | VOID — jangan diisi |
+| `OP-D2` | legacy worksheet historical section `OP-D2` | VOID — jangan diisi |
+| `OP-D2a` | legacy worksheet historical section `OP-D2a` | VOID — jangan diisi |
+| `OP-D2b` | legacy worksheet historical section `OP-D2b` | VOID — jangan diisi |
+| `OP-D2c` | legacy worksheet historical section `OP-D2c` | VOID — jangan diisi |
+| `OP-D2d` | legacy worksheet historical section `OP-D2d` | VOID — jangan diisi |
+| `OP-D3` | legacy worksheet historical section `OP-D3` | VOID — jangan diisi |
+| `OP-D6-MIGRATION` | legacy worksheet historical section `OP-D6-MIGRATION` | VOID — jangan diisi |
+| `EMX-D1` | ADR source document + register row `EMX-D1` | approved precedent, bukan re-vote |
+| `EMX-D2` | ADR source document + register row `EMX-D2` | approved precedent, bukan re-vote |
+| `EMX-D3` | ADR source document + register row `EMX-D3` | approved precedent, bukan re-vote |
+| `EMX-D4` | ADR source document + register row `EMX-D4` | approved precedent, bukan re-vote |
+| `EMX-D5` | ADR source document + register row `EMX-D5` | approved precedent, bukan re-vote |
+| `EMX-D6` | ADR source document + register row `EMX-D6` | approved precedent, bukan re-vote |
+| `EMX-D7` | ADR source document + register row `EMX-D7` | approved precedent, bukan re-vote |
+| `EMX-D8` | ADR source document + register row `EMX-D8` | approved precedent, bukan re-vote |
+| `EMX-LOCK-001` | ADR source document + register row `EMX-LOCK-001` | approved precedent, bukan re-vote |
+| `BR-G18` | ADR source document + register row `BR-G18` | approved precedent, bukan re-vote |
+| `BR-G16` | ADR source document + register row `BR-G16` | approved precedent, bukan re-vote |
+| `AF-G7` | ADR source document + register row `AF-G7` | approved precedent, bukan re-vote |
+| `BR-G5` | ADR source document + register row `BR-G5` | approved precedent, bukan re-vote |
+| `BR-G4` | ADR source document + register row `BR-G4` | approved precedent, bukan re-vote |
+| `BR-G1` | ADR source document + register row `BR-G1` | approved precedent, bukan re-vote |
+| `BR-G2` | ADR source document + register row `BR-G2` | approved precedent, bukan re-vote |
+| `BR-G8` | ADR source document + register row `BR-G8` | approved precedent, bukan re-vote |
+| `BR-G6` | ADR source document + register row `BR-G6` | approved precedent, bukan re-vote |
+| `BR-G13A` | ADR source document + register row `BR-G13A` | approved precedent, bukan re-vote |
+| `ATT-G8` | ADR source document + register row `ATT-G8` | approved precedent, bukan re-vote |
+| `BR-G13B` | ADR source document + register row `BR-G13B` | approved precedent, bukan re-vote |
+| `X-AF-G6` | ADR source document + register row `X-AF-G6` | approved precedent, bukan re-vote |
+| `X-RR-G13` | ADR source document + register row `X-RR-G13` | approved precedent, bukan re-vote |
+| `BR-NG1` | ADR source document + register row `BR-NG1` | approved precedent, bukan re-vote |
+| `WS01-MANUAL-INPUT-COST-GAP` | register row fail-closed | blocked; tidak ada form owner sah untuk mengarang input-cost facts |
+
 Bila dokumen tidak ada pada index ini atau statusnya tidak jelas, perlakukan sebagai non-authoritative untuk owner decision dan eskalasi sebelum mengisi/menandatangani apa pun.
 
 ## Indeks runbook inti

@@ -37,43 +37,61 @@
 
 ## Decision closure field schema v2 untuk semua gate canonical
 
-Schema `xg-decision-closure-v2` adalah amendment versioned terhadap `xg-decision-closure-v1`; v1 tidak boleh lagi dipakai untuk closure baru karena tidak atomic, tidak measurement-bound, dan tidak memisahkan technical verdict dari owner disposition. Schema ini tetap extraction contract machine-checkable untuk worksheet owner — bukan implementasi database, bukan artifact registry, dan bukan bukti artifact/evidence ada. R4 artifact registry tetap wajib dan terpisah. Satu gate hanya boleh dianggap `CLOSED` bila semua field wajib terisi exact, structured axes yang berlaku lengkap, technical verdict bila diperlukan sudah diverifikasi independen, dan evidence yang dirujuk benar-benar ada.
+Schema `xg-decision-closure-v2` adalah amendment versioned terhadap `xg-decision-closure-v1`; v1 tidak boleh lagi dipakai untuk closure baru. Schema ini adalah **proposal extraction contract machine-checkable** sampai independent verifier/artifact registry upstream stabil — bukan implementasi database, bukan artifact registry final, dan bukan bukti artifact/evidence ada. Satu gate hanya `CLOSED` bila seluruh field exact valid, structured axes lengkap, technical verdict independen ada bila diperlukan, dan evidence nyata ada.
 
-### Authority classes dan status
+### Authority classes, status, dan disposition
 
 - `authorityClass`: `OWNER-BUSINESS`, `OWNER-RISK-ACCEPTANCE`, `DESIGN-AUTHORITATIVE`, atau `TECHNICAL-VERDICT`.
-- `decisionStatus`: `UNDECIDED`, `DECIDED`, `APPROVED-PRECEDENT`, `AMENDMENT_REQUIRED`, `VOID`, atau `SUPERSEDED`.
-- `technicalVerdict`: `PASS`, `FAIL`, `INCOMPLETE`, atau `NOT_APPLICABLE`; hanya oracle/verifier/lane evidence yang boleh mengisi. Owner tidak pernah menyatakan conformance artifact/hash/schema.
-- `ownerDisposition`: `ACCEPT`, `REJECT`, `REQUEST_REMEDIATION`, `ACCEPT_RISK_EXPLICIT`, `NO_GO`, atau `NOT_APPLICABLE`; hanya owner yang boleh mengisi pada gate owner/evidence-acceptance.
-- Untuk gate berjenis evidence acceptance, closure memerlukan `technicalVerdict` dan `ownerDisposition`; signature owner tidak dapat mengubah `technicalVerdict=INCOMPLETE/FAIL` menjadi complete/pass. Minimum evidence-acceptance gates yang wajib dua field itu adalah XG-03, XG-05, XG-25, XG-26, XG-27, dan XG-28; gate lain memakai `NOT_APPLICABLE` hanya bila memang tidak menilai evidence teknis.
+- `decisionStatus` enum exact: `UNDECIDED`, `DECIDED`, `APPROVED-PRECEDENT`, `AMENDMENT_REQUIRED`, `VOID`, `SUPERSEDED`, atau `SUBORDINATE_OPERATIONAL`.
+- `technicalVerdict`: `PASS`, `FAIL`, `INCOMPLETE`, atau `NOT_APPLICABLE`; hanya oracle/verifier/lane evidence independen yang boleh mengisi. Owner tidak pernah menyatakan conformance artifact/hash/schema.
+- `ownerDisposition`: `ACCEPT`, `REJECT`, `REQUEST_REMEDIATION`, `ACCEPT_RISK`, `NO_GO`, atau `NOT_APPLICABLE`; hanya owner yang boleh mengisi.
+- Evidence-acceptance gates XG-03, XG-05, XG-25, XG-26, XG-27, XG-28: owner hanya menerima/menolak/meminta remediation/menerima risiko/no-go atas verdict independen. Signature tidak dapat mengubah `INCOMPLETE/FAIL` menjadi `PASS`, conformance, atau implementation-complete.
 
-### Field closure v2
+### Scalar compatibility exact dan field closure v2
 
-Semua field v1 tetap wajib (`decisionClosureVersion`, `decisionStatus`, `chosenOptionId`, `chosenOptionDigestSha256`, `decisionRef`, `decisionDigestSha256`, `artifactRefs`, `artifactDigestsSha256`, `witnessTranscriptId`, `ratifierName`, `ratifiedAtUtc`, `ratifiedTimezone`, `decisionScope`, `decisionExpiry`, `decisionBinding`, `evidenceEnvironment`, `closureState`, `closureEvidenceComplete`, `blockingExceptions`, `closedAtUtc`). Untuk v2 nilai `decisionClosureVersion` harus `xg-decision-closure-v2` dan field tambahan berikut wajib ada:
+Semua field v1 tetap ada, tetapi multi-axis behaviour exact: pada machine object final `chosenOptionId` dan `chosenOptionDigestSha256` bernilai JSON `null`; jawaban final hanya dalam `structuredAnswers`. Single-axis memakai axis `main` dan scalar digest normal. Tidak ada placeholder hash atau string `COMPOSITE` yang disalah-artikan sebagai digest. Pada rendering manusia template boleh kosong, tetapi extraction final wajib mengikuti aturan ini.
 
-- `technicalVerdict` dan `ownerDisposition` sesuai authority separation di atas.
-- `structuredAnswers`: array canonical; `[]` hanya untuk gate tanpa axis. Setiap row berisi `axisId`, `chosenOptionId`, `chosenOptionDigestSha256`, `status`, dan bila numeric/artifact-dependent juga `measurementArtifactRef`, `measurementDigestSha256`, `measurementEnvironment`, `measurementObservedAtUtc`.
-- `compositeAnswersDigestSha256`: SHA-256 hex lowercase atas canonical JSON `xg-structured-answers-v1` byte-exact yang memuat seluruh `structuredAnswers` final. Untuk gate single-axis object itu tetap ada; dengan demikian parser tidak menebak apakah digest berasal dari scalar option atau composite object.
-- `numericMeasurements`: array canonical; `[]` hanya bila tidak ada numeric decision. Setiap numeric decision wajib terikat ke measurement artifact atau secara eksplisit ditandai `AMENDMENT_REQUIRED`/`BLOCKED`; angka tanpa measurement binding membuat closure invalid.
-- `artifactRefs` untuk v2 adalah array structured object, bukan string datar: `artifactRef`, `artifactDigestSha256`, `artifactClass`, `schemaVersion`, `environment`, `artifactPurpose`, `contentId` bila ada, `witnessTranscriptId` bila ada, dan optional measurement binding. Flat strings pada template lama hanya compatibility rendering; extraction v2 wajib memakai object array.
-- `evidenceEnvironment` enum uppercase worksheet mempunyai mapping exact: `FIXTURE`↔`fixture`, `REHEARSAL`↔`rehearsal`, `PRODUCTION_COPY`↔`production_copy`, `PRODUCTION`↔`production`. Tidak ada substitution selain mapping itu; artifact dengan environment lain/absent invalid sampai registry upstream mengakuinya.
+Field wajib v1/v2: `decisionClosureVersion`, `decisionStatus`, `chosenOptionId`, `chosenOptionDigestSha256`, `decisionRef`, `decisionDigestSha256`, `artifactRefs`, `artifactDigestsSha256`, `witnessTranscriptId`, `ratifierName`, `ratifiedAtUtc`, `ratifiedTimezone`, `decisionScope`, `decisionExpiry`, `decisionBinding`, `evidenceEnvironment`, `closureState`, `closureEvidenceComplete`, `blockingExceptions`, `closedAtUtc`, `technicalVerdict`, `ownerDisposition`, `structuredAnswers`, `compositeAnswersDigestSha256`, `numericMeasurements`.
 
-### Canonicalization dan digest exact `xg-option-digest-v1` / closure v2
+- `structuredAnswers`: array canonical; `[]` pada template awal berarti belum ada jawaban, bukan jawaban. Row final berisi `axisId`, `chosenOptionId`, `chosenOptionDigestSha256`, `status`; numeric/artifact-dependent juga `measurementArtifactRef`, `measurementDigestSha256`, `measurementEnvironment`, `measurementObservedAtUtc`.
+- `compositeAnswersDigestSha256`: SHA-256 lowercase hex atas canonical JSON `xg-structured-answers-v1` yang memuat seluruh `structuredAnswers` final, juga untuk single-axis.
+- `numericMeasurements`: array canonical. Numeric values harus decimal string canonical ASCII regex exact `-?(0|[1-9][0-9]*)(\.[0-9]+)?`; tanpa exponent, plus sign, leading zero tambahan, trailing decimal point, NaN, Infinity, atau JSON float.
+- `artifactRefs` v2 adalah array structured object, bukan string datar. Object wajib berisi `artifactRef`, `artifactDigestSha256`, `artifactClass`, `schemaVersion`, `environment`, `artifactPurpose`; optional hanya `contentId`, `witnessTranscriptId`, dan empat measurement-binding keys di atas. `artifactDigestsSha256` compatibility array lowercase hex dalam urutan sama. Keduanya `[]` pada template awal.
+- `decisionBinding` schema exact `xg-decision-binding-v1`: object keys `schemaVersion`, `registrySnapshotRef`, `registrySnapshotDigestSha256`, `bindings`. Setiap binding object berisi `artifactId`, `artifactVersion`, `artifactDigestSha256`, `bindingRole`. Selama artifact registry R4/round-5 belum stabil, `registrySnapshotDigestSha256=null` dan closure tidak boleh `CLOSED`; adapter ini adalah compatibility contract explicit.
+- `evidenceEnvironment`: mapping exact `FIXTURE`↔`fixture`, `REHEARSAL`↔`rehearsal`, `PRODUCTION_COPY`↔`production_copy`, `PRODUCTION`↔`production`; environment lain/absent invalid sampai registry mengakuinya.
 
-1. Untuk fixed single-axis option, input digest byte-exact adalah UTF-8 tanpa BOM dari lima baris berikut, masing-masing diakhiri LF (`\n`), termasuk trailing LF terakhir: literal `xg-option-digest-v1`, `decisionId`, `axisId` (`main` untuk single-axis), `chosenOptionId`. Tidak ada markdown, heading, whitespace tambahan, checkbox, CRLF, Unicode normalization, atau prose annotation.
-2. Untuk structured answers/decision object, canonical JSON adalah UTF-8 tanpa BOM, object keys disorting ascending berdasarkan byte UTF-8 key, array order significant, tidak ada insignificant whitespace, string memakai escaping JSON minimal RFC 8259, numeric owner/machine values direpresentasikan sebagai decimal string canonical, Unicode tidak dinormalisasi, dan file/input diakhiri tepat satu LF. Digest adalah SHA-256 lowercase hex atas bytes itu.
-3. `chosenOptionDigestSha256` dihitung per axis. Untuk multi-axis, `decisionDigestSha256` dihitung atas canonical closure object v2 yang memuat `schemaVersion`, `decisionId`, `decisionStatus`, `structuredAnswers`, `numericMeasurements`, `artifactRefs`, `decisionScope`, `decisionExpiry`, `decisionBinding`, `technicalVerdict`, dan `ownerDisposition`. Field witness/signature tidak masuk decision digest; ia custody evidence terpisah.
-4. Golden vectors publik minimum (dua verifier independen tetap dependency upstream implementation):
+### Canonicalization, source digest, dan adapter registry
 
-| vector | canonical input ringkas | expected SHA-256 |
-|---|---|---|
-| XG-20 temporal A | `xg-option-digest-v1\nXG-20\nxg20.temporalPolicy\nA\n` | `33edfc0e8e0b78665527a4e638bbe6fa9aa0a0acb983a3bb0e2a3c6f8226353e` |
-| XG-20 attachment E | `xg-option-digest-v1\nXG-20\nxg20.attachmentAccess\nE\n` | `ea6b2af1f051b42c6c9cc4156e05917d2247f6eb4bd3643e534fb829097a0844` |
-| XG-20 structured pair A+E | canonical JSON exact `{"answers":[{"axisId":"xg20.attachmentAccess","chosenOptionId":"E"},{"axisId":"xg20.temporalPolicy","chosenOptionId":"A"}],"decisionId":"XG-20","schemaVersion":"xg-structured-answers-v1"}
-` | `2bfd2a208f146677bf4f2a214c7e367490f01b62ce55fa865963a6412396db1d` |
+1. Single-axis digest input adalah UTF-8 tanpa BOM dari **empat baris** LF-terminated: `xg-option-digest-v1`, `decisionId`, `axisId` (`main` untuk single-axis), `chosenOptionId`; termasuk trailing LF terakhir. Tidak ada markdown/whitespace tambahan/CRLF/Unicode normalization.
+2. Canonical JSON: UTF-8 tanpa BOM, object keys sorted ascending by UTF-8 bytes, array order significant, no insignificant whitespace, minimal RFC-8259 escaping, numeric sebagai decimal string canonical, Unicode tidak dinormalisasi, input diakhiri tepat satu LF.
+3. Source/evidence digest dokumen git-tracked memakai **exact git blob content bytes** (`git cat-file blob <blob-id>`), bukan checkout working tree atau CRLF-expanded bytes. Register wajib menulis `sourceGitBlobId` dan `sourceGitBlobSha256Content`. Evidence non-git wajib menulis measurement method/version/environment exact.
+4. Artifact registry round-5/ADV/verifier reconciliation memakai adapter `xg-decision-binding-v1` di atas. Closure v2 bukan klaim registry final; perubahan upstream object identity/digest semantics memerlukan amendment versioned, bukan silent reinterpretation.
+5. Golden vector representation machine-stable memakai fenced blocks, bukan newline mentah dalam table cell. Dalam vector single-axis, escape notation `\n` berarti byte LF `0x0A`, bukan dua karakter backslash+n literal.
 
-5. Verifier/closure reader wajib menolak closure bila axis wajib kosong, opsi tidak ada dalam registry, digest mismatch, numeric tidak punya measurement binding atau marker blocked/amendment, `technicalVerdict` diisi owner, owner disposition mengubah verdict teknis, atau satu byte canonical input berubah.
-6. Tidak ada silent mutation: perubahan schema/canonicalization ini adalah v2. Bila format berubah lagi, wajib `xg-decision-closure-v3` dan golden vectors baru.
+Vector XG-20 temporal A:
+
+```text
+xg-option-digest-v1\nXG-20\nxg20.temporalPolicy\nA\n
+sha256=33edfc0e8e0b78665527a4e638bbe6fa9aa0a0acb983a3bb0e2a3c6f8226353e
+```
+
+Vector XG-20 attachment E:
+
+```text
+xg-option-digest-v1\nXG-20\nxg20.attachmentAccess\nE\n
+sha256=ea6b2af1f051b42c6c9cc4156e05917d2247f6eb4bd3643e534fb829097a0844
+```
+
+Vector XG-20 structured pair A+E canonical bytes exact, diikuti tepat satu LF setelah brace penutup:
+
+```json
+{"answers":[{"axisId":"xg20.attachmentAccess","chosenOptionId":"E"},{"axisId":"xg20.temporalPolicy","chosenOptionId":"A"}],"decisionId":"XG-20","schemaVersion":"xg-structured-answers-v1"}
+```
+
+Expected SHA-256 `2bfd2a208f146677bf4f2a214c7e367490f01b62ce55fa865963a6412396db1d`.
+
+6. Reader wajib menolak closure bila axis wajib kosong, opsi tidak ada registry, digest mismatch, numeric bukan decimal-string canonical atau tidak measurement-bound, scalar compatibility multi-axis salah, `artifactRefs` bukan object array, `decisionBinding` bukan registry-bound schema, `technicalVerdict` diisi owner, owner disposition mengubah verdict teknis, atau satu byte canonical input berubah.
+7. Perubahan format berikutnya wajib `xg-decision-closure-v3` dan golden vectors baru.
 
 ## Identitas packet
 
@@ -89,94 +107,106 @@ Semua field v1 tetap wajib (`decisionClosureVersion`, `decisionStatus`, `chosenO
 
 <!-- machine-checkable: owner-decision-register-r1 -->
 
-Register ini adalah satu canonical index machine-oriented untuk owner-facing decisions pada dokumen ini. Ia **bukan** decision log terisi dan tidak memutuskan owner choice. Satu row adalah authority/index; closure tetap dilakukan pada canonical home yang disebut. Alias historis hanya pointer, bukan surface signable kedua.
+Register ini adalah satu canonical index machine-oriented untuk owner-facing decisions pada dokumen ini. Source hash precedent ADR adalah `sourceGitBlobSha256Content` atas exact git blob bytes; sourceGitBlobId ADR 0017/0019/0020: `18db3b6ca344f06121f3c6acf38317c487abd41b`, `6006bc5263a5245a7f8e50cdd3403c8aca48080a`, `a0c82e11ac771336cec7ec0609b5ffa9cc7ebbca`. Ia **bukan** decision log terisi dan tidak memutuskan owner choice. Satu row adalah authority/index; closure tetap dilakukan pada canonical home yang disebut. Alias historis hanya pointer, bukan surface signable kedua.
 
-Row schema minimum: `decisionId`, `canonicalHome`, `authorityClass`, `status`, `decisionRef/digest bila decided`, `blocking stage/scope`, `upstream artifact/evidence refs`, `aliases`, `supersedes/supersededBy`. Status `UNDECIDED` berarti owner belum memilih; `APPROVED-PRECEDENT` berarti keputusan lama sudah ada tetapi tetap terikat scope/expiry dan tidak menjadi implementation dispatch; `AMENDMENT_REQUIRED` berarti fail-closed sampai amendment/artifact versioned ada; `VOID` berarti tidak boleh diratifikasi sebagai migration decision. Register juga boleh memakai `SUBORDINATE_OPERATIONAL` untuk form/binding operasional yang tidak boleh menjadi policy authority independen dan hanya sah dengan `canonicalDecisionRef/digest` dari row parent.
+Row schema minimum exact: `decisionId`, `canonicalHome`, `authorityClass`, `status`, `decisionRef/digest bila decided`, `blocking stage/scope`, `upstream artifact/evidence refs`, `aliases`, `supersedes/supersededBy`, `environmentRule`, `expiryBindingRule`. Status `UNDECIDED` berarti owner belum memilih; `APPROVED-PRECEDENT` berarti keputusan lama sudah ada tetapi tetap terikat scope/expiry dan tidak menjadi implementation dispatch; `AMENDMENT_REQUIRED` berarti fail-closed sampai amendment/artifact versioned ada; `VOID` berarti tidak boleh diratifikasi sebagai migration decision. Register juga boleh memakai `SUBORDINATE_OPERATIONAL` untuk form/binding operasional yang tidak boleh menjadi policy authority independen dan hanya sah dengan `canonicalDecisionRef/digest` dari row parent.
 
-| decisionId | canonicalHome | authorityClass | status | decisionRef/digest bila decided | blocking stage/scope | upstream/evidence refs exact | aliases historis | supersession |
-|---|---|---|---|---|---|---|---|---|
-| `XG-01` | section `XG-01` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `dispatch` | register ini + upstream refs di section gate | — | — |
-| `XG-02` | section `XG-02` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `dispatch` | register ini + upstream refs di section gate | — | — |
-| `XG-03` | section `XG-03` dokumen ini | `OWNER-RISK-ACCEPTANCE` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-04` | section `XG-04` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `dispatch` | register ini + upstream refs di section gate | — | — |
-| `XG-05` | section `XG-05` dokumen ini | `OWNER-RISK-ACCEPTANCE` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-06` | section `XG-06` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-07` | section `XG-07` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal` | register ini + upstream refs di section gate | — | — |
-| `XG-08` | section `XG-08` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-09` | section `XG-09` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-10` | section `XG-10` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-11` | section `XG-11` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-12` | section `XG-12` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-13` | section `XG-13` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-14` | section `XG-14` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-15` | section `XG-15` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-16` | section `XG-16` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-17` | section `XG-17` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-18` | section `XG-18` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal` | register ini + upstream refs di section gate | — | — |
-| `XG-19` | section `XG-19` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-20` | section `XG-20` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-21` | section `XG-21` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-22` | section `XG-22` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-23` | section `XG-23` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal` | register ini + upstream refs di section gate | — | — |
-| `XG-24` | section `XG-24` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `GO` | register ini + upstream refs di section gate | — | — |
-| `XG-25` | section `XG-25` dokumen ini | `OWNER-RISK-ACCEPTANCE` | `UNDECIDED` | `—` | `cutover` | register ini + upstream refs di section gate | — | — |
-| `XG-26` | section `XG-26` dokumen ini | `TECHNICAL-VERDICT` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — |
-| `XG-27` | section `XG-27` dokumen ini | `TECHNICAL-VERDICT` | `UNDECIDED` | `—` | `rehearsal` | register ini + upstream refs di section gate | — | — |
-| `XG-28` | section `XG-28` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `GO` | register ini + upstream refs di section gate | — | — |
-| `XG-S04-OPEN` | section `XG-S04-OPEN` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — authorization membuka WS-04 production-copy rehearsal | — | — |
-| `XG-S04-COPY-SCOPE` | section `XG-S04-COPY-SCOPE` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — scope database-only vs database+external bytes | — | — |
-| `XG-S04-MIGRATION-MODE` | section `XG-S04-MIGRATION-MODE` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — mode migration explicit; fallback butuh amendment WS-04 | — | — |
-| `XG-S04-CHAIN-SCOPE` | section `XG-S04-CHAIN-SCOPE` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — full EM7–EM10 pada copy vs selection-aware equivalent | — | — |
-| `XG-S04-CONTINUATION-SCOPE` | section `XG-S04-CONTINUATION-SCOPE` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — apakah exact-genesis/first-write proof masuk scope | — | — |
-| `XG-S04-ROSTER-ABORT` | section `XG-S04-ROSTER-ABORT` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — witness/operator roster dan no-GO/abort authority | — | — |
-| `XG-ARCH-BUSINESS-ACCESS` | section `XG-ARCH-BUSINESS-ACCESS` dokumen ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — archive business access actors/latency/retention/restore drill cadence | — | — |
-| `EM7P-SUP-01` | register ini; successor design/owner amendment required | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `implementation/rehearsal` | EM7+ §11 — shadow-target/blue-green architecture | — | — |
-| `EM7P-SUP-02` | register ini; successor design/owner amendment required | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `implementation/rehearsal` | EM7+ §11 — evidence cadence contract | — | — |
-| `EM7P-SUP-03` | register ini; successor design/owner amendment required | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `implementation/rehearsal` | EM7+ §11 — artifact/format names | — | — |
-| `EM7P-SUP-04` | register ini; successor design/owner amendment required | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `implementation/rehearsal` | EM7+ §11 — schema inventory/publication strategy | — | — |
-| `EM7P-SUP-05` | register ini; successor design/owner amendment required | `OWNER-RISK-ACCEPTANCE` | `UNDECIDED` | `—` | `implementation/rehearsal` | EM7+ §11 — direct in-place fallback retained as business contingency | — | — |
-| `EM7P-SUP-06` | register ini; successor design/owner amendment required | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation/rehearsal` | EM7+ §11 — downtime/multi-window policy | — | — |
-| `EM7P-SUP-07A` | register ini; successor design/owner amendment required | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `implementation/rehearsal` | EM7+ §11 — EM6 staging/lineage lifecycle/drop timing technical contract | — | — |
-| `EM7P-SUP-07B` | register ini; successor design/owner amendment required | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation/rehearsal` | EM7+ §11 — EM6 staging/lineage evidence/privacy retention impact | — | — |
-| `PCG-G0-01` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-S04-OPEN`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — rehearsal ID/tujuan copy; not independent authority | — | subordinate to `XG-S04-OPEN` |
-| `PCG-G0-02` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-S04-ROSTER-ABORT`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — personnel/witness/responder roster; not independent authority | — | subordinate to `XG-S04-ROSTER-ABORT` |
-| `PCG-G0-03` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-16/XG-17`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — device/media/encryption operational evidence; not independent authority | — | subordinate to `XG-16/XG-17` |
-| `PCG-G0-04` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-S04-COPY-SCOPE`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — copy content scope; not independent authority | — | subordinate to `XG-S04-COPY-SCOPE` |
-| `PCG-G0-05` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-17`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — maximum copy counts; not independent authority | — | subordinate to `XG-17` |
-| `PCG-G0-06` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-16`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — short root/encrypted volume; not independent authority | — | subordinate to `XG-16` |
-| `PCG-G0-07` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-17`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — retention deadlines; not independent authority | — | subordinate to `XG-17` |
-| `PCG-G0-08` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-17/XG-23`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — destruction method/witness; not independent authority | — | subordinate to `XG-17/XG-23` |
-| `PCG-G0-09` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-S04-ROSTER-ABORT`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — incident contact order/no-GO authority; not independent authority | — | subordinate to `XG-S04-ROSTER-ABORT` |
-| `PCG-G0-10` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-S04-ROSTER-ABORT`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — external technician/remote access exception; not independent authority | — | subordinate to `XG-S04-ROSTER-ABORT` |
-| `PCG-G0-11` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `governance floor`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — AI/chat/cloud/repository data-handling acknowledgement; not independent authority | — | subordinate to `governance floor` |
-| `PCG-G0-12` | `docs/ops/production-copy-governance-2026-12.md` §14/§16 | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `AMENDMENT_REQUIRED`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — deviation from PCG defaults; not independent authority | — | subordinate to `AMENDMENT_REQUIRED` |
-| `EMX-D1` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D1 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D1` / source sha256 `eac5139146f72de6531a97f2b672292fb916035fcf35698012d9fb01cb1874a4` | decision-scope exact-money migration | exact endpoint field names/wire contract freeze; XG-26/XG-28 precedent context | alias historis bare `D1` dilarang | — |
-| `EMX-D2` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D2 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D2` / source sha256 `eac5139146f72de6531a97f2b672292fb916035fcf35698012d9fb01cb1874a4` | decision-scope exact-money migration | compatibility window/hard version floor; XG-26/XG-28 precedent context | alias historis bare `D2` dilarang | — |
-| `EMX-D3` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D3 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D3` / source sha256 `eac5139146f72de6531a97f2b672292fb916035fcf35698012d9fb01cb1874a4` | decision-scope exact-money migration | posting idempotency cross-deploy rule; XG-19/XG-26 precedent context | alias historis bare `D3` dilarang | — |
-| `EMX-D4` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D4 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D4` / source sha256 `eac5139146f72de6531a97f2b672292fb916035fcf35698012d9fb01cb1874a4` | decision-scope exact-money migration | legacy policy threshold provenance/mapping; XG-22/XG-26 precedent context | alias historis bare `D4` dilarang | — |
-| `EMX-D5` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D5 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D5` / source sha256 `eac5139146f72de6531a97f2b672292fb916035fcf35698012d9fb01cb1874a4` | decision-scope exact-money migration | customer-credit digit provenance/representation; XG-22/XG-26 precedent context | alias historis bare `D5` dilarang | — |
-| `EMX-D6` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D6 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D6` / source sha256 `eac5139146f72de6531a97f2b672292fb916035fcf35698012d9fb01cb1874a4` | decision-scope exact-money migration | REAL cleansing fail-closed policy; XG-02/XG-26 precedent context | alias historis bare `D6` dilarang | — |
-| `EMX-D7` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D7 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D7` / source sha256 `eac5139146f72de6531a97f2b672292fb916035fcf35698012d9fb01cb1874a4` | decision-scope exact-money migration | explicit owner-triggered maintenance window/single writer; XG-01/XG-05/XG-18/XG-28; tetap binding sebagai execution safety posture | alias historis bare `D7` dilarang | — |
-| `EMX-D8` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D8 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D8` / source sha256 `eac5139146f72de6531a97f2b672292fb916035fcf35698012d9fb01cb1874a4` | decision-scope exact-money migration | backup-restore-only rollback acceptance with preconditions; XG-18/XG-28; tetap binding, copy-forward menambah pre-seal discard/quarantine tanpa membuka reverse SQL | alias historis bare `D8` dilarang | — |
-| `BR-G18` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G18` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | backup authenticity/provenance/chain-of-custody; mapped to XG-25/XG-23 | — | — |
-| `BR-G16+AF-G7` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G16+AF-G7` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | SQLite durability/process-lock posture; mapped to XG-23/XG-05 | — | — |
-| `BR-G5` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G5` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | exact capability matrix; mapped to XG-14/XG-25 | — | — |
-| `BR-G4` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G4` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | unattended recovery-key architecture; mapped to XG-15/XG-25 | — | — |
-| `BR-G1` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G1` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | RPO tiering; mapped to XG-23 | — | — |
-| `BR-G2` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G2` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | production media floor; mapped to XG-23 | — | — |
-| `BR-G8` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G8` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | continuity mode after restore; mapped to XG-28 | — | — |
-| `BR-G6` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G6` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | security-state after restore; mapped to XG-14/XG-28 | — | — |
-| `BR-G13A+ATT-G8` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G13A+ATT-G8` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | external attachment bytes backup scope; mapped to XG-16/XG-17/XG-S04-COPY-SCOPE | — | — |
-| `BR-G13B` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G13B` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | first trusted device canonical procedure; mapped to XG-14/XG-25 | — | — |
-| `X-AF-G6` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§X-AF-G6` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | anti-fraud continuity approver alignment; mapped to XG-12/XG-28 | — | — |
-| `X-RR-G13` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§X-RR-G13` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | refund object activation/retention/backup bytes; mapped to XG-09/XG-17 | — | — |
-| `BR-NG1` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-NG1` / source sha256 `56b1d99475e7dbde7f0faca6d041ccc41a09b57022d2a9bc89e988c101fd7469` | backup/restore posture; activation still evidence-bound | Ketoko retention/archive read-only hygiene; mapped to XG-ARCH-BUSINESS-ACCESS context | — | — |
-| `EMX-LOCK-001` | `docs/decisions/0020-exact-money-serial-lock-owner-window-identity.md` | `DESIGN-AUTHORITATIVE` | `APPROVED-PRECEDENT` | `ADR0020` / source sha256 `33977f68e8752de09e8758744f263c15f0157b32a17f96789937b6582387b954` | serial lock owner/window identity | implementation-boundary interpretation of EMX-D7; tidak membuka ulang owner decision; maps XG-01/XG-05/XG-18/XG-28 | — | — |
-| `OP-D1..OP-D6` | legacy worksheet/runbooks atau register ini | `OWNER-BUSINESS` | `VOID` | `—` | `none` | legacy migration surface; semua migration portion void/superseded by XG/register | lihat alias registry | — |
-| `OPR-D4-WHATSAPP` | legacy worksheet/runbooks atau register ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `non-migration operations` | residue non-migration WhatsApp; tidak menahan/membuka migration | lihat alias registry | — |
-| `OPR-D5-POS-DRAFT` | legacy worksheet/runbooks atau register ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `non-migration operations` | residue non-migration POS draft risk | lihat alias registry | — |
-| `OPR-D6-USB-ROUTINE` | legacy worksheet/runbooks atau register ini | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `non-migration operations` | routine USB/drill/orphan-backup controls only | lihat alias registry | — |
-| `WS01-MANUAL-INPUT-COST-GAP` | legacy worksheet/runbooks atau register ini | `OWNER-BUSINESS` | `AMENDMENT_REQUIRED` | `—` | `implementation` | explicit fail-closed gap: purchase/positive-adjust invalid input-cost facts have no audited artifact path in current contract | lihat alias registry | — |
+| decisionId | canonicalHome | authorityClass | status | decisionRef/digest bila decided | blocking stage/scope | upstream/evidence refs exact | aliases historis | supersession | environmentRule | expiryBindingRule |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `XG-01` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-01` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `dispatch` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-02` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-02` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `dispatch` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-03` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-03` | `OWNER-RISK-ACCEPTANCE` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-04` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-04` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `dispatch` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-05` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-05` | `OWNER-RISK-ACCEPTANCE` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-06` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-06` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-07` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-07` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-08` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-08` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-09` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-09` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-10` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-10` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-11` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-11` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-12` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-12` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-13` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-13` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-14` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-14` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-15` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-15` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-16` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-16` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-17` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-17` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-18` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-18` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-19` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-19` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-20` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-20` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-21` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-21` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-22` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-22` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-23` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-23` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-24` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-24` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `GO` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-25` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-25` | `OWNER-RISK-ACCEPTANCE` | `UNDECIDED` | `—` | `cutover` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-26` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-26` | `TECHNICAL-VERDICT` | `UNDECIDED` | `—` | `implementation` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-27` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-27` | `TECHNICAL-VERDICT` | `UNDECIDED` | `—` | `rehearsal` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-28` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-28` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `GO` | register ini + upstream refs di section gate | — | — | per-closure-v2 | none-until-decided |
+| `XG-S04-OPEN` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-OPEN` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — authorization membuka WS-04 production-copy rehearsal | — | — | per-closure-v2 | none-until-decided |
+| `XG-S04-COPY-SCOPE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-COPY-SCOPE` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — scope database-only vs database+external bytes | — | — | per-closure-v2 | none-until-decided |
+| `XG-S04-MIGRATION-MODE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-MIGRATION-MODE` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — mode migration explicit; fallback butuh amendment WS-04 | — | — | per-closure-v2 | none-until-decided |
+| `XG-S04-CHAIN-SCOPE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-CHAIN-SCOPE` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — full EM7–EM10 pada copy vs selection-aware equivalent | — | — | per-closure-v2 | none-until-decided |
+| `XG-S04-CONTINUATION-SCOPE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-CONTINUATION-SCOPE` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — apakah exact-genesis/first-write proof masuk scope | — | — | per-closure-v2 | none-until-decided |
+| `XG-S04-ROSTER-ABORT` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-ROSTER-ABORT` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — witness/operator roster dan no-GO/abort authority | — | — | per-closure-v2 | none-until-decided |
+| `XG-ARCH-BUSINESS-ACCESS` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-ARCH-BUSINESS-ACCESS` | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `rehearsal/implementation` | WS-04/program R2 — archive business access actors/latency/retention/restore drill cadence | — | — | per-closure-v2 | none-until-decided |
+| `EM7P-SUP-01` | register ini; successor design/owner amendment required | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `implementation/rehearsal` | EM7+ §11 — shadow-target/blue-green architecture | — | — | per-closure-v2 | none-until-decided |
+| `EM7P-SUP-02` | register ini; successor design/owner amendment required | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `implementation/rehearsal` | EM7+ §11 — evidence cadence contract | — | — | per-closure-v2 | none-until-decided |
+| `EM7P-SUP-03` | register ini; successor design/owner amendment required | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `implementation/rehearsal` | EM7+ §11 — artifact/format names | — | — | per-closure-v2 | none-until-decided |
+| `EM7P-SUP-04` | register ini; successor design/owner amendment required | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `implementation/rehearsal` | EM7+ §11 — schema inventory/publication strategy | — | — | per-closure-v2 | none-until-decided |
+| `EM7P-SUP-05` | register ini; successor design/owner amendment required | `OWNER-RISK-ACCEPTANCE` | `UNDECIDED` | `—` | `implementation/rehearsal` | EM7+ §11 — direct in-place fallback retained as business contingency | — | — | per-closure-v2 | none-until-decided |
+| `EM7P-SUP-06` | register ini; successor design/owner amendment required | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation/rehearsal` | EM7+ §11 — downtime/multi-window policy | — | — | per-closure-v2 | none-until-decided |
+| `EM7P-SUP-07A` | register ini; successor design/owner amendment required | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `implementation/rehearsal` | EM7+ §11 — EM6 staging/lineage lifecycle/drop timing technical contract | — | — | per-closure-v2 | none-until-decided |
+| `EM7P-SUP-07B` | register ini; successor design/owner amendment required | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `implementation/rehearsal` | EM7+ §11 — EM6 staging/lineage evidence/privacy retention impact | — | — | per-closure-v2 | none-until-decided |
+| `PCG-G0-01` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-S04-OPEN`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — rehearsal ID/tujuan copy; not independent authority | — | subordinate to `XG-S04-OPEN` | parent-inherited | parent-binding-required |
+| `PCG-G0-02` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-S04-ROSTER-ABORT`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — personnel/witness/responder roster; not independent authority | — | subordinate to `XG-S04-ROSTER-ABORT` | parent-inherited | parent-binding-required |
+| `PCG-G0-03` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parents `XG-16`; `XG-17`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — device/media/encryption operational evidence; not independent authority | — | subordinate to `XG-16` + `XG-17` | parent-inherited | parent-binding-required |
+| `PCG-G0-04` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-S04-COPY-SCOPE`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — copy content scope; not independent authority | — | subordinate to `XG-S04-COPY-SCOPE` | parent-inherited | parent-binding-required |
+| `PCG-G0-05` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-17`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — maximum copy counts; not independent authority | — | subordinate to `XG-17` | parent-inherited | parent-binding-required |
+| `PCG-G0-06` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-16`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — short root/encrypted volume; not independent authority | — | subordinate to `XG-16` | parent-inherited | parent-binding-required |
+| `PCG-G0-07` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-17`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — retention deadlines; not independent authority | — | subordinate to `XG-17` | parent-inherited | parent-binding-required |
+| `PCG-G0-08` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parents `XG-17`; `XG-23`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — destruction method/witness; not independent authority | — | subordinate to `XG-17` + `XG-23` | parent-inherited | parent-binding-required |
+| `PCG-G0-09` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-S04-ROSTER-ABORT`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — incident contact order/no-GO authority; not independent authority | — | subordinate to `XG-S04-ROSTER-ABORT` | parent-inherited | parent-binding-required |
+| `PCG-G0-10` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `XG-S04-ROSTER-ABORT`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — external technician/remote access exception; not independent authority | — | subordinate to `XG-S04-ROSTER-ABORT` | parent-inherited | parent-binding-required |
+| `PCG-G0-11` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `PCG-RULE-AI-DATA-HANDLING`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — AI/chat/cloud/repository data-handling acknowledgement; not independent authority | — | subordinate to `PCG-RULE-AI-DATA-HANDLING` | parent-inherited | parent-binding-required |
+| `PCG-G0-12` | `docs/ops/production-copy-governance-2026-12.md` §16 Form PCG-00-A per-binding matrix | `OWNER-BUSINESS` | `SUBORDINATE_OPERATIONAL` | parent `PCG-RULE-DEVIATION-AMENDMENT`; instance refs blank | `rehearsal` | WS-00/G0 operational binding — deviation from PCG defaults; not independent authority | — | subordinate to `PCG-RULE-DEVIATION-AMENDMENT` | parent-inherited | parent-binding-required |
+
+| `PCG-RULE-AI-DATA-HANDLING` | `docs/ops/production-copy-governance-2026-12.md` §3 access model | `DESIGN-AUTHORITATIVE` | `APPROVED-PRECEDENT` | `PCG§2/§3` governance floor | `rehearsal` | non-optional prohibition: raw production data tidak ke AI/chat/cloud/repository | — | governance floor; bukan owner choice | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `PCG-RULE-DEVIATION-AMENDMENT` | `docs/ops/production-copy-governance-2026-12.md` §16 deviation rule | `DESIGN-AUTHORITATIVE` | `AMENDMENT_REQUIRED` | `—` | `rehearsal` | deviations require exact risk-bound expiry-bound amendment | — | amendment gate; bukan owner choice | per-closure-v2 | amendment-required-until-versioned |
+| `EMX-D1` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D1 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D1` / sourceGitBlobSha256Content `b4c66d14df62ed57d6d6cb906abb16febb22e576387a165f7ad2e5eb368b1d22` | decision-scope exact-money migration | exact endpoint field names/wire contract freeze; XG-26/XG-28 precedent context | alias historis bare `D1` dilarang | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `EMX-D2` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D2 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D2` / sourceGitBlobSha256Content `b4c66d14df62ed57d6d6cb906abb16febb22e576387a165f7ad2e5eb368b1d22` | decision-scope exact-money migration | compatibility window/hard version floor; XG-26/XG-28 precedent context | alias historis bare `D2` dilarang | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `EMX-D3` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D3 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D3` / sourceGitBlobSha256Content `b4c66d14df62ed57d6d6cb906abb16febb22e576387a165f7ad2e5eb368b1d22` | decision-scope exact-money migration | posting idempotency cross-deploy rule; XG-19/XG-26 precedent context | alias historis bare `D3` dilarang | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `EMX-D4` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D4 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D4` / sourceGitBlobSha256Content `b4c66d14df62ed57d6d6cb906abb16febb22e576387a165f7ad2e5eb368b1d22` | decision-scope exact-money migration | legacy policy threshold provenance/mapping; XG-22/XG-26 precedent context | alias historis bare `D4` dilarang | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `EMX-D5` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D5 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D5` / sourceGitBlobSha256Content `b4c66d14df62ed57d6d6cb906abb16febb22e576387a165f7ad2e5eb368b1d22` | decision-scope exact-money migration | customer-credit digit provenance/representation; XG-22/XG-26 precedent context | alias historis bare `D5` dilarang | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `EMX-D6` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D6 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D6` / sourceGitBlobSha256Content `b4c66d14df62ed57d6d6cb906abb16febb22e576387a165f7ad2e5eb368b1d22` | decision-scope exact-money migration | REAL cleansing fail-closed policy; XG-02/XG-26 precedent context | alias historis bare `D6` dilarang | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `EMX-D7` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D7 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D7` / sourceGitBlobSha256Content `b4c66d14df62ed57d6d6cb906abb16febb22e576387a165f7ad2e5eb368b1d22` | decision-scope exact-money migration | explicit owner-triggered maintenance window/single writer; XG-01/XG-05/XG-18/XG-28; tetap binding sebagai execution safety posture | alias historis bare `D7` dilarang | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `EMX-D8` | `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md` §D8 | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0017§D8` / sourceGitBlobSha256Content `b4c66d14df62ed57d6d6cb906abb16febb22e576387a165f7ad2e5eb368b1d22` | decision-scope exact-money migration | backup-restore-only rollback acceptance with preconditions; XG-18/XG-28; tetap binding, copy-forward menambah pre-seal discard/quarantine tanpa membuka reverse SQL | alias historis bare `D8` dilarang | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-G18` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G18` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | backup authenticity/provenance/chain-of-custody; mapped to XG-25/XG-23 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-G16` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G16` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | atomic aspect of jointly adopted ADR item; not independent re-vote; SQLite durability/process-lock posture; mapped to XG-23/XG-05 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `AF-G7` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§AF-G7` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | atomic aspect of jointly adopted ADR item; not independent re-vote; SQLite durability/process-lock posture; mapped to XG-23/XG-05 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-G5` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G5` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | exact capability matrix; mapped to XG-14/XG-25 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-G4` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G4` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | unattended recovery-key architecture; mapped to XG-15/XG-25 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-G1` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G1` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | RPO tiering; mapped to XG-23 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-G2` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G2` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | production media floor; mapped to XG-23 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-G8` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G8` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | continuity mode after restore; mapped to XG-28 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-G6` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G6` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | security-state after restore; mapped to XG-14/XG-28 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-G13A` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G13A` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | atomic aspect of jointly adopted ADR item; not independent re-vote; external attachment bytes backup scope; mapped to XG-16/XG-17/XG-S04-COPY-SCOPE | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `ATT-G8` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§ATT-G8` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | atomic aspect of jointly adopted ADR item; not independent re-vote; external attachment bytes backup scope; mapped to XG-16/XG-17/XG-S04-COPY-SCOPE | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-G13B` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-G13B` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | first trusted device canonical procedure; mapped to XG-14/XG-25 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `X-AF-G6` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§X-AF-G6` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | anti-fraud continuity approver alignment; mapped to XG-12/XG-28 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `X-RR-G13` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§X-RR-G13` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | refund object activation/retention/backup bytes; mapped to XG-09/XG-17 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `BR-NG1` | `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | `OWNER-BUSINESS` | `APPROVED-PRECEDENT` | `ADR0019§BR-NG1` / sourceGitBlobSha256Content `ea29c166b342a58bb3af81065b986c87bd5bdd0ecf459d4e92e04a903d4d39c6` | backup/restore posture; activation still evidence-bound | Ketoko retention/archive read-only hygiene; mapped to XG-ARCH-BUSINESS-ACCESS context | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `EMX-LOCK-001` | `docs/decisions/0020-exact-money-serial-lock-owner-window-identity.md` | `DESIGN-AUTHORITATIVE` | `APPROVED-PRECEDENT` | `ADR0020` / sourceGitBlobSha256Content `7e157181d333b00d2454481ee2108c2227757412118a0376ed5cbcacb559189f` | serial lock owner/window identity | implementation-boundary interpretation of EMX-D7; tidak membuka ulang owner decision; maps XG-01/XG-05/XG-18/XG-28 | — | — | source-scope-exact | none-defined-in-source;no-implementation-dispatch |
+| `OP-D1` | `docs/ops/owner-decision-worksheet-2026-12.md` §OP-D1 | `OWNER-BUSINESS` | `VOID` | `—` | `none` | legacy migration surface void/superseded by XG/register | bare `D1` alias historis | superseded by `XG-*` | void-nonexecutable | void-no-expiry |
+| `OP-D2` | `docs/ops/owner-decision-worksheet-2026-12.md` §OP-D2 | `OWNER-BUSINESS` | `VOID` | `—` | `none` | legacy migration surface void/superseded by XG/register | bare `D2` alias historis | superseded by `XG-*` | void-nonexecutable | void-no-expiry |
+| `OP-D2a` | `docs/ops/owner-decision-worksheet-2026-12.md` §OP-D2a | `OWNER-BUSINESS` | `VOID` | `—` | `none` | legacy migration freeze unfreeze scope void | bare `D2a` alias historis | superseded by `XG-01/XG-04` | void-nonexecutable | void-no-expiry |
+| `OP-D2b` | `docs/ops/owner-decision-worksheet-2026-12.md` §OP-D2b | `OWNER-BUSINESS` | `VOID` | `—` | `none` | legacy migration sequencing void | bare `D2b` alias historis | superseded by `XG-01/XG-04` | void-nonexecutable | void-no-expiry |
+| `OP-D2c` | `docs/ops/owner-decision-worksheet-2026-12.md` §OP-D2c | `OWNER-BUSINESS` | `VOID` | `—` | `none` | legacy implementation authorization void | bare `D2c` alias historis | superseded by `XG-01` | void-nonexecutable | void-no-expiry |
+| `OP-D2d` | `docs/ops/owner-decision-worksheet-2026-12.md` §OP-D2d | `OWNER-BUSINESS` | `VOID` | `—` | `none` | legacy migration timing/date void | bare `D2d` alias historis | superseded by `XG-18/XG-27/XG-28` | void-nonexecutable | void-no-expiry |
+| `OP-D3` | `docs/ops/owner-decision-worksheet-2026-12.md` §OP-D3 | `OWNER-BUSINESS` | `VOID` | `—` | `none` | legacy migration evidence/cutover surface void | bare `D3` alias historis | superseded by `XG-*` | void-nonexecutable | void-no-expiry |
+| `OP-D6-MIGRATION` | `docs/ops/owner-decision-worksheet-2026-12.md` §OP-D6 | `OWNER-BUSINESS` | `VOID` | `—` | `none` | migration meaning of OP-D6 void; only routine residue lives as `OPR-D6-USB-ROUTINE` | bare `D6` migration alias historis | superseded by `XG-*` | void-nonexecutable | void-no-expiry |
+| `OPR-D4-WHATSAPP` | `docs/ops/owner-decision-worksheet-2026-12.md` §OPR-D4-WHATSAPP | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `non-migration operations` | residue non-migration WhatsApp; tidak menahan/membuka migration | lihat alias registry | — | per-closure-v2 | none-until-decided |
+| `OPR-D5-POS-DRAFT` | `docs/ops/owner-decision-worksheet-2026-12.md` §OPR-D5-POS-DRAFT | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `non-migration operations` | residue non-migration POS draft risk | lihat alias registry | — | per-closure-v2 | none-until-decided |
+| `OPR-D6-USB-ROUTINE` | `docs/ops/owner-decision-worksheet-2026-12.md` §OPR-D6-USB-ROUTINE | `OWNER-BUSINESS` | `UNDECIDED` | `—` | `non-migration operations` | routine USB/drill/orphan-backup controls only | lihat alias registry | — | per-closure-v2 | none-until-decided |
+| `WS01-MANUAL-INPUT-COST-GAP` | `docs/reviews/owner-packet-r4-2026-12.md` `owner-decision-register-r1` row `WS01-MANUAL-INPUT-COST-GAP` | `OWNER-BUSINESS` | `AMENDMENT_REQUIRED` | `—` | `implementation` | explicit fail-closed gap: purchase/positive-adjust invalid input-cost facts have no audited artifact path in current contract | lihat alias registry | — | per-closure-v2 | none-until-decided |
 
 
 ### EM7+ structured adjudication detail
@@ -205,12 +235,12 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 | `EMX-D1..EMX-D8` | ADR 0017 exact-money approved decisions | bare `D1..D8` dilarang dalam dokumen live |
 | `EMX-LOCK-001` | ADR 0020 serial lock owner/window identity | implementation boundary precedent, bukan owner gate baru |
 | `BR-*`, `X-AF-G6`, `X-RR-G13` | ADR 0019 backup/restore approved decisions | scope backup/restore; mapping ke XG tidak berarti re-vote |
-| `OP-D1..OP-D6` | legacy owner-packet migration D-series | **VOID for migration**; tidak signable |
+| `OP-D1..OP-D6` | **ALIAS-GROUP-NON-DECISION** untuk legacy owner-packet migration D-series | **VOID for migration**; tidak signable; atomic rows register memakai `OP-D1`, `OP-D2`, `OP-D2a..d`, `OP-D3`, `OP-D6-MIGRATION` |
 | `OPR-D4-WHATSAPP`, `OPR-D5-POS-DRAFT`, `OPR-D6-USB-ROUTINE` | residue non-migration legacy | bukan migration, freeze, implementation, cutoff, cutover, atau GO |
 | `WS01-D1..WS01-D9` | internal WS-01 design decisions | design-internal, bukan owner gate canonical |
 | `CAS-WITHDRAWN-D7/D7a/D8/D9/D9a` | usulan artifact-CAS yang ditarik | VOID/historical alias only |
 | `FED-OD-1..FED-OD-6` | federated owner decisions OD-1..OD-6/R3 | alias lama `OD-1..OD-6`; closure machine melalui XG-21 structured axes |
-| `ODG-COST-01/RET/OPN/CASH/FRD/CLR` | boundary owner gates | canonical melalui XG-08..XG-13 |
+| `ODG-COST-01`, `ODG-RET`, `ODG-OPN`, `ODG-CASH`, `ODG-FRD`, `ODG-CLR` | boundary owner gates | canonical melalui XG-08..XG-13 |
 | `OG-FB-01..OG-FB-08` | federated residual gates | bukan owner decision final; mapped ke XG-19..XG-24 |
 | `CF-OD-01..CF-OD-12` | copy-forward owner decision numbering lama | alias only; canonical XG-09..XG-20 sesuai packet explainer |
 
@@ -218,7 +248,7 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 
 1. `docs/ops/production-readiness-final-report-2026-12.md` berada di luar file-scope lane ini dan belum diamendemen. Karena itu CP-01 tidak ditutup di sini: dokumen itu harus diperlakukan **VOID-FOR-MIGRATION/POINT-IN-TIME** sampai banner upstream ditambahkan; tidak boleh ada owner signature OP-D1–OP-D6 dari surface itu.
 2. `WS01-MANUAL-INPUT-COST-GAP` adalah hard migration blocker fail-closed. Artifact `movement_cost_owner_corrections` hanya untuk system-derived moving-average replay; purchase/positive-adjust invalid dan downstream blocked rows tidak eligible. Sampai business-correction artifact/schema audited dan owner-certified ada, rows `manual_owner_required` tidak punya terminal disposition dan migration exact chain tidak boleh dianggap complete.
-3. Independent verifier implementation untuk digest/closure v2, artifact registry R4 final, ADV-01..ADV-19 closure matrix, dan validator/golden-vector corpus tetap upstream dependency. Register ini membuat requirement exact; ia tidak mengklaim verifier/artifact sudah ada.
+3. Independent verifier implementation untuk digest/closure v2, artifact registry R4 final, ADV-01..ADV-19 closure matrix, dan validator/golden-vector corpus tetap upstream dependency. Register ini membuat requirement exact; ia tidak mengklaim verifier/artifact sudah ada. Compatibility adapter explicit adalah `xg-decision-binding-v1`; sampai registry snapshot digest stabil, field itu `null` dan closure tetap tidak boleh `CLOSED`.
 
 ---
 
@@ -248,29 +278,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-01 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-01 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -298,29 +328,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-02 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-02 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -334,9 +364,9 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 
 **Pilihan owner dan consequence exact:**
 
-- [ ] **A — ratifikasi contract WS-01 sudah memenuhi streaming/count/hash/accessor.** Consequence: WS-02 coding boleh mulai hanya bila XG-01 dan XG-04 juga sah; ini bukan acceptance production.
-- [ ] **B — tolak evidence contract / minta perbaikan.** Consequence: WS-02 coding tidak boleh mulai; WS-01 kembali ke implementation/amendment.
-- [ ] **C — setujui versioning amendment berbeda.** Consequence: WS-02 tetap STOP sampai amendment versioned, compatibility matrix, dan golden vectors ada.
+- [ ] **A — ACCEPT independent technical verdict atas evidence contract WS-01 streaming/count/hash/accessor.** Consequence: WS-02 coding boleh mulai hanya bila XG-01 dan XG-04 juga sah; ini bukan acceptance production.
+- [ ] **B — REJECT independent technical verdict/evidence contract.** Consequence: WS-02 coding tidak boleh mulai; WS-01 kembali ke implementation/amendment.
+- [ ] **C — REQUEST_REMEDIATION berupa versioning amendment berbeda.** Consequence: WS-02 tetap STOP sampai amendment versioned, compatibility matrix, dan golden vectors ada.
 
 **Consequence bila tidak dijawab/evidence absent:** coding WS-02 dilarang. Jika production interface tetap `ReadonlyMap` total, lane WS-02 tidak boleh mulai.
 
@@ -348,29 +378,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-03 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-03 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -398,29 +428,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-04 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-04 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -434,9 +464,9 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 
 **Pilihan owner dan consequence exact:**
 
-- [ ] **A — setujui prosedur writer-stop dan bentuk evidence yang didaftarkan.** Consequence: procedure boleh dipakai dalam implementation/rehearsal; evidence aktual tetap wajib pada setiap run.
-- [ ] **B — tolak prosedur/evidence inventory.** Consequence: EM6 run production-shaped tidak sah; missing evidence pada crash gap membuat quarantine mandatory.
-- [ ] **C — minta amendment prosedur operasional.** Consequence: run tidak valid sampai prosedur baru tertulis dan evidence inverse-nya tersedia.
+- [ ] **A — ACCEPT independent technical verdict atas prosedur writer-stop dan bentuk evidence yang didaftarkan.** Consequence: procedure boleh dipakai dalam implementation/rehearsal; evidence aktual tetap wajib pada setiap run.
+- [ ] **B — REJECT independent technical verdict/prosedur/evidence inventory.** Consequence: EM6 run production-shaped tidak sah; missing evidence pada crash gap membuat quarantine mandatory.
+- [ ] **C — REQUEST_REMEDIATION berupa amendment prosedur operasional.** Consequence: run tidak valid sampai prosedur baru tertulis dan evidence inverse-nya tersedia.
 
 **Consequence bila tidak dijawab/evidence absent:** preflight/resume/pre-final tidak dapat diterima; bila crash gap tanpa evidence, state wajib quarantine.
 
@@ -448,29 +478,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-05 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-05 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -499,29 +529,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-06 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-06 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -550,29 +580,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-07 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-07 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 ## XG-08 — Inventory cost semantics lintas boundary
@@ -599,29 +629,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-08 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-08 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -652,29 +682,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-09 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-09 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -703,29 +733,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-10 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-10 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -754,29 +784,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-11 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-11 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -805,29 +835,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-12 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-12 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -856,29 +886,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-13 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-13 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -906,29 +936,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-14 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-14 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 ## XG-15 — Backup key epochs/config reuse versus rotation
@@ -956,29 +986,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-15 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-15 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1019,29 +1049,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-16 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-16 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1081,29 +1111,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-17 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-17 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1133,29 +1163,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-18 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-18 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1183,29 +1213,29 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-19 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-19 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1248,29 +1278,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-20 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-20 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1313,29 +1343,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-21 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-21 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 ## XG-22 — Authorization exact DB mutation/lineage migration
@@ -1362,29 +1392,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-22 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-22 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1425,29 +1455,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-23 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-23 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1476,29 +1506,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-24 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-24 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1512,10 +1542,10 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 
 **Pilihan owner dan consequence exact:**
 
-- [ ] **A — owner-controlled offline key custody + external fingerprint + witness.** Consequence: signing dapat dievaluasi bila trust bundle lengkap; owner/operator bertanggung jawab custody fisik.
-- [ ] **B — external custody/anchoring/trust service.** Consequence: dependency eksternal harus didaftarkan; evidence custody/verification service wajib; tidak otomatis lebih aman.
-- [ ] **C — custom/dual-control custody.** Consequence: prosedur exact, actor separation, compromise/rotation handling, dan witness wajib ditulis sebelum signing.
-- [ ] **D — tolak semua custody posture.** Consequence: production signing/cutover STOP.
+- [ ] **A — ACCEPT independent custody/trust verdict untuk owner-controlled offline key custody + external fingerprint + witness.** Consequence: signing dapat dievaluasi bila trust bundle lengkap; owner/operator bertanggung jawab custody fisik.
+- [ ] **B — ACCEPT independent custody/trust verdict untuk external custody/anchoring/trust service.** Consequence: dependency eksternal harus didaftarkan; evidence custody/verification service wajib; tidak otomatis lebih aman.
+- [ ] **C — REQUEST_REMEDIATION/amendment untuk custom/dual-control custody sebelum acceptance.** Consequence: prosedur exact, actor separation, compromise/rotation handling, dan witness wajib ditulis sebelum signing.
+- [ ] **D — REJECT semua custody posture / NO_GO.** Consequence: production signing/cutover STOP.
 
 **Consequence bila tidak dijawab/evidence absent:** production seal/signing/crossing artifact tidak sah; cutover STOP.
 
@@ -1527,33 +1557,33 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-25 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-25 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
-## XG-26 — Artifact upstream implementation-complete
+## XG-26 — Artifact upstream evidence acceptance
 
 - Kelas: `IMPL-GATE`
 - Blocking stage: `implementation`
@@ -1563,9 +1593,9 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 
 **Pilihan owner dan consequence exact:**
 
-- [ ] **A — ratifikasi artifact inventory implementation-complete berdasarkan evidence.** Consequence: dependent implementation/rehearsal boleh memakai artifact itu sesuai environment; production artifact tetap harus production-shaped dan witness-valid.
-- [ ] **B — tolak inventory/minta perbaikan.** Consequence: dependent reports/copy verification fail closed sampai artifact lengkap/konsisten.
-- [ ] **C — ratifikasi fixture-only progress.** Consequence: fixture development boleh dilanjutkan, tetapi production bridge/copy-forward/EM6 seal tetap blocked.
+- [ ] **A — ACCEPT independent technical verdict atas artifact inventory evidence.** Consequence: dependent implementation/rehearsal boleh memakai artifact itu sesuai environment; production artifact tetap harus production-shaped dan witness-valid.
+- [ ] **B — REJECT independent technical verdict/inventory.** Consequence: dependent reports/copy verification fail closed sampai artifact lengkap/konsisten.
+- [ ] **C — ACCEPT_RISK hanya untuk fixture-only progress terbatas; production tetap NO_GO.** Consequence: fixture development boleh dilanjutkan, tetapi production bridge/copy-forward/EM6 seal tetap blocked.
 
 **Consequence bila tidak dijawab/evidence absent:** artifact yang hilang, schema/hash mismatch, unreconciled partition/lineage/ordinal, atau synthetic fixture yang dipresentasikan sebagai production membuat STOP/fail closed.
 
@@ -1577,29 +1607,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-26 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-26 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1613,10 +1643,11 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 
 **Pilihan owner dan consequence exact:**
 
-- [ ] **A — terima rehearsal evidence sebagai PASS.** Consequence: program eligible meminta final owner GO/NO-GO pada XG-28; ini sendiri bukan GO.
-- [ ] **B — tolak evidence/minta rerun.** Consequence: cutover tidak boleh dijadwalkan; gap yang owner tulis harus diperbaiki/diukur ulang.
-- [ ] **C — terima sebagian dan nyatakan sisanya NO-GO.** Consequence: hanya bagian yang exact tertulis boleh dianggap pass; cutover tetap tidak boleh sampai semua precondition pass.
-- [ ] **D — NO-GO.** Consequence: migration production berhenti/ditunda; tidak ada cutover.
+- [ ] **A — ACCEPT independent rehearsal verdict; eligible meminta final owner GO/NO-GO pada XG-28.** Consequence: program eligible meminta final owner GO/NO-GO pada XG-28; ini sendiri bukan GO.
+- [ ] **B — REJECT independent rehearsal verdict/evidence.** Consequence: cutover tidak boleh dijadwalkan; gap yang owner tulis harus diperbaiki/diukur ulang.
+- [ ] **C — ACCEPT_RISK terbatas hanya bila risk tertulis exact dan sisanya NO_GO.** Consequence: hanya bagian yang exact tertulis boleh diterima sebagai accepted-risk terbatas; cutover tetap tidak boleh sampai semua precondition pass.
+- [ ] **D — REQUEST_REMEDIATION/rerun.** Consequence: cutover tidak boleh dijadwalkan sampai remediation/evidence baru ada.
+- [ ] **E — NO_GO.** Consequence: migration production berhenti/ditunda; tidak ada cutover.
 
 **Consequence bila tidak dijawab/evidence absent:** XG-28 tidak boleh diisi GO; target kalender/cutover tidak sah.
 
@@ -1628,29 +1659,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-27 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-27 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1678,29 +1709,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-S04-OPEN secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-S04-OPEN secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1728,29 +1759,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-S04-COPY-SCOPE secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-S04-COPY-SCOPE secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1778,29 +1809,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-S04-MIGRATION-MODE secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-S04-MIGRATION-MODE secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1828,29 +1859,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-S04-CHAIN-SCOPE secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-S04-CHAIN-SCOPE secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1878,29 +1909,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-S04-CONTINUATION-SCOPE secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-S04-CONTINUATION-SCOPE secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1928,29 +1959,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-S04-ROSTER-ABORT secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-S04-ROSTER-ABORT secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -1978,29 +2009,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-ARCH-BUSINESS-ACCESS secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-ARCH-BUSINESS-ACCESS secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
 
@@ -2014,9 +2045,9 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 
 **Pilihan owner dan consequence exact:**
 
-- [ ] **A — GO production migration/cutover sesuai final runbook.** Consequence: operator boleh menjadwalkan/menjalankan cutover persis pada runbook final, freeze scope, waktu, witness, rollback/abort criteria, dan evidence capture yang disetujui. GO tidak membuka implementation baru dan tidak mengubah scope.
-- [ ] **B — NO-GO / tunda.** Consequence: tidak ada production cutover; program tetap pada sistem lama dan lane hanya boleh bekerja dalam scope written unfreeze terpisah.
-- [ ] **C — minta evidence/amendment tambahan.** Consequence: dianggap bukan GO; cutover tidak boleh dijadwalkan sampai owner kembali memilih A atau B secara tertulis.
+- [ ] **A — ACCEPT final independent readiness verdict dan owner memilih GO production migration/cutover sesuai final runbook.** Consequence: operator boleh menjadwalkan/menjalankan cutover persis pada runbook final, freeze scope, waktu, witness, rollback/abort criteria, dan evidence capture yang disetujui. GO tidak membuka implementation baru dan tidak mengubah scope.
+- [ ] **B — REJECT final readiness verdict / NO_GO / tunda.** Consequence: tidak ada production cutover; program tetap pada sistem lama dan lane hanya boleh bekerja dalam scope written unfreeze terpisah.
+- [ ] **C — REQUEST_REMEDIATION berupa evidence/amendment tambahan.** Consequence: dianggap bukan GO; cutover tidak boleh dijadwalkan sampai owner kembali memilih A atau B secara tertulis.
 
 **Consequence bila tidak dijawab/evidence absent:** production migration tetap NO-GO.
 
@@ -2028,29 +2059,29 @@ Canonical pair contoh untuk extraction adalah structured object `xg-structured-a
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
 - ownerDisposition: `________`
-- structuredAnswers: `________`
+- structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
-- numericMeasurements: `________`
+- numericMeasurements: `[]`
 - decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
-- artifactRefs: `________________________`
-- artifactDigestsSha256: `________________________`
+- artifactRefs: `[]`
+- artifactDigestsSha256: `[]`
 - witnessTranscriptId: `________`
 - ratifierName: `________`
 - ratifiedAtUtc: `________`
 - ratifiedTimezone: `________`
 - decisionScope: `________`
 - decisionExpiry: `________`
-- decisionBinding: `________________________`
+- decisionBinding: `{"schemaVersion":"xg-decision-binding-v1","registrySnapshotRef":null,"registrySnapshotDigestSha256":null,"bindings":[]}`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner meratifikasi XG-28 secara tertulis sebagai keputusan final. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-28 secara tertulis sebagai keputusan final. Paraf owner `________`; saksi `________`
 
 ---
 

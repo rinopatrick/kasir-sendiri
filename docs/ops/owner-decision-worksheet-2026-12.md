@@ -403,10 +403,10 @@ Rehearsal harus menunjukkan:
 **Tanggal exact migrasi:** `VOID — jangan diisi`
 
 **Batas waktu toko tutup/freeze yang masih dapat diterima owner, bila sudah tahu:**
-`____________________________ menit`
+`VOID — jangan diisi`
 
 **Waktu cadangan minimum yang owner inginkan, bila sudah tahu:**
-`____________________________ menit`
+`VOID — jangan diisi`
 
 **Paraf owner dan tanggal:** `VOID — jangan diisi`
 

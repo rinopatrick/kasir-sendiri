@@ -485,6 +485,27 @@ Gunakan form ini apa adanya atau salin ke lembar cetak. Satu form per rehearsal 
 | Orphan reconciliation owner/operator |  |
 | Incident contact order |  |
 
+Per-binding canonical decision matrix — satu row per parent exact; wajib valid semua sebelum copy. Satu form tidak boleh memakai satu digest untuk parent berbeda.
+
+| bindingId | parent canonicalDecisionRef | parent canonicalDecisionDigestSha256 | closureState parent |
+|---|---|---|---|
+| `PCG-G0-01` | `XG-S04-OPEN` |  |  |
+| `PCG-G0-02` | `XG-S04-ROSTER-ABORT` |  |  |
+| `PCG-G0-03` | `XG-16` |  |  |
+| `PCG-G0-03` | `XG-17` |  |  |
+| `PCG-G0-04` | `XG-S04-COPY-SCOPE` |  |  |
+| `PCG-G0-05` | `XG-17` |  |  |
+| `PCG-G0-06` | `XG-16` |  |  |
+| `PCG-G0-07` | `XG-17` |  |  |
+| `PCG-G0-08` | `XG-17` |  |  |
+| `PCG-G0-08` | `XG-23` |  |  |
+| `PCG-G0-09` | `XG-S04-ROSTER-ABORT` |  |  |
+| `PCG-G0-10` | `XG-S04-ROSTER-ABORT` |  |  |
+| `PCG-G0-11` | `PCG-RULE-AI-DATA-HANDLING` |  |  |
+| `PCG-G0-12` | `PCG-RULE-DEVIATION-AMENDMENT` |  |  |
+
+Untuk parent `XG-*`, digest kolom diisi dari closure object parent exact. `PCG-RULE-*` adalah non-decision governance/amendment rule resolvable pada register, bukan owner choice; valid digest behavior exact: `PCG-RULE-AI-DATA-HANDLING` memakai `NOT_APPLICABLE-NON-DECISION` setelah owner acknowledgement pada form ini, sedangkan `PCG-RULE-DEVIATION-AMENDMENT` memakai `NOT_APPLICABLE-NO-DEVIATION` bila tidak ada deviasi atau digest amendment versioned bila ada deviasi. Rule tidak boleh dipakai melemahkan XG.
+
 Personnel approved:
 
 | Nama | Peran | Batas akses | Tanda tangan/persetujuan |

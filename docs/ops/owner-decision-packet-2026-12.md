@@ -6,7 +6,7 @@
 >
 > **Post-merge semantic caveat:** XG-01..XG-28 adalah owner-decision surface canonical, bukan artifact registry lengkap dan bukan bukti bahwa semua technical contract sudah implementable. Owner dapat memilih policy atau meratifikasi evidence, tetapi cross-design contract, artifact registry, dan amendment R4 dapat menambah technical precondition yang tetap blocking walau owner memilih opsi “setuju”. Bila ada ketidakcocokan, implementer tidak boleh memilih interpretasi; lane fail closed sampai amendment/versioned contract jelas.
 >
-> **EM7+ supplemental gates:** index XG-01..XG-28 canonical tetapi tetap **incomplete untuk implementation dispatch** sampai rows supplemental ditutup. Structured undecided register canonical sekarang ada sebagai `owner-decision-register-r1` pada `docs/reviews/owner-packet-r4-2026-12.md`; register itu membuat struktur/authority exact, bukan keputusan. Tidak ada lane dispatch, termasuk lane 23/EM7+, yang boleh menganggap packet/worksheet ini otorisasi lengkap.
+> **EM7+ supplemental gates:** index XG-01..XG-28 canonical tetapi tetap **incomplete untuk implementation dispatch** sampai rows supplemental ditutup. Structured undecided register canonical sekarang ada sebagai `owner-decision-register-r1` pada `docs/reviews/owner-packet-r4-2026-12.md`; register itu membuat struktur/authority exact, bukan keputusan. Tidak ada lane dispatch, termasuk `lane-prompts/post-migration/23-em7plus-scale-redesign.md`, yang boleh menganggap packet/worksheet ini otorisasi lengkap.
 
 **Pemetaan supplemental EM7+ adjudications (undecided — bukan keputusan):** tabel ini mencegah dead-end tanpa memutuskan apa pun. Overlap XG hanya konteks, bukan jawaban. Setiap item menunggu closure rows `EM7P-SUP-*` pada `owner-decision-register-r1`; struktur canonical ada, keputusan/design amendment belum ada.
 
@@ -107,9 +107,9 @@ Archive-cutoff berarti data lama disegel sebagai arsip read-only, sedangkan data
 | XG-23 | OWNER+OP-EVIDENCE | CAS/backup operational acceptance: replication quorum, degraded policy, verification interval, owner-chosen restore window, drill evidence. | rehearsal | federated OG-FB-07 |
 | XG-24 | OWNER | Product/UI provenance labels/copy acceptance bila UI masuk scope. | GO | federated OG-FB-08 |
 | XG-25 | OP-EVIDENCE | Signing key custody, trusted fingerprint external, witness transcript, key epoch monotonicity/rotation/compromise evidence. | cutover | boundary trust bundle ABR2-09 |
-| XG-26 | IMPL-GATE | Artifact upstream implementation-complete: boundary candidate, baseline/oracle, copy partition/lineage/ordinal, projection contract, EM6 streaming compatibility, plus artifact families yang diwajibkan artifact registry/cross-design amendment. Fixture boleh dulu; production artifact sesuai sequencing cross-design. | implementation | exact lane prompts `19-cutoff-security-implementation.md`, `19-federated-reporting-bridge.md`, `20-archive-boundary-baseline.md`, `21-copy-forward-engine.md`; matrix §3 |
+| XG-26 | IMPL-GATE | Artifact upstream evidence acceptance: boundary candidate, baseline/oracle, copy partition/lineage/ordinal, projection contract, EM6 streaming compatibility, plus artifact families yang diwajibkan artifact registry/cross-design amendment. Fixture boleh dulu; production artifact sesuai sequencing cross-design. | implementation | exact lane prompts `19-cutoff-security-implementation.md`, `19-federated-reporting-bridge.md`, `20-archive-boundary-baseline.md`, `21-copy-forward-engine.md`; matrix §3 |
 | XG-27 | PROD-GATE | WS-04 rehearsal production-copy lengkap: scale/memory/disk/crash/final-lock/bridge/EM6/chain evidence. | rehearsal | program R2; semua lane acceptance |
-| XG-28 | PROD-GATE+OWNER | Production migration/cutover GO. Hanya owner/program decision setelah XG-01..XG-27 relevan terpenuhi. Tidak ada lane yang boleh mengklaim GO. | GO | program R2; EM6 G-R3-F |
+| XG-28 | PROD-GATE+OWNER | Production migration/cutover GO. Hanya owner/program decision setelah semua rows canonical register yang applicable terpenuhi, termasuk supplemental rows. Tidak ada lane yang boleh mengklaim GO. | GO | program R2; EM6 G-R3-F |
 
 ## 3. Pemetaan legacy OP-D2a–OP-D2d
 

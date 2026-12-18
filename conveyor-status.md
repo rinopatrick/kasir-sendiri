@@ -682,3 +682,11 @@ Remote backup `origin/integrate/keeper` di-fast-forward `368e462..e268e2f24ee7a3
 Owner surface correction round-2 terminal di `f4fbdbfbeba6dd1d12f7065a3ee73c8d560725ba` (kontinuasi valid atas `b25e556`, 5 file, 506+/354-; scope kumulatif tetap 9 file owner-facing; diffcheck clean diverifikasi watcher independen). Spot-check watcher: zero `[x]` owner checkbox; B-02 ADR 0017 hash cocok exact git blob bytes (false-precision CRLF round-1 diperbaiki benar). Klaim lane: B-01..B-09 corrected structurally; CP-01/CP-12 tetap honestly blocked.
 
 Independent re-review round-2 dibuka: thread `mcp:f51603e0-7741-4c76-8420-f1b92734943c`, branch `x/review-owner-surface-round2-independent`, watcher aktif. Correction round-2 **belum diintegrasikan** — menunggu verdict.
+
+---
+
+## 2026-12-18T15:58:28Z — CAS round-3 selesai; re-review dibuka
+
+Artifact CAS correction round-3 terminal di `500927a4ad20a4c8d53d4affe92a2041f3d47aac` (kontinuasi valid atas `5052a77`, 3 file exact, diffcheck clean diverifikasi watcher). Coverage delapan required correction steps terlihat di blob: rekonsiliasi registry R5/non-authoritative + invalidation effect + row-partition/cost-proof/control-export disposition (contract lines 121-144), machine-readable dependency/STOP artifact + fixture output (:1021-1053), closure map konservatif tiga label (review lines 155-176).
+
+Independent re-review round-3 dibuka: thread `mcp:ccbfd660-280f-4820-ac01-90b3ff0e7982`, branch `x/review-artifact-cas-round3-independent`, watcher aktif. Correction **belum diintegrasikan** — menunggu verdict.

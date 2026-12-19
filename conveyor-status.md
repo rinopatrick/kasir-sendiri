@@ -1086,3 +1086,10 @@ R4 r22 correction substantif (2 commit): executor program nyata entrypoint+3 CLI
 
 - R4 r23: execute-committed-bytes protocol diklaim terbukti (executor 5597 bytes sha256 a0fa19dd extraction-reproduce, semua modes exit 0, positiveControlLiteral addedPaths final). Independent review r23 mcp:af0a1212 thread x/review-ws03-r23-independent — round penentu structural treadmill.
 - Running: ws04 r18 review mcp:f91656d2, seam r6 correction mcp:0f8bdb06.
+
+---
+
+## 2026-12-19T15:27:52Z — seam r6 correction selesai, review r6 dispatched — tiga review paralel
+
+- Seam r6: fixtures v3 full validation evidence (trustVerificationReport full grammar, 19 bundle refs byte-exact, extraction grammar byte-level total, precedence first-match total 1-7, ADV-006v2 inventoryBytes nyata). Independent review r6 mcp:b650ef39 thread x/review-seam-r6-independent.
+- Tiga review paralel aktif: ws04 r18 mcp:f91656d2, r4 r23 mcp:af0a1212, seam r6 mcp:b650ef39.

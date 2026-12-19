@@ -163,7 +163,7 @@ Type universe total exact:
 
 Normalization operand algorithms exact ( Tidak ada prose-only “canonical form”; input yang tidak memenuhi grammar rejection-machine, bukan best-effort normalization ):
 
-1. `hostCanonicalForm`: input DNS hostname dinormalisasi NFC; ASCII uppercase di-lowercase; jika ada exactly one trailing root dot maka strip exactly one dot itu; multiple trailing dots invalid. Output DNS adalah lowercase IDNA2008 A-label sequence tanpa trailing dot: Unicode U-labels dikonversi per-label ke Punycode A-label `xn--...`; empty labels, leading/trailing hyphen, underscore/colon/whitespace, label >63 bytes, atau total output >253 bytes invalid. Alternative machine identity hanya sah bila input sudah explicitly tagged `machine:` diikuti lowercase UUID canonical `machine:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx` hex lowercase; uppercase machine UUID boleh di-lowercase, tetapi missing hyphen/braces/variant lain invalid. Tidak ada untagged non-DNS machine identity fallback. DNS output dan tagged machine output disjoint karena colon invalid pada DNS.
+1. `hostCanonicalForm`: DNS branch exact: input harus ASCII-only; whitespace invalid dan tidak ada trimming/best-effort normalization; non-ASCII Unicode U-label invalid machine dan tidak ada IDNA conversion di function ini (internationalized host hanya sah bila inventory sudah memberikan ASCII A-label `xn--...`). ASCII uppercase di-lowercase; jika ada exactly one trailing root dot maka strip exactly one dot itu; multiple trailing dots invalid. Output DNS adalah lowercase ASCII label sequence tanpa trailing dot; empty labels, leading/trailing hyphen, underscore/colon/whitespace/non-ASCII, label >63 bytes, atau total output >253 bytes invalid. Alternative machine identity hanya sah bila input memakai lowercase scheme exact `machine:` diikuti UUID canonical hyphenated hex; hex uppercase boleh di-lowercase, tetapi uppercase scheme, missing hyphen, braces, atau variant lain invalid. Tidak ada untagged non-DNS machine identity fallback. DNS output dan tagged machine output disjoint karena colon invalid pada DNS.
 2. `serviceCanonicalName`: hanya lowercase ASCII grammar `[a-z0-9][a-z0-9._-]{0,127}`; uppercase/mixed-case, whitespace, slash/colon, empty string, atau unicode service names invalid machine (tidak dinormalisasi ambiguously).
 3. `osProcessOrServiceId`: untuk process instrumentation hanya decimal integer string canonical ASCII range `1` sampai `4294967295`, tanpa leading zeros; nol/negative/hex/nondecimal invalid.
 4. `processStartToken` dan `bootOrSessionId`: hanya lowercase hex string 64 characters exact yang merupakan SHA-256 evidence token yang diproduksi machine/service inventory capture; uppercase, prefix `0x`, whitespace, empty, atau lengths lain invalid. Equality hanya pada canonical lowercase hex operands ini.
@@ -462,7 +462,9 @@ entryTotals {
 // canonicalEntryDigest[i] = canonicalJsonSha256 atas canonical JSON object
 // seluruh fields entries[i] yang schema-present plus
 // domainSeparator="WS04-LEDGER-ENTRY-DIGEST-V1", excluding HANYA
-// canonicalEntryDigest itu sendiri dan envelope/transport fields.
+// canonicalEntryDigest itu sendiri dan envelope/transport fields. Optional
+// fields yang absent pada artifact tetap absent; explicit null tetap canonical
+// JSON null; tidak ada field tambahan/exclusion lain.
 // canonicalEntrySetDigest = canonicalJsonSha256 atas canonical JSON object exact
 // berfields HANYA domainSeparator="WS04-LEDGER-ENTRYSET-DIGEST-V1",
 // entryCount, dan entryDigests[] ordered by entryOrdinal ascending contiguous;

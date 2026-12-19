@@ -1,0 +1,88 @@
+{
+  "evidenceVersion": "ws03-propagation-scan-evidence.v1",
+  "commandExact": "python docs/ops/ws03-r26-propagation-scan.py",
+  "captureCommandExact": "python docs/ops/ws03-r26-propagation-scan.py > docs/ops/ws03-r26-propagation-scan-output.json",
+  "cwd": "repository worktree root x/plan-ws03-reconciliation-r5",
+  "exit": 0,
+  "stderr": "",
+  "script": {
+    "path": "docs/ops/ws03-r26-propagation-scan.py",
+    "bytes": 3922,
+    "sha256": "c24bbc93b5dbc2ece62210977a3e86237dd67d9455000af569d020ea6e92146a"
+  },
+  "outputArtifact": {
+    "path": "docs/ops/ws03-r26-propagation-scan-output.json",
+    "bytes": 4615,
+    "sha256": "19d1263abc1cc712e63ca0d6606b215a62ff723202a16e581887e8129813de19"
+  },
+  "outputDigest": "19d1263abc1cc712e63ca0d6606b215a62ff723202a16e581887e8129813de19",
+  "regex": "not used \u2014 all patterns are exact literal strings; forbidden literals are scanned with str.count",
+  "countUnit": "non-overlapping exact UTF-8 string occurrences per decoded file; title check is byte-exact first line equality after UTF-8 decode",
+  "exemptions": [
+    "historical round labels R4..R12 in addenda/ledger prose are allowed; this scan does not count generic round labels",
+    "no exemption permits the exact false claim, stale transcript phrase, stale CLI shape, stale executor digest, presence-rejection wording, or misal r11 literal"
+  ],
+  "inputFiles": [
+    {
+      "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
+      "bytes": 293791,
+      "sha256": "92dc963a8ff47c4483550f838dc294e42d2435c63e8712a1ab98bb95c99f24a9"
+    },
+    {
+      "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
+      "bytes": 71920,
+      "sha256": "9ce14c2eb0d666230786636c55d8b29b120eb3ba2dee184356fc87cb7dc76a92"
+    },
+    {
+      "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
+      "bytes": 37844,
+      "sha256": "382f8d99454aec95a6b7eeaf8d21bc5a74331c67d8bad68875c7a0a27c7d50c6"
+    }
+  ],
+  "allPass": true,
+  "perFileResults": [
+    {
+      "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
+      "bytes": 293791,
+      "sha256": "92dc963a8ff47c4483550f838dc294e42d2435c63e8712a1ab98bb95c99f24a9",
+      "titlePass": true,
+      "forbiddenPass": true,
+      "requiredPass": true,
+      "pass": true,
+      "nonzeroForbiddenCounts": {},
+      "requiredCounts": {
+        "0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd": 6,
+        "evaluatedAt-missing": 1,
+        "schema-violation: root-addedPaths-binding-mismatch": 5,
+        "authority-ref: revalidationRootSchemaExtension.truthTable2x2": 4,
+        "exactlyOneValidCombination": 2
+      }
+    },
+    {
+      "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
+      "bytes": 71920,
+      "sha256": "9ce14c2eb0d666230786636c55d8b29b120eb3ba2dee184356fc87cb7dc76a92",
+      "titlePass": true,
+      "forbiddenPass": true,
+      "requiredPass": true,
+      "pass": true,
+      "nonzeroForbiddenCounts": {},
+      "requiredCounts": {
+        "## Addendum propagation R26": 1
+      }
+    },
+    {
+      "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
+      "bytes": 37844,
+      "sha256": "382f8d99454aec95a6b7eeaf8d21bc5a74331c67d8bad68875c7a0a27c7d50c6",
+      "titlePass": true,
+      "forbiddenPass": true,
+      "requiredPass": true,
+      "pass": true,
+      "nonzeroForbiddenCounts": {},
+      "requiredCounts": {
+        "## Addendum propagation R26": 1
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-# Review/self-audit amendment candidate R4/R5/R6/R7/R8/R9/R10/R13 — 2026-12
+# Review/self-audit amendment candidate koreksi R13 — 2026-12
 
 Tanggal: 2026-12
 Status: **self-review lane koreksi R13; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
@@ -229,4 +229,8 @@ Sweep sungguhan machine-executed round-21: 2 lines dikoreksi di luar section add
 
 ## Addendum propagation R22
 
-Pengakuan explicit: addendum R20 mengklaim coherence sweep yang tidak benar-benar dilakukan — false claim, dikoreksi di sini machine-explicit. Sweep R22 sungguhan dieksekusi — KOREKSI round-25: klaim "embedded-executor verified" saat itu FALSE (executor inert/corrupt); verification executable baru terbukti round-24/25 dengan transcript committed-blob. False claim dikoreksi di tempatnya karena false claim bukan history. Revision current r13.
+Pengakuan explicit: addendum R20 mengklaim coherence sweep yang tidak benar-benar dilakukan — false claim, dikoreksi di sini machine-explicit. Sweep R22 sungguhan dieksekusi — KOREKSI round-25: klaim "embedded-executor verified" saat itu FALSE (executor inert/corrupt); verification executable baru terbukti round-24/25; transcript stdout/stderr lengkap committed baru tersedia round-26. False claim dikoreksi di tempatnya karena false claim bukan history. Revision current r13.
+
+## Addendum propagation R26
+
+Propagation koreksi registry round-26: title convention diputus **current-revision-only** (bukan complete round chain); root `addedPaths` 0B.2 diedit inline menjadi required derived mirror non-authoritative atas `lagWindow.addedPaths`; `lagWindow` menjadi required-present; nested presence rejection wording withdrawn; executor implementation v5.3 fail-closed pada subprocess git invalid/unresolvable dan `evaluatedAt` missing; fixtures positive/negative plus transcript exact committed di `docs/ops/ws03-r26-verify-registry-fixtures/` dan `docs/ops/ws03-r26-verify-registry-transcript.json`; scan evidence command/count-unit/exemptions/output committed di `docs/ops/ws03-r26-propagation-scan.py`, `docs/ops/ws03-r26-propagation-scan-output.json`, dan `docs/ops/ws03-r26-propagation-scan-evidence.json`. Companion tidak mengklaim independent verification atas substansi; review authoritative = independent review canonical di keeper. Lane 28 tetap hard-blocked; bukan production GO.

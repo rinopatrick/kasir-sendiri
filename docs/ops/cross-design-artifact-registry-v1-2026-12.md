@@ -2026,7 +2026,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "postPinObservations": {
     "role": "informational-only-non-normative",
-    "note": "pin beku 90a2655bce40; observasi dievaluasi at 90a2655bce40; post-pin additions ter-disclose machine di postPinAdditionsDisclosure.",
+    "note": "pin beku 90a2655bce40; observasi dievaluasi at 6795036da295ac9ce44647528850c83102ad590d; post-pin additions ter-disclose machine di postPinAdditionsDisclosure.",
     "documents": [],
     "observationAt": "6795036da295ac9ce44647528850c83102ad590d",
     "movingLaneStatesRef": "movingLaneStates machine object adalah satu-satunya authority untuk moving-lane states; prose list withdrawn sejak moving-lane-states.v2"
@@ -2459,8 +2459,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "evaluatedCommit": "commit dievaluasi saat revalidation diproduksi",
       "pinnedUniverseDigest": "byte-equal completenessModel.enumeratedInputSetDigest.value — EXECUTABLE CHECK step-11(b): evaluator recompute digest atas pinnedUniverse paths di artifact dan byte-compare; failureReason exact `lag-window-violation: pinned-universe-digest-mismatch`",
       "evaluatedUniverseDigest": "recompute pada evaluatedCommit",
-      "addedPaths": "sorted ascending array — tidak legitimate — presence rejected byte-equal postPinAdditions",
-      "addedPathsDigests": "DEFINED exact: object path→blobSha256 atas blob pada evaluatedCommit; construction sha256 byte-exact blob bytes; binding: keys BUKAN-withdrawn byte-equal set addedPaths — mismatch failureReason `lag-window-violation: addedPathsDigests-binding-mismatch`; optional tetapi bila present tidak legitimate — presence rejected konsisten penuh — mutation tidak lolos"
+      "addedPaths": "sorted ascending array — authoritative sole post-pin addition disclosure; presence valid; byte-equal postPinAdditions",
+      "addedPathsDigests": "DEFINED exact: object path→blobSha256 atas blob pada evaluatedCommit; construction sha256 byte-exact blob bytes; binding: keys byte-equal set addedPaths — mismatch failureReason `lag-window-violation: addedPathsDigests-binding-mismatch`; optional tetapi bila present valid hanya dengan binding konsisten penuh — mutation tidak lolos"
     },
     "failureReasons": [
       "lag-window-violation: missing-required-lagWindow-field",
@@ -2471,18 +2471,13 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "schema-violation: unknown-lagWindow-field: <name>",
       "lag-window-violation: pinned-universe-digest-mismatch",
       "lag-window-violation: addedPathsDigests-binding-mismatch",
-      "schema-violation: root-addedPaths-present"
+      "schema-violation: root-addedPaths-binding-mismatch"
     ],
     "auditabilityClaim": "independent reviewer dapat machine-verify exactly review mana yang post-date pin dan bahwa disclosure byte-equal set itu — staleness menjadi machine-checkable tanpa manual trust; residual manual hanya produksi revalidation artifact itu sendiri",
-    "rootAddedPathsWithdrawal": {
-      "status": "withdrawn-explicit",
-      "soleAuthority": "lagWindow.addedPaths",
-      "rule": "root-level addedPaths field tidak legitimate — presence rejected `schema-violation: root-addedPaths-present`; absent valid selalu; sole authority lagWindow.addedPaths"
-    },
-    "authorityStructure": "SATU authority exact: lagWindow.addedPaths adalah satu-satunya field authoritative untuk post-pin additions dalam revalidation artifact; root-level addedPaths WITHDRAWN total — absent valid, present rejected. Empat kombinasi positive-control: (root-absent + lagWindow-present) VALID; (root-absent + lagWindow-absent-when-evaluatedCommit-equals-pin) VALID; (root-present) INVALID selalu; (lagWindow-absent-when-BUKAN-required) INVALID. Tidak ada constraint mutually-exclusive pada field yang sama.",
-    "presenceWording": "lagWindow presence selalu valid — tidak pernah rejected; absence invalid hanya bila evaluatedCommit != pinnedCommit"
+    "authorityStructure": "authority-ref: revalidationRootSchemaExtension.truthTable2x2 adalah satu-satunya authority untuk kombinasi root addedPaths/lagWindow; semua statement lain non-authoritative provenance",
+    "presenceWording": "lagWindow required-present: presence selalu wajib dan valid; absence invalid selalu sebagai missing required root field"
   },
-  "verdictExtractionGrammar": "verdict-extraction.v5.1 (canonical implementation = embedded executor sha256:20348e82519ea56a5b828cd03335be69589d07f3b7904257bf1064e3c1394883) SATU regex authority exact — parenthetical contradicting text WITHDRAWN machine-explicit: whole-line form authority regex byte-exact `^\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(READY-INTEGRATE|NEEDS-CHANGES)[.:]?(?:\\*\\*|__)?\\s*[.:]?\\s*$` — satu-satunya authority, tidak ada variasi parenthetical. Assertion forms: (i) whole-line per regex di atas; (ii) verdict-label ^\\s*[-*]?\\s*Verdict\\s*:; (iii) inline dalam sentence segment ber-cue verdict. Tokenization uniquely determined: verdict tokens case-sensitive uppercase; cues case-insensitive. Historical-mention exclusion per segment exact. Precedence fail-closed NEEDS-CHANGES>READY-INTEGRATE order-independent. CANONICAL EXECUTOR embedded dalam dokumen ini fenced python-executor-v5 digest-pinned — executable dari committed blob saja, menghilangkan kelas boolean-tanpa-executor.",
+  "verdictExtractionGrammar": "verdict-extraction.v5.1 (canonical implementation = embedded executor v5.3 sha256:0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd) SATU regex authority exact — parenthetical contradicting text WITHDRAWN machine-explicit: whole-line form authority regex byte-exact `^\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(READY-INTEGRATE|NEEDS-CHANGES)[.:]?(?:\\*\\*|__)?\\s*[.:]?\\s*$` — satu-satunya authority, tidak ada variasi parenthetical. Assertion forms: (i) whole-line per regex di atas; (ii) verdict-label ^\\s*[-*]?\\s*Verdict\\s*:; (iii) inline dalam sentence segment ber-cue verdict. Tokenization uniquely determined: verdict tokens case-sensitive uppercase; cues case-insensitive. Historical-mention exclusion per segment exact. Precedence fail-closed NEEDS-CHANGES>READY-INTEGRATE order-independent. CANONICAL EXECUTOR embedded dalam dokumen ini fenced python-executor-v5 digest-pinned — executable dari committed blob saja, menghilangkan kelas boolean-tanpa-executor.",
   "stateManifestConsistencyRuleV1Withdrawal": {
     "status": "withdrawn",
     "normativeForce": "none",
@@ -2500,10 +2495,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "lagWindow.addedPaths",
       "lagWindow.addedPathsDigests"
     ],
-    "closedSemantics": "root schema tetap closed — unknown fields rejected; lagWindow optional pada revalidation artifact tetapi WAJIB ada bila evaluatedCommit != provenancePin.integrationCommit; bila absent padahal wajib → failureReason `lag-window-violation: missing-required-lagWindow-field`",
+    "closedSemantics": "root schema tetap closed — unknown fields rejected; lagWindow adalah required root field selalu; absence invalid sebagai missing required root field pada closed schema",
     "nestedPathNotation": "exact: dotted rows (lagWindow.evaluatedCommit dll) adalah nested-path notation atas object lagWindow — bukan flat keys; object lagWindow sendiri CLOSED: unknown nested field rejected failureReason `schema-violation: unknown-lagWindow-field: <name>`",
     "evaluatedCommitBinding": "lagWindow.evaluatedCommit wajib byte-equal root field evaluatedIntegrationCommit artifact yang sama — inconsistency failureReason `lag-window-violation: evaluatedCommit-binding-mismatch`",
-    "addedPathsOverlapResolution": "WITHDRAWN-secondary — authority tunggal di truthTable2x2 (byte-equivalent consolidation round-25)",
+    "addedPathsOverlapResolution": "authority-ref: revalidationRootSchemaExtension.truthTable2x2 adalah satu-satunya authority untuk kombinasi root addedPaths/lagWindow; semua statement lain non-authoritative provenance",
     "failureReasonsEnum": [
       "lag-window-violation: missing-required-lagWindow-field",
       "lag-window-violation: undisclosed-post-pin-addition: <path>",
@@ -2513,48 +2508,928 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "schema-violation: unknown-lagWindow-field: <name>",
       "lag-window-violation: pinned-universe-digest-mismatch",
       "lag-window-violation: addedPathsDigests-binding-mismatch",
-      "schema-violation: root-addedPaths-present"
+      "schema-violation: root-addedPaths-binding-mismatch"
     ],
     "boundedDefinition": "exact machine-checkable predicate: lag BOUNDED iff setiap addedPath (x) match genericIndependentReviewRegex, (y) exists sebagai blob at evaluatedCommit, (z) NOT exists sebagai blob at pinnedCommit — ketiga predicate machine-checkable via ls-tree/cat-file; tidak ada bound numerik arbitrer, bound adalah exactness of disclosure itu sendiri",
-    "lagWindowPresenceRule": "lagWindow object optional-present: presence SELALU valid (never rejected); absence invalid hanya bila evaluatedCommit != pinnedCommit — kontradiksi sole-authority+presence-rejected withdrawn machine-explicit",
-    "addedPathsFinalResolution": "WITHDRAWN-secondary — authority tunggal di truthTable2x2",
+    "lagWindowPresenceRule": "lagWindow object required-present: presence SELALU wajib dan valid; absence invalid selalu sebagai missing required root field — kontradiksi penolakan presence withdrawn machine-explicit",
+    "addedPathsFinalResolution": "authority-ref: revalidationRootSchemaExtension.truthTable2x2 adalah satu-satunya authority untuk kombinasi root addedPaths/lagWindow; semua statement lain non-authoritative provenance",
     "positiveControlLiteral": {
-      "description": "positive control object literal — kombinasi valid minimal yang wajib lulus seluruh union normative text",
+      "description": "positive control object literal — kombinasi valid root-present + lagWindow-present yang schema-complete terhadap union normative text round-26",
       "validArtifact": {
         "schema": "cross-design-artifact-registry-revalidation.v1",
-        "evaluatedIntegrationCommit": "6795036da295ac9ce44647528850c83102ad590d",
-        "provenancePin": {
-          "integrationCommit": "90a2655bce40fae149d72fc0edbe5b25431988cc"
-        },
-        "artifactRevision": "r13",
+        "revalidationId": "rv-r26-positive-control-frozen-r25-6795036da295",
+        "registryCandidateId": "ws03-r5-cross-design-artifact-registry-v1",
+        "registryRevision": "r13",
         "lagWindow": {
           "evaluatedCommit": "6795036da295ac9ce44647528850c83102ad590d",
           "pinnedUniverseDigest": "6a884bf647f55aff19fb7d170d31e4624034c2f29a6f6bdd7b96020d96399f00",
-          "evaluatedUniverseDigest": "d9c5d0d4d0f7e2a1f4e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0",
+          "evaluatedUniverseDigest": "dc9de031c2d6cdde27e1b890e87a8e23dafd8d3114ee818f42d8d938e74f8d81",
           "addedPaths": [
             "docs/reviews/cross-contract-seam-r4-independent-review-2026-12.md",
             "docs/reviews/cross-contract-seam-r5-independent-review-2026-12.md",
+            "docs/reviews/cross-contract-seam-r6-independent-review-2026-12.md",
             "docs/reviews/ws03-r21-independent-review-2026-12.md",
             "docs/reviews/ws03-r22-independent-review-2026-12.md",
             "docs/reviews/ws03-r23-independent-review-2026-12.md",
+            "docs/reviews/ws03-r24-independent-review-2026-12.md",
             "docs/reviews/ws04-remediation-r16-independent-review-2026-12.md",
             "docs/reviews/ws04-remediation-r17-independent-review-2026-12.md",
-            "docs/reviews/ws04-remediation-r18-independent-review-2026-12.md"
+            "docs/reviews/ws04-remediation-r18-independent-review-2026-12.md",
+            "docs/reviews/ws04-remediation-r19-independent-review-2026-12.md"
           ],
-          "addedPathsDigests": {}
+          "addedPathsDigests": {
+            "docs/reviews/cross-contract-seam-r4-independent-review-2026-12.md": "073fb19d3627b378ea061ac431a07f7b97389131a54f9df62ab2994e708b9c49",
+            "docs/reviews/cross-contract-seam-r5-independent-review-2026-12.md": "75eaef1c1e65cad9dd2720be07353590fa2ab7c34a2d859fc8a2ccef4e19d207",
+            "docs/reviews/cross-contract-seam-r6-independent-review-2026-12.md": "d4d8dbc1fb40d52de42f690e31021d660b43eb7158c7e596262f8052a7c408ac",
+            "docs/reviews/ws03-r21-independent-review-2026-12.md": "8998cbcd612dc69c5f4a1509c6964d9bbdd8f10085edc7222fa6e25e2566db1e",
+            "docs/reviews/ws03-r22-independent-review-2026-12.md": "a7c852ee2f3b799c1f3bf2bbf378158a8efdc9ad2d91bd96ee6d63c63e44aeed",
+            "docs/reviews/ws03-r23-independent-review-2026-12.md": "294dc109454fae831633722114ac141adcee815338b3732bff6f16a541e9cdf9",
+            "docs/reviews/ws03-r24-independent-review-2026-12.md": "0139ad1280116bd0f8a57e24387c861770e1cb78a94dbf34b3543b3250bb2ffc",
+            "docs/reviews/ws04-remediation-r16-independent-review-2026-12.md": "f6d335f7a97ce3dec454fbbd7d1f6d1c8b825b2cc86de418cf16ac00cb030498",
+            "docs/reviews/ws04-remediation-r17-independent-review-2026-12.md": "cd2eb15c0082235b6756ff3891c5816dd7ed1ed0668d181ab3f9dc4661b28af0",
+            "docs/reviews/ws04-remediation-r18-independent-review-2026-12.md": "9049976d08512c4712a90ea7b54ec90e51bfb1e34ac586ad2f953fe794d1dc0e",
+            "docs/reviews/ws04-remediation-r19-independent-review-2026-12.md": "eb315251672975beb760fcd295f1ea43c7876858de34ee9d5e5865a9886af94b"
+          }
         },
-        "dependencyGroupsRef": "byte-copy dependencyGroups currency block",
-        "validationOrderVersion": "v1",
-        "literalValuesNote": "values literal nyata (commit/digest/paths actual) bukan placeholder — evaluatedUniverseDigest illustrative-masked satu-satunya non-literal karena recompute-dependent, documented"
+        "registryContentDigest": "sha256:fd81ea44a6fae6f4d2850ad057a1789641a7488248ed4b3dd1757216394c6bcb",
+        "evaluatedIntegrationBranch": "integrate/keeper",
+        "evaluatedIntegrationCommit": "6795036da295ac9ce44647528850c83102ad590d",
+        "dependencySetDigest": "sha256:730225add1293bcd1c440d4ab3f50b9f5012a3da694a992c62b2c9ddc903af3d",
+        "entries": [
+          {
+            "path": "docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md",
+            "pinnedSha256": "fcbf82848218d44f86925f4c7c251e8bc2d908649ec7b957b9bcb284b0b1f4d3",
+            "currentSha256": "fcbf82848218d44f86925f4c7c251e8bc2d908649ec7b957b9bcb284b0b1f4d3",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/artifact-cas-retention-contract-2026-12.md",
+            "pinnedSha256": "d9ee922fc25e593c06e635879a86e14e6d5c1461d698a2e93ef9ec6981b46884",
+            "currentSha256": "d9ee922fc25e593c06e635879a86e14e6d5c1461d698a2e93ef9ec6981b46884",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/copy-forward-engine-design-2026-12.md",
+            "pinnedSha256": "70a756589abd5076450e25a117f280a77c46fad9f573f6b91e0e488a5db6d8bf",
+            "currentSha256": "70a756589abd5076450e25a117f280a77c46fad9f573f6b91e0e488a5db6d8bf",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/em6-streaming-redesign-2026-12.md",
+            "pinnedSha256": "d7c29d3a93cfd3a0b03187865bc939e30812f214f11ac18cb8046478333fd783",
+            "currentSha256": "d7c29d3a93cfd3a0b03187865bc939e30812f214f11ac18cb8046478333fd783",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/em7plus-scale-redesign-2026-12.md",
+            "pinnedSha256": "1b24309f13a57487bc641f0532aa11874a9b3b5822a3599cdc64aa0f52e80e54",
+            "currentSha256": "1b24309f13a57487bc641f0532aa11874a9b3b5822a3599cdc64aa0f52e80e54",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/exact-lineage-migration-design-2026-12.md",
+            "pinnedSha256": "992ddb39e80e49cf72c36eceabea6586d784e1851f41b3fc1e15e1fc51980689",
+            "currentSha256": "992ddb39e80e49cf72c36eceabea6586d784e1851f41b3fc1e15e1fc51980689",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/federated-reporting-bridge-design-2026-12.md",
+            "pinnedSha256": "19dce917f10bc3c27f367de974bd4783c74f7ea7cfe4d92ffc93756424483a7e",
+            "currentSha256": "19dce917f10bc3c27f367de974bd4783c74f7ea7cfe4d92ffc93756424483a7e",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/owner-decision-packet-2026-12.md",
+            "pinnedSha256": "55c787d9b1ce25a14167355da0fb91998308a3b8ec0816ae4216727b753a5400",
+            "currentSha256": "55c787d9b1ce25a14167355da0fb91998308a3b8ec0816ae4216727b753a5400",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/owner-decision-worksheet-2026-12.md",
+            "pinnedSha256": "9fbe526336f17b72c4459b1eee991b4b8bb2da400724f5fe59f9e8c4b07e0a03",
+            "currentSha256": "9fbe526336f17b72c4459b1eee991b4b8bb2da400724f5fe59f9e8c4b07e0a03",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/owner-execution-playbook.md",
+            "pinnedSha256": "6c7a3864ded81da45e74c1d7184dcd846300f4662269abc6f9689da74926568b",
+            "currentSha256": "6c7a3864ded81da45e74c1d7184dcd846300f4662269abc6f9689da74926568b",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/partition-closure-registry-executable-spec-2026-12.md",
+            "pinnedSha256": "d10ea4f08880f0d9244c944b37a052d9e9dc17be48d77f8acdd14f76df8ddf0e",
+            "currentSha256": "d10ea4f08880f0d9244c944b37a052d9e9dc17be48d77f8acdd14f76df8ddf0e",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/pre-migration-program-r2-2026-12.md",
+            "pinnedSha256": "837238decd2a3515fd8df15ce3923b8a645b48f85f7c4727dd9b8478bee06fca",
+            "currentSha256": "837238decd2a3515fd8df15ce3923b8a645b48f85f7c4727dd9b8478bee06fca",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/production-copy-governance-2026-12.md",
+            "pinnedSha256": "9053ec94bc499a502465faab22b3cfef23898de2d26dbd31482fe157543dc956",
+            "currentSha256": "9053ec94bc499a502465faab22b3cfef23898de2d26dbd31482fe157543dc956",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/production-copy-owner-checklist-2026-12.md",
+            "pinnedSha256": "4b4d63ea019cf06efae030e265b82aa3185521bd3277ad85b989327cf2ea2940",
+            "currentSha256": "4b4d63ea019cf06efae030e265b82aa3185521bd3277ad85b989327cf2ea2940",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/signing-trust-custody-runbook-2026-12.md",
+            "pinnedSha256": "74202eb89b1fd3d7961d267bb6442160faa37a241e883b738c8866b9c3d294a5",
+            "currentSha256": "74202eb89b1fd3d7961d267bb6442160faa37a241e883b738c8866b9c3d294a5",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/ws01-scale-cost-fix-design-2026-12.md",
+            "pinnedSha256": "bd04a8e575e2a713077fb9d147b0c592d6b4e476e9ba718ff6f4c6fd35b3d55a",
+            "currentSha256": "bd04a8e575e2a713077fb9d147b0c592d6b4e476e9ba718ff6f4c6fd35b3d55a",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/ops/ws04-production-copy-rehearsal-design-2026-12.md",
+            "pinnedSha256": "a88d23d8efb649923ce97d0f112ee4e6521740e5e357414fdbbc4e0cdda4d340",
+            "currentSha256": "a88d23d8efb649923ce97d0f112ee4e6521740e5e357414fdbbc4e0cdda4d340",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/archive-boundary-amendments-r2-2026-12.md",
+            "pinnedSha256": "d548dcf1e7041fc154d564a4fdc6e61967a17fd641d4b8455edd4d8ad6af95bb",
+            "currentSha256": "d548dcf1e7041fc154d564a4fdc6e61967a17fd641d4b8455edd4d8ad6af95bb",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md",
+            "pinnedSha256": "bdc93c69c17eeea1a1d3e315c1fafaea53dfd49fae5db1adb971f504fe5272ae",
+            "currentSha256": "bdc93c69c17eeea1a1d3e315c1fafaea53dfd49fae5db1adb971f504fe5272ae",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/artifact-cas-retention-r1-2026-12.md",
+            "pinnedSha256": "411672df421fcee5a0033b02312045d5b26bd3ced4a8f375c387a3883abea599",
+            "currentSha256": "411672df421fcee5a0033b02312045d5b26bd3ced4a8f375c387a3883abea599",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round3-independent-review-2026-12.md",
+            "pinnedSha256": "4966036d2062eaf92ef7966b76938e7ffb3bf6034f8a71864657bf7fbed0018c",
+            "currentSha256": "4966036d2062eaf92ef7966b76938e7ffb3bf6034f8a71864657bf7fbed0018c",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round4-independent-review-2026-12.md",
+            "pinnedSha256": "575baf559bd27e84f91efe95131b37bd71031ca45e48347a0bdc19b04ff6983f",
+            "currentSha256": "575baf559bd27e84f91efe95131b37bd71031ca45e48347a0bdc19b04ff6983f",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round5-independent-review-2026-12.md",
+            "pinnedSha256": "870ff3a68aa900ce44da4be409c8f2d7f8d6b71acd00753f3828de9b9fe42dbd",
+            "currentSha256": "870ff3a68aa900ce44da4be409c8f2d7f8d6b71acd00753f3828de9b9fe42dbd",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round6-independent-review-2026-12.md",
+            "pinnedSha256": "357bb4802b05c0c660973e1f93c17f172aa753df03581816efec02b12880d956",
+            "currentSha256": "357bb4802b05c0c660973e1f93c17f172aa753df03581816efec02b12880d956",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round7-independent-review-2026-12.md",
+            "pinnedSha256": "caf3222949e603b44fad24646779f2d5f330320be7fbda4b5fb0f400b6930140",
+            "currentSha256": "caf3222949e603b44fad24646779f2d5f330320be7fbda4b5fb0f400b6930140",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round8-independent-review-2026-12.md",
+            "pinnedSha256": "5da2d2d44f198290c4994093b69105d331577b17c43237055802556a15130c28",
+            "currentSha256": "5da2d2d44f198290c4994093b69105d331577b17c43237055802556a15130c28",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round9-independent-review-2026-12.md",
+            "pinnedSha256": "59d7c39a2552b62a1b857f40826c7daede4e53cc2bac2675a0f8f5f0b371030d",
+            "currentSha256": "59d7c39a2552b62a1b857f40826c7daede4e53cc2bac2675a0f8f5f0b371030d",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/copy-forward-amendments-r2-2026-12.md",
+            "pinnedSha256": "a8894fc863a0b0b51fd79150fd76e65b38b3813707804fbb041f478b26f9308d",
+            "currentSha256": "a8894fc863a0b0b51fd79150fd76e65b38b3813707804fbb041f478b26f9308d",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/copy-forward-amendments-r3-2026-12.md",
+            "pinnedSha256": "846329d7ee6ff1838d7643abea2316c22fec4722bc424e77be93afbb976cd2bc",
+            "currentSha256": "846329d7ee6ff1838d7643abea2316c22fec4722bc424e77be93afbb976cd2bc",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/cross-contract-seam-r1-independent-review-2026-12.md",
+            "pinnedSha256": "5bff523d8def774a73877c171c5ca2f292df67a9699c32a32bd119498154ff91",
+            "currentSha256": "5bff523d8def774a73877c171c5ca2f292df67a9699c32a32bd119498154ff91",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/cross-contract-seam-r2-independent-review-2026-12.md",
+            "pinnedSha256": "6fbee05f917c22bb936c8929c5655d69158a13b2c0093ee306df6080a4a6dc3a",
+            "currentSha256": "6fbee05f917c22bb936c8929c5655d69158a13b2c0093ee306df6080a4a6dc3a",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/cross-contract-seam-r3-independent-review-2026-12.md",
+            "pinnedSha256": "8a06693fff5d70ad7011b7dc87ab7ab50dcaf92c40d1bfd6bf870e9b252cda6d",
+            "currentSha256": "8a06693fff5d70ad7011b7dc87ab7ab50dcaf92c40d1bfd6bf870e9b252cda6d",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/em6-design-amendments-r2-2026-12.md",
+            "pinnedSha256": "46562fe1937a78bcdb1ce6e14acf62f2408ff7f74fda6007bff65ca703c012a0",
+            "currentSha256": "46562fe1937a78bcdb1ce6e14acf62f2408ff7f74fda6007bff65ca703c012a0",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/em6-design-amendments-r3-2026-12.md",
+            "pinnedSha256": "0c36cacef4b9b079fd7a788904a5dd7aa506796bbfb93b314fd520e7103125d2",
+            "currentSha256": "0c36cacef4b9b079fd7a788904a5dd7aa506796bbfb93b314fd520e7103125d2",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/em7plus-scale-contract-r1-2026-12.md",
+            "pinnedSha256": "770615893c2398ab833e3847868ae20c6f59e48e6886d74a0fb3a5579fceff5f",
+            "currentSha256": "770615893c2398ab833e3847868ae20c6f59e48e6886d74a0fb3a5579fceff5f",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/exact-lineage-contract-r1-2026-12.md",
+            "pinnedSha256": "5e9d18c556209137f32975ad953033a2492176c17f0c0bc97cd42bfd25d38a6f",
+            "currentSha256": "5e9d18c556209137f32975ad953033a2492176c17f0c0bc97cd42bfd25d38a6f",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/federated-bridge-amendments-r2-2026-12.md",
+            "pinnedSha256": "d4e4ebd7a424a8aeedae8955d033b43c81d4eca092229891439a49979e131f62",
+            "currentSha256": "d4e4ebd7a424a8aeedae8955d033b43c81d4eca092229891439a49979e131f62",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/federated-bridge-amendments-r3-2026-12.md",
+            "pinnedSha256": "711c836f9e2fcfabe9fea333fca78afaf997662a234da9e16d32329a6b87eae5",
+            "currentSha256": "711c836f9e2fcfabe9fea333fca78afaf997662a234da9e16d32329a6b87eae5",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/migration-test-contract-coverage-2026-12.md",
+            "pinnedSha256": "fd551dd592bda55b1986b993166ab8a53b364c2dd7ba4af846032ee9c428a081",
+            "currentSha256": "fd551dd592bda55b1986b993166ab8a53b364c2dd7ba4af846032ee9c428a081",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/owner-decision-worksheet-r1-2026-12.md",
+            "pinnedSha256": "f200772163a1650096f2ef8c0a02f1188949868f4966911c467b41ec5ecf0ccc",
+            "currentSha256": "f200772163a1650096f2ef8c0a02f1188949868f4966911c467b41ec5ecf0ccc",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/owner-packet-evidence-update-2026-12.md",
+            "pinnedSha256": "431764a1f9c83ef0c82bbb2c3fca55c397579da9e6f02564f97b2bf0b09df89a",
+            "currentSha256": "431764a1f9c83ef0c82bbb2c3fca55c397579da9e6f02564f97b2bf0b09df89a",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/owner-packet-r3-2026-12.md",
+            "pinnedSha256": "fe1fc5841c067d60c3558f1dbe5f706f2c330f4ff42feed0cd0d6a0fa5b5d008",
+            "currentSha256": "fe1fc5841c067d60c3558f1dbe5f706f2c330f4ff42feed0cd0d6a0fa5b5d008",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/owner-packet-r4-2026-12.md",
+            "pinnedSha256": "f1e1ab530e0fba2ece70b9254580bf82c25b5fa2e9a759fd254584df5a4202b2",
+            "currentSha256": "f1e1ab530e0fba2ece70b9254580bf82c25b5fa2e9a759fd254584df5a4202b2",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md",
+            "pinnedSha256": "4b86169f2d7a0fed7da15fb72f7a24ddf63dc3333da39322ac70ab21a5bffcbe",
+            "currentSha256": "4b86169f2d7a0fed7da15fb72f7a24ddf63dc3333da39322ac70ab21a5bffcbe",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/owner-surface-round2-independent-review-2026-12.md",
+            "pinnedSha256": "dcd506f3b35cc73d215cec958f0e7d879d5e74d5d0495dbb4f57af356d5f6f7f",
+            "currentSha256": "dcd506f3b35cc73d215cec958f0e7d879d5e74d5d0495dbb4f57af356d5f6f7f",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/owner-surface-round3-independent-review-2026-12.md",
+            "pinnedSha256": "50b9adcb968e809df77e66c0a8199405d985e7b77fa82fea9e8b9e35a88f0300",
+            "currentSha256": "50b9adcb968e809df77e66c0a8199405d985e7b77fa82fea9e8b9e35a88f0300",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/owner-surface-round4-independent-review-2026-12.md",
+            "pinnedSha256": "0dc305e80d9dfbb1b82f8e1590baf1d75d72185ecccbc0d3b71c5d79f93c94e7",
+            "currentSha256": "0dc305e80d9dfbb1b82f8e1590baf1d75d72185ecccbc0d3b71c5d79f93c94e7",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/partition-registry-spec-r1-2026-12.md",
+            "pinnedSha256": "79a1f0888f4ce6389a06805191ba0d2116dc10e366009cf99a3e1c3fdf2ae014",
+            "currentSha256": "79a1f0888f4ce6389a06805191ba0d2116dc10e366009cf99a3e1c3fdf2ae014",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/signing-trust-custody-r1-2026-12.md",
+            "pinnedSha256": "fd2c1a1a3f4aa93a559a03a6c51381eb6488c806a3fff15f39e7d8592f0f30c8",
+            "currentSha256": "fd2c1a1a3f4aa93a559a03a6c51381eb6488c806a3fff15f39e7d8592f0f30c8",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
+            "pinnedSha256": "733794dc97f3246c1795b4069c49fc73c05cf3b5ab43c8685d02af2626624a02",
+            "currentSha256": "733794dc97f3246c1795b4069c49fc73c05cf3b5ab43c8685d02af2626624a02",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/trust-custody-round13-independent-review-2026-12.md",
+            "pinnedSha256": "89fe8045c5258ead3beea1474b12af998512e1fb0b6deb4c43dd5929decd6574",
+            "currentSha256": "89fe8045c5258ead3beea1474b12af998512e1fb0b6deb4c43dd5929decd6574",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/trust-custody-round14-independent-review-2026-12.md",
+            "pinnedSha256": "46881518e84290159d4ee84bbed299a113d5276c4e7146652f0fa84532727fe3",
+            "currentSha256": "46881518e84290159d4ee84bbed299a113d5276c4e7146652f0fa84532727fe3",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/trust-custody-round15-independent-review-2026-12.md",
+            "pinnedSha256": "9135d8de7c6260dad8ca253039fee6e0061db5e345822b00cb915145f13f0fdd",
+            "currentSha256": "9135d8de7c6260dad8ca253039fee6e0061db5e345822b00cb915145f13f0fdd",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/trust-custody-round4-independent-review-2026-12.md",
+            "pinnedSha256": "2f8df9b6d8a27e795f2332a8da431684633dc9abef67a878cc480f9e61695d8a",
+            "currentSha256": "2f8df9b6d8a27e795f2332a8da431684633dc9abef67a878cc480f9e61695d8a",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws01-streaming-contract-r1-2026-12.md",
+            "pinnedSha256": "9e6e96417c3f651e642b037f0f5fa51fec5198a819b181c7999e0d570fc49915",
+            "currentSha256": "9e6e96417c3f651e642b037f0f5fa51fec5198a819b181c7999e0d570fc49915",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws01-streaming-round3-independent-review-2026-12.md",
+            "pinnedSha256": "be11c815a6a5651f727adc745423ac32581027c3f4c1d731ef0d7c88ecbd26af",
+            "currentSha256": "be11c815a6a5651f727adc745423ac32581027c3f4c1d731ef0d7c88ecbd26af",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md",
+            "pinnedSha256": "c03d63da4a15d67b8dae583ef38a4e7eaae5f1a4f736fa36dd85b928ea389362",
+            "currentSha256": "c03d63da4a15d67b8dae583ef38a4e7eaae5f1a4f736fa36dd85b928ea389362",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-cross-design-reconciliation-2026-12.md",
+            "pinnedSha256": "01e0efcd216083028ffcd9b029e4656b96bc5ab6beba417900ab2a4e226518a4",
+            "currentSha256": "01e0efcd216083028ffcd9b029e4656b96bc5ab6beba417900ab2a4e226518a4",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r10-independent-review-2026-12.md",
+            "pinnedSha256": "3cdc9542e3ded81e0128f732a0a2ef98d3538dcc2b86706a26399216f59e155e",
+            "currentSha256": "3cdc9542e3ded81e0128f732a0a2ef98d3538dcc2b86706a26399216f59e155e",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r11-independent-review-2026-12.md",
+            "pinnedSha256": "7a674d30470a2aef434b03fdf96c8cb02116cc183038c1b3157e2eb0f22d1160",
+            "currentSha256": "7a674d30470a2aef434b03fdf96c8cb02116cc183038c1b3157e2eb0f22d1160",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r12-independent-review-2026-12.md",
+            "pinnedSha256": "1ffa183cb3a08092073c3e48d9a889672c00500f17309850caa7fa3c458223fc",
+            "currentSha256": "1ffa183cb3a08092073c3e48d9a889672c00500f17309850caa7fa3c458223fc",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r13-independent-review-2026-12.md",
+            "pinnedSha256": "490608840d8a91dad4b79181b9e0ed4bcc5ca0591a9591d47cc4cbb41c6ad770",
+            "currentSha256": "490608840d8a91dad4b79181b9e0ed4bcc5ca0591a9591d47cc4cbb41c6ad770",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r14-independent-review-2026-12.md",
+            "pinnedSha256": "195172068ecee38fa9775e6b9d9197134f70cb941d6b381a17954811f35eaba4",
+            "currentSha256": "195172068ecee38fa9775e6b9d9197134f70cb941d6b381a17954811f35eaba4",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r15-independent-review-2026-12.md",
+            "pinnedSha256": "6b1d9d93bce92c4b9db1f2bec6b14155ad285846726722d5a14f5ee686bfd5ec",
+            "currentSha256": "6b1d9d93bce92c4b9db1f2bec6b14155ad285846726722d5a14f5ee686bfd5ec",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r16-independent-review-2026-12.md",
+            "pinnedSha256": "2f081653b758e2179cdb74d276c0d1e91d97ada4762cbcb9a51be20704ebf7c2",
+            "currentSha256": "2f081653b758e2179cdb74d276c0d1e91d97ada4762cbcb9a51be20704ebf7c2",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r17-independent-review-2026-12.md",
+            "pinnedSha256": "7163e125af413ee63c1148fcfcc167d1b8bd1fbb83446539776d40042915470c",
+            "currentSha256": "7163e125af413ee63c1148fcfcc167d1b8bd1fbb83446539776d40042915470c",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r18-independent-review-2026-12.md",
+            "pinnedSha256": "4e45fb449ec972b70014779dc7b657a104a115cbf2beac1ecedf3145b1c15cb9",
+            "currentSha256": "4e45fb449ec972b70014779dc7b657a104a115cbf2beac1ecedf3145b1c15cb9",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r19-independent-review-2026-12.md",
+            "pinnedSha256": "8899cd7ada48a08a91121154c6684272c74b34a18a2e47b4a49de046ffddf028",
+            "currentSha256": "8899cd7ada48a08a91121154c6684272c74b34a18a2e47b4a49de046ffddf028",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r20-independent-review-2026-12.md",
+            "pinnedSha256": "12d74e89963e97329eabb0267ca2291f0ee5e4e01f58d15eecfa267a1978c646",
+            "currentSha256": "12d74e89963e97329eabb0267ca2291f0ee5e4e01f58d15eecfa267a1978c646",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r4-independent-review-2026-12.md",
+            "pinnedSha256": "0ef71d3826f0596b24ff36fb7d02b73eb05c4964d4bb2566bdef6b75d95cdf52",
+            "currentSha256": "0ef71d3826f0596b24ff36fb7d02b73eb05c4964d4bb2566bdef6b75d95cdf52",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r5-independent-review-2026-12.md",
+            "pinnedSha256": "f762c29add20905cf2bb2283406e088361be92f2dd706ce06361f371cf989bda",
+            "currentSha256": "f762c29add20905cf2bb2283406e088361be92f2dd706ce06361f371cf989bda",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r6-independent-review-2026-12.md",
+            "pinnedSha256": "d8b0da8fbf0dfc1d3665d57fa4f54f6c2119b6cf4e2c5cdc83295395f9626491",
+            "currentSha256": "d8b0da8fbf0dfc1d3665d57fa4f54f6c2119b6cf4e2c5cdc83295395f9626491",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-r9-independent-review-2026-12.md",
+            "pinnedSha256": "570d55fcd9c65b57f60426f794ab2b01675cbf08a0048c1200d1fcf9817248f8",
+            "currentSha256": "570d55fcd9c65b57f60426f794ab2b01675cbf08a0048c1200d1fcf9817248f8",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws03-reconciliation-adversarial-2026-12.md",
+            "pinnedSha256": "a41bdaacc50bd6d06029531fb5f2b26401bfe6a933b3a8ede5e0964c0a73b547",
+            "currentSha256": "a41bdaacc50bd6d06029531fb5f2b26401bfe6a933b3a8ede5e0964c0a73b547",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-rehearsal-contract-r1-2026-12.md",
+            "pinnedSha256": "75f7b338bb40458398efbf54210b5e98a8a1c4b1fbc01dc2d327b450b3d7758d",
+            "currentSha256": "75f7b338bb40458398efbf54210b5e98a8a1c4b1fbc01dc2d327b450b3d7758d",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r10-independent-review-2026-12.md",
+            "pinnedSha256": "ef0131404b47fa62f86a9d632c9ef8ff2b82ee3f7d2c4147d5032b78202bb9ed",
+            "currentSha256": "ef0131404b47fa62f86a9d632c9ef8ff2b82ee3f7d2c4147d5032b78202bb9ed",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r11-independent-review-2026-12.md",
+            "pinnedSha256": "65b9f1f02b014791fda9bead9d091c85762a2577d7d2736315b67eb39174946c",
+            "currentSha256": "65b9f1f02b014791fda9bead9d091c85762a2577d7d2736315b67eb39174946c",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r12-independent-review-2026-12.md",
+            "pinnedSha256": "3142e367cc33c1998f60f6002b3b73601e9ab009c3adf2748905a152e9434fe3",
+            "currentSha256": "3142e367cc33c1998f60f6002b3b73601e9ab009c3adf2748905a152e9434fe3",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r13-independent-review-2026-12.md",
+            "pinnedSha256": "971c00481135156a971298d5ec2b386e183d8897d0779491ff48230de869ad0f",
+            "currentSha256": "971c00481135156a971298d5ec2b386e183d8897d0779491ff48230de869ad0f",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r14-independent-review-2026-12.md",
+            "pinnedSha256": "a57b2e87ed0809d1a47c58d7ff0adfbb40d3d31bc1547248fce67d71fb818d06",
+            "currentSha256": "a57b2e87ed0809d1a47c58d7ff0adfbb40d3d31bc1547248fce67d71fb818d06",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r15-independent-review-2026-12.md",
+            "pinnedSha256": "89e710b8088f3ec5087dc982284e6d1e62403b9b09a4ecd30383f7b3abed165e",
+            "currentSha256": "89e710b8088f3ec5087dc982284e6d1e62403b9b09a4ecd30383f7b3abed165e",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
+            "pinnedSha256": "ecf90badd6f9fb54ad1347746d7aa9c05486e3a54bed579318ee131515e75bf1",
+            "currentSha256": "ecf90badd6f9fb54ad1347746d7aa9c05486e3a54bed579318ee131515e75bf1",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
+            "pinnedSha256": "8b415ef6e5aa9740f5dd88dde8e071cad273b0623c5e775cfbcacd0103ef76c3",
+            "currentSha256": "8b415ef6e5aa9740f5dd88dde8e071cad273b0623c5e775cfbcacd0103ef76c3",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r4-independent-review-2026-12.md",
+            "pinnedSha256": "e26cc01add09fbc86f43a85cb9a858afcac1be10dc7aaef1af25b6fbfbbae82c",
+            "currentSha256": "e26cc01add09fbc86f43a85cb9a858afcac1be10dc7aaef1af25b6fbfbbae82c",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r5-independent-review-2026-12.md",
+            "pinnedSha256": "fb3a368b2c2e923d0575413a04e520e7280ddd663ded7a03f63b495929fa7b2e",
+            "currentSha256": "fb3a368b2c2e923d0575413a04e520e7280ddd663ded7a03f63b495929fa7b2e",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r6-independent-review-2026-12.md",
+            "pinnedSha256": "b411142fff8b062f89640075ab0e7acaca34eefb57eb8d5f512b3484957a9907",
+            "currentSha256": "b411142fff8b062f89640075ab0e7acaca34eefb57eb8d5f512b3484957a9907",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r7-independent-review-2026-12.md",
+            "pinnedSha256": "76c5738832b9fe7156c4195aaaa020ed7182f071dc2642b1e3cd7bdc6fb5dd8b",
+            "currentSha256": "76c5738832b9fe7156c4195aaaa020ed7182f071dc2642b1e3cd7bdc6fb5dd8b",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r8-independent-review-2026-12.md",
+            "pinnedSha256": "67d9f1bbba8a819e6971418d6f31fe7cf11d840e096f48cc65256b7b90178bfa",
+            "currentSha256": "67d9f1bbba8a819e6971418d6f31fe7cf11d840e096f48cc65256b7b90178bfa",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r9-independent-review-2026-12.md",
+            "pinnedSha256": "7e88e7675ba49280deac9c196955f72791dddaa95e6741b5c65e31ebd9dbcfba",
+            "currentSha256": "7e88e7675ba49280deac9c196955f72791dddaa95e6741b5c65e31ebd9dbcfba",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/18-em6-streaming-fix.md",
+            "pinnedSha256": "449a8cc7ab8a28367a582d2a6e68eacb55ab4078dea8a436125688f349a628ba",
+            "currentSha256": "449a8cc7ab8a28367a582d2a6e68eacb55ab4078dea8a436125688f349a628ba",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/19-cutoff-security-implementation.md",
+            "pinnedSha256": "70449b433e182e69615ece7e83a3901a7ee164d6405330fefd1b02f41fb7ecb7",
+            "currentSha256": "70449b433e182e69615ece7e83a3901a7ee164d6405330fefd1b02f41fb7ecb7",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/19-federated-reporting-bridge.md",
+            "pinnedSha256": "5cd150c2c9e55a6cba73077b39d9def70206af1031f408b1a190f245180fac75",
+            "currentSha256": "5cd150c2c9e55a6cba73077b39d9def70206af1031f408b1a190f245180fac75",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/20-archive-boundary-baseline.md",
+            "pinnedSha256": "529447bc49f917acb8f5fd6ebbec28f152cf2918c5894db3a6e403dcaeec7bda",
+            "currentSha256": "529447bc49f917acb8f5fd6ebbec28f152cf2918c5894db3a6e403dcaeec7bda",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/21-copy-forward-engine.md",
+            "pinnedSha256": "171539c8c9437bf225283ff8bb677ce483bf7fe175aa2683e4f49c34aafe27d7",
+            "currentSha256": "171539c8c9437bf225283ff8bb677ce483bf7fe175aa2683e4f49c34aafe27d7",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/22-production-copy-rehearsal.md",
+            "pinnedSha256": "4a6bbf10b1febe2a4f54e0250e8fa527ea2b6b6916a5d6c1d538292160964d9d",
+            "currentSha256": "4a6bbf10b1febe2a4f54e0250e8fa527ea2b6b6916a5d6c1d538292160964d9d",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/23-em7plus-scale-redesign.md",
+            "pinnedSha256": "f8bf590f85fa4e2379d0e62ce5304b7df6d0b684d05922a64d3cf745893708bb",
+            "currentSha256": "f8bf590f85fa4e2379d0e62ce5304b7df6d0b684d05922a64d3cf745893708bb",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/24-exact-lineage-migration.md",
+            "pinnedSha256": "b82c3536af31316c4b1382d97ce7f2fac0516a090f5f779a85ffdb857ef25ecd",
+            "currentSha256": "b82c3536af31316c4b1382d97ce7f2fac0516a090f5f779a85ffdb857ef25ecd",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/25-signing-trust-custody.md",
+            "pinnedSha256": "7563d9b50bca68e84d0dca9b470883a7acdc72cb21f35e92f59742a65d876d6b",
+            "currentSha256": "7563d9b50bca68e84d0dca9b470883a7acdc72cb21f35e92f59742a65d876d6b",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/26-artifact-cas-retention.md",
+            "pinnedSha256": "c69439f77f49163cdb6c670f354ce2106df3119b5c09545f56418a8fb161b95f",
+            "currentSha256": "c69439f77f49163cdb6c670f354ce2106df3119b5c09545f56418a8fb161b95f",
+            "status": "unchanged",
+            "classification": "not-required"
+          },
+          {
+            "path": "lane-prompts/post-migration/27-partition-registry-spec.md",
+            "pinnedSha256": "3ef0239cf72fb72d0b9b5dcd3ea1e4d2e1ae3406474bb0e990a5f28b7e76d313",
+            "currentSha256": "3ef0239cf72fb72d0b9b5dcd3ea1e4d2e1ae3406474bb0e990a5f28b7e76d313",
+            "status": "unchanged",
+            "classification": "not-required"
+          }
+        ],
+        "addedPaths": [
+          {
+            "path": "docs/reviews/cross-contract-seam-r4-independent-review-2026-12.md",
+            "currentSha256": "073fb19d3627b378ea061ac431a07f7b97389131a54f9df62ab2994e708b9c49",
+            "note": "post-pin-addition-disclosure"
+          },
+          {
+            "path": "docs/reviews/cross-contract-seam-r5-independent-review-2026-12.md",
+            "currentSha256": "75eaef1c1e65cad9dd2720be07353590fa2ab7c34a2d859fc8a2ccef4e19d207",
+            "note": "post-pin-addition-disclosure"
+          },
+          {
+            "path": "docs/reviews/cross-contract-seam-r6-independent-review-2026-12.md",
+            "currentSha256": "d4d8dbc1fb40d52de42f690e31021d660b43eb7158c7e596262f8052a7c408ac",
+            "note": "post-pin-addition-disclosure"
+          },
+          {
+            "path": "docs/reviews/ws03-r21-independent-review-2026-12.md",
+            "currentSha256": "8998cbcd612dc69c5f4a1509c6964d9bbdd8f10085edc7222fa6e25e2566db1e",
+            "note": "post-pin-addition-disclosure"
+          },
+          {
+            "path": "docs/reviews/ws03-r22-independent-review-2026-12.md",
+            "currentSha256": "a7c852ee2f3b799c1f3bf2bbf378158a8efdc9ad2d91bd96ee6d63c63e44aeed",
+            "note": "post-pin-addition-disclosure"
+          },
+          {
+            "path": "docs/reviews/ws03-r23-independent-review-2026-12.md",
+            "currentSha256": "294dc109454fae831633722114ac141adcee815338b3732bff6f16a541e9cdf9",
+            "note": "post-pin-addition-disclosure"
+          },
+          {
+            "path": "docs/reviews/ws03-r24-independent-review-2026-12.md",
+            "currentSha256": "0139ad1280116bd0f8a57e24387c861770e1cb78a94dbf34b3543b3250bb2ffc",
+            "note": "post-pin-addition-disclosure"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r16-independent-review-2026-12.md",
+            "currentSha256": "f6d335f7a97ce3dec454fbbd7d1f6d1c8b825b2cc86de418cf16ac00cb030498",
+            "note": "post-pin-addition-disclosure"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r17-independent-review-2026-12.md",
+            "currentSha256": "cd2eb15c0082235b6756ff3891c5816dd7ed1ed0668d181ab3f9dc4661b28af0",
+            "note": "post-pin-addition-disclosure"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r18-independent-review-2026-12.md",
+            "currentSha256": "9049976d08512c4712a90ea7b54ec90e51bfb1e34ac586ad2f953fe794d1dc0e",
+            "note": "post-pin-addition-disclosure"
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r19-independent-review-2026-12.md",
+            "currentSha256": "eb315251672975beb760fcd295f1ea43c7876858de34ee9d5e5865a9886af94b",
+            "note": "post-pin-addition-disclosure"
+          }
+        ],
+        "familyEffects": {
+          "pre-existing-r4-cross-design-rows": {
+            "effect": "unchanged",
+            "evidenceEntryPaths": [],
+            "note": "all pinned dependency entries byte-unchanged at evaluatedCommit"
+          },
+          "xg22-exact-federation": {
+            "effect": "unchanged",
+            "evidenceEntryPaths": [],
+            "note": "all pinned dependency entries byte-unchanged at evaluatedCommit"
+          },
+          "ws01-owner-correction-wire": {
+            "effect": "unchanged",
+            "evidenceEntryPaths": [],
+            "note": "all pinned dependency entries byte-unchanged at evaluatedCommit"
+          },
+          "xg25-signing-trust-custody": {
+            "effect": "unchanged",
+            "evidenceEntryPaths": [],
+            "note": "all pinned dependency entries byte-unchanged at evaluatedCommit"
+          },
+          "ws04-rehearsal-exact-artifacts": {
+            "effect": "unchanged",
+            "evidenceEntryPaths": [],
+            "note": "all pinned dependency entries byte-unchanged at evaluatedCommit"
+          },
+          "artifact-cas-retention": {
+            "effect": "unchanged",
+            "evidenceEntryPaths": [],
+            "note": "all pinned dependency entries byte-unchanged at evaluatedCommit"
+          },
+          "owner-packet-machine-artifacts": {
+            "effect": "unchanged",
+            "evidenceEntryPaths": [],
+            "note": "all pinned dependency entries byte-unchanged at evaluatedCommit"
+          },
+          "em7plus-proposal-formats": {
+            "effect": "unchanged",
+            "evidenceEntryPaths": [],
+            "note": "all pinned dependency entries byte-unchanged at evaluatedCommit"
+          },
+          "partition-generated-registry-tablebindings": {
+            "effect": "unchanged",
+            "evidenceEntryPaths": [],
+            "note": "all pinned dependency entries byte-unchanged at evaluatedCommit"
+          },
+          "independent-negative-drill-report": {
+            "effect": "unchanged",
+            "evidenceEntryPaths": [],
+            "note": "all pinned dependency entries byte-unchanged at evaluatedCommit"
+          }
+        },
+        "decision": {
+          "kind": "lane-attested",
+          "decisionUtcMicros": "1797700800000000"
+        },
+        "ownerDecisionRefs": [],
+        "createdUtcMicros": "1797700800000000",
+        "witnessRefs": []
       },
-      "verification": "diswept machine round-23: tidak ada normative text yang menyatakan root addedPaths required maupun lagWindow presence selalu valid"
+      "verification": "round-26 schema-shape verification: validArtifact memuat tepat 16 required root fields 0B.2, zero unknown keys; lagWindow.addedPaths 11/11 byte-equal set-difference at evaluatedCommit; root addedPaths byte-bound mirror dengan concrete currentSha256 literals. Control subject adalah frozen round-25 registry bytes sha256:fd81ea44a6fae6f4d2850ad057a1789641a7488248ed4b3dd1757216394c6bcb karena artifact embedded tidak dapat byte-bind containing mutable registry tanpa self-reference."
     },
     "truthTable2x2": {
-      "root-absent + lagWindow-absent (evaluatedCommit == pin)": "VALID — satu-satunya form tanpa lag",
-      "root-absent + lagWindow-present": "VALID — form utama expected-lag disclosure",
-      "root-present (apapun lagWindow)": "INVALID — schema-violation: root-addedPaths-present",
-      "lagWindow-absent + evaluatedCommit != pin": "INVALID — lag-window-violation: missing-required-lagWindow-field",
-      "exactlyOneAuthority": "lagWindow.addedPaths adalah SATU authority; semua authority statements lain withdrawn machine-explicit sisakan truth table ini"
+      "root-absent + lagWindow-absent": "INVALID — missing required root field addedPaths dan missing required root field lagWindow",
+      "root-absent + lagWindow-present": "INVALID — missing required root field addedPaths",
+      "root-present + lagWindow-absent": "INVALID — missing required root field lagWindow",
+      "root-present + lagWindow-present": "VALID — satu-satunya kombinasi valid, hanya bila root addedPaths byte-bound mirror lagWindow.addedPaths; mismatch invalid schema-violation: root-addedPaths-binding-mismatch",
+      "exactlyOneValidCombination": "root-present + lagWindow-present",
+      "exactlyOneAuthority": "authority-ref: revalidationRootSchemaExtension.truthTable2x2 adalah satu-satunya authority untuk kombinasi root addedPaths/lagWindow; semua statement lain non-authoritative provenance"
+    },
+    "rootLagWindowGoldenVectors": {
+      "vectorVersion": "root-lagwindow-golden-vectors.v1",
+      "positiveVector": "revalidationRootSchemaExtension.positiveControlLiteral.validArtifact",
+      "exactlyOneValidCombination": "root-present + lagWindow-present",
+      "negativeMutationVectors": [
+        {
+          "id": "RL-N1-root-absent",
+          "jsonPatch": [
+            {
+              "op": "remove",
+              "path": "/addedPaths"
+            }
+          ],
+          "expectedFailure": "missing required root field addedPaths"
+        },
+        {
+          "id": "RL-N2-lagWindow-absent",
+          "jsonPatch": [
+            {
+              "op": "remove",
+              "path": "/lagWindow"
+            }
+          ],
+          "expectedFailure": "missing required root field lagWindow"
+        },
+        {
+          "id": "RL-N3-root-unbound",
+          "jsonPatch": [
+            {
+              "op": "remove",
+              "path": "/addedPaths/0"
+            }
+          ],
+          "expectedFailure": "schema-violation: root-addedPaths-binding-mismatch"
+        },
+        {
+          "id": "RL-N4-lagWindow-omission",
+          "jsonPatch": [
+            {
+              "op": "remove",
+              "path": "/lagWindow/addedPaths/0"
+            }
+          ],
+          "expectedFailure": "lag-window-violation: undisclosed-post-pin-addition: docs/reviews/cross-contract-seam-r4-independent-review-2026-12.md"
+        }
+      ]
     }
   },
   "machineCoverageProof": {
@@ -2566,7 +3441,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "bothForms": 3,
     "neitherForm": 0,
     "unknownAfterV51": 0,
-    "executorReference": "embedded executor v5.2 sha256:20348e82519ea56a5b828cd03335be69589d07f3b7904257bf1064e3c1394883 (8034 bytes/134 lines LF-exact)",
+    "executorReference": "embedded executor v5.3 sha256:0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd (8718 bytes/153 lines LF-count-exact)",
     "honestyNote": "counts machine-recomputed under literal v5.1 grammar pada pin declared — tidak ada klaim atas execution yang tidak dilakukan"
   },
   "pinSequencingProcedure": "pin-sequencing.v2 PIN-FREEZE doctrine exact (jalan (a) dipilih round-21 menggantikan regenerasi-total jalan (b) yang terbukti error-prone manual): (1) declared pin P beku — SEMUA machine facts dalam satu currency block WAJIB computed at P yang sama byte-exact; mixed-pin adalah violation `pin-coherence-violation: mixed-pin-facts`. (2) pin advance adalah keputusan deliberat infrequent, bukan chasing otomatis — advance hanya saat lane memilih, dengan regenerasi total dalam satu pass. (3) antara advances: post-pin additions di keeper adalah EXPECTED LAG — disclosure wajib dalam postPinAdditionsDisclosure machine field: set-difference(universe at evaluation, universe at P) byte-exact sorted; absence disclosure saat additions ada = invalidating `pin-sequencing-violation: undisclosed-post-pin-additions`. (4) final gate pre-commit: re-read tip; bila bergerak JANGAN regenerate — update HANYA postPinAdditionsDisclosure + observationAt; facts tetap at-P coherent. (5) step-9 wajib PASS pada declared pin P persis.",
@@ -2584,13 +3459,13 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "digest-all": true
     },
     "allPass": true,
-    "executorReference": "embedded executor v5.2 sha256:20348e82519ea56a5b828cd03335be69589d07f3b7904257bf1064e3c1394883 (8034 bytes/134 lines LF-exact)",
+    "executorReference": "embedded executor v5.3 sha256:0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd (8718 bytes/153 lines LF-count-exact)",
     "pinCoherence": "SEMUA facts computed at declaredPin byte-exact — pin-sequencing.v2"
   },
   "extractionProbesProof": {
-    "grammarVersion": "v5.2",
+    "grammarVersion": "v5.1",
     "computedAtPin": "90a2655bce40fae149d72fc0edbe5b25431988cc",
-    "executorReference": "embedded executor v5.2 sha256:20348e82519ea56a5b828cd03335be69589d07f3b7904257bf1064e3c1394883",
+    "executorReference": "embedded executor v5.3 sha256:0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd",
     "probes": {
       "bare-mention-fp": {
         "expected": "UNKNOWN",
@@ -2666,9 +3541,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       }
     },
     "probeCount": 12,
-    "allPass": true
+    "allPass": true,
+    "executorImplementationVersion": "v5.3"
   },
-  "companionPropagationRule": "exact per-section: (1) title companion mengikuti current revision byte-exact; (2) revision-history ledger lines TIDAK ditulis ulang — propagation hanya append addendum baru dengan heading `## Addendum propagation R<round>`; (3) blind substitution atas historical references DILARANG — koreksi false history machine-explicit documented; (4) companion tidak mengklaim koreksi independent atas substansi revision baru",
+  "companionPropagationRule": "exact per-section: (1) title convention adalah current-revision-only — companion title memakai revision current byte-exact dan tidak append historical round chain; (2) revision-history ledger lines TIDAK ditulis ulang — propagation hanya append addendum baru dengan heading `## Addendum propagation R<round>`; (3) blind substitution atas historical references DILARANG — koreksi false history machine-explicit documented; (4) companion tidak mengklaim koreksi independent atas substansi revision baru",
   "postPinAdditionsDisclosure": {
     "evaluatedAt": "6795036da295ac9ce44647528850c83102ad590d",
     "declaredPin": "90a2655bce40fae149d72fc0edbe5b25431988cc",
@@ -2685,19 +3561,22 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "docs/reviews/ws04-remediation-r18-independent-review-2026-12.md",
       "docs/reviews/ws04-remediation-r19-independent-review-2026-12.md"
     ],
-    "nonEmptySemantics": "disclosure non-empty: byte-equal set-difference eval-vs-pin — EXPECTED LAG machine-checkable oleh verify-registry mode executor embedded; emptyRationale hanya empty case",
+    "nonEmptySemantics": "disclosure non-empty: byte-equal set-difference eval-vs-pin — EXPECTED LAG machine-checkable oleh verify-registry mode executor embedded",
     "semantics": "EXPECTED LAG bukan defect"
   },
   "manualVsMachineStatement": "exact: MACHINE-VERIFIED dari committed evidence — extraction verdicts (executor extract/verify), universe enumeration digest, probe suite, withdrawal scan strings. MANUAL — full regeneration authoring (evidence entries/blob digests/closure authoring dilakukan generator lane manual per pin advance deliberat), companion propagation editing. Tidak ada klaim machine atas bagian manual.",
   "committedTranscript": {
-    "note": "transcript extraction-execution committed-blob round-25 — diupdate setiap commit final; lihat laporan round untuk stdout lengkap",
+    "note": "transcript lengkap round-26 committed di docs/ops/ws03-r26-verify-registry-transcript.json; command/exit/stdout/stderr exact ada di artifact itu, bukan prose summary",
     "commands": [
-      "python executor.py selftest -> exit 0 allPass true 12/12",
-      "python executor.py verify <pin> -> exit 0 universeCount 51 unknownCount 0",
-      "python executor.py extract <pin> -> exit 0 51 JSONL lines",
-      "python executor.py verify-registry <evalCommit> <regpath> -> exit 0 pass true / exit 1 pada mutation fixtures"
+      "python docs/ops/ws03-r26-canonical-executor.py selftest",
+      "python docs/ops/ws03-r26-canonical-executor.py verify 90a2655bce40fae149d72fc0edbe5b25431988cc",
+      "python docs/ops/ws03-r26-canonical-executor.py extract 90a2655bce40fae149d72fc0edbe5b25431988cc",
+      "python docs/ops/ws03-r26-canonical-executor.py verify-registry 6795036da295ac9ce44647528850c83102ad590d docs/ops/ws03-r26-verify-registry-fixtures/positive-frozen.md"
     ],
-    "executorSha256": "20348e82519ea56a5b828cd03335be69589d07f3b7904257bf1064e3c1394883"
+    "executorSha256": "0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd",
+    "executorImplementationVersion": "v5.3",
+    "transcriptArtifact": "docs/ops/ws03-r26-verify-registry-transcript.json",
+    "fixtureDirectory": "docs/ops/ws03-r26-verify-registry-fixtures/"
   }
 }
 ```
@@ -2729,18 +3608,18 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 | `revalidationId` | string(1..160) | unique per artifact; reuse invalid |
 | `registryCandidateId` | string | byte-equal `registryCandidateId` pada currency block yang dievaluasi |
 | `registryRevision` | string | byte-equal `registryCandidateRevision` yang dievaluasi (current-exact untuk revision berlaku, misal `r13`) |
-| `lagWindow` | object\|absent | KNOWN closed field — wajib ada bila evaluatedCommit != provenancePin.integrationCommit; absent padahal wajib = invalid `lag-window-violation: missing-required-lagWindow-field` |
+| `lagWindow` | object | KNOWN closed required field — wajib ada selalu; bila evaluatedCommit == provenancePin.integrationCommit maka addedPaths empty; bila berbeda addedPaths wajib byte-equal post-pin set-difference; absent selalu invalid sebagai missing required root field |
 | `lagWindow.evaluatedCommit` | string | commit dievaluasi saat revalidation diproduksi |
 | `lagWindow.pinnedUniverseDigest` | string | byte-equal completenessModel.enumeratedInputSetDigest.value |
 | `lagWindow.evaluatedUniverseDigest` | string | recompute enumerated input set pada evaluatedCommit |
-| `lagWindow.addedPaths` | array[string] | sorted ascending; tidak legitimate — presence selalu valid byte-equal set-difference(enumerated universe at evaluatedCommit, at pinnedCommit); undisclosed post-pin addition invalidating `lag-window-violation: undisclosed-post-pin-addition: <path>` |
+| `lagWindow.addedPaths` | array[string] | sorted ascending; authoritative sole post-pin addition disclosure; presence valid; byte-equal set-difference(enumerated universe at evaluatedCommit, at pinnedCommit); empty bila set-difference empty; undisclosed post-pin addition invalidating `lag-window-violation: undisclosed-post-pin-addition: <path>` |
 | `lagWindow.addedPathsDigests` | object\|absent | optional per-path blobSha256 pada evaluatedCommit |
 | `registryContentDigest` | string | `sha256:` + 64 lowercase hex sha256 atas **exact bytes file markdown registry** yang dievaluasi; mismatch berarti artifact tidak terikat candidate ini |
 | `evaluatedIntegrationBranch` | string | branch yang dievaluasi, misal `integrate/keeper` |
 | `evaluatedIntegrationCommit` | string | 40 lowercase hex commit yang dievaluasi |
 | `dependencySetDigest` | string | formula section 0B.5; recompute wajib byte-equal |
 | `entries` | array | section 0B.3; cardinality exact |
-| `addedPaths` | array (boleh kosong) | closed objects `{path, currentSha256, note}` untuk dokumen ada di tree evaluated tetapi tidak ada di manifest; sorted ascending UTF-16 by `path` |
+| `addedPaths` | array (wajib; boleh kosong) | closed objects `{path, currentSha256, note}`; amendment R26 replace-inline: field retained sebagai required derived mirror non-authoritative atas `lagWindow.addedPaths` (withdrawal lama superseded); sorted ascending UTF-16 by `path`; set `path` wajib byte-equal `lagWindow.addedPaths`; `currentSha256` blobSha256 at evaluatedCommit; `note` byte-equal `post-pin-addition-disclosure`; mismatch invalid `schema-violation: root-addedPaths-binding-mismatch` |
 | `familyEffects` | object | section 0B.4; key coverage exact |
 | `decision` | object | section 0B.6 |
 | `ownerDecisionRefs` | array (boleh kosong) | closed objects `{artifactSchema, contentId, role}`; `contentId` wajib `sha256:`+64hex |
@@ -2780,7 +3659,7 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 
 ### 0B.7 Validation order machine
 
-Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules; (8) mengevaluasi family effects terhadap trigger enum section 0A; (9) **completeness machine check machine-closed** — validator wajib: (a) enumerate universe exactly per completenessModel.universe.enumerationAlgorithm at artifact-pinned integrationCommit; (b) recompute enumeratedInputSetDigest dan byte-compare terhadap completenessModel.enumeratedInputSetDigest.value — mismatch failureReason `completeness-violation: enumerated-input-set-digest-mismatch`; (c) verify setiap universe member ada dalam dependencyGroups entries — omission failureReason exact `completeness-violation: enumerated-universe-member-absent-from-dependencyGroups: <path>`; (d) verify tidak ada extraneous lane-review entry — `completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>`; (e) verify unique-path invariant — duplicate failureReason `completeness-violation: duplicate-path: <path>`; golden vectors NV-COMP-1/2/3 wajib FAIL dengan reason exact; (10) **state-manifest consistency executable** — execute movingLaneStates.consistencyRule v3 persis (enumeration byte-compare per lane, dependencyGroups presence, verdict re-extraction per verdictExtractionGrammar) dengan failureReasons exact `state-inconsistent-with-dependencyGroups: ...`; NV-STATE-1 representable sebagai exact JSON patch wajib FAIL; (11) **lag-window check** — bila artifact adalah revalidation yang diproduksi pada evaluatedCommit berbeda dari pin: compute postPinAdditions = set-difference(enumerated universe at evaluatedCommit, at pinnedCommit) dan verify lagWindow.addedPaths byte-equal sorted ascending — violation failureReason exact per lagWindowSemantics.failureReasons; post-pin additions yang ter-disclose adalah EXPECTED LAG bukan defect (fixpoint circularity acknowledged, self-inclusion tidak dikejar). Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity.
+Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules; (8) mengevaluasi family effects terhadap trigger enum section 0A; (9) **completeness machine check machine-closed** — validator wajib: (a) enumerate universe exactly per completenessModel.universe.enumerationAlgorithm at artifact-pinned integrationCommit; (b) recompute enumeratedInputSetDigest dan byte-compare terhadap completenessModel.enumeratedInputSetDigest.value — mismatch failureReason `completeness-violation: enumerated-input-set-digest-mismatch`; (c) verify setiap universe member ada dalam dependencyGroups entries — omission failureReason exact `completeness-violation: enumerated-universe-member-absent-from-dependencyGroups: <path>`; (d) verify tidak ada extraneous lane-review entry — `completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>`; (e) verify unique-path invariant — duplicate failureReason `completeness-violation: duplicate-path: <path>`; golden vectors NV-COMP-1/2/3 wajib FAIL dengan reason exact; (10) **state-manifest consistency executable** — execute movingLaneStates.consistencyRule v3 persis (enumeration byte-compare per lane, dependencyGroups presence, verdict re-extraction per verdictExtractionGrammar) dengan failureReasons exact `state-inconsistent-with-dependencyGroups: ...`; NV-STATE-1 representable sebagai exact JSON patch wajib FAIL; (11) **lag-window check** — compute postPinAdditions = set-difference(enumerated universe at evaluatedCommit, at pinnedCommit) dan verify required lagWindow.addedPaths byte-equal sorted ascending — violation failureReason exact per lagWindowSemantics.failureReasons; post-pin additions yang ter-disclose adalah EXPECTED LAG bukan defect (fixpoint circularity acknowledged, self-inclusion tidak dikejar). Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity.
 
 ### 0B.8 Golden vectors
 
@@ -2798,6 +3677,8 @@ sha256:065c097db5aaecaf05b092aeecda925e2ca47a49e1f969e14e8e94ef0229d349
 digest input pre-image length **548** bytes. Consumer implementation yang menghitung nilai berbeda invalid.
 
 **Negative vectors** (masing-masing cukup untuk invalid total): RV-N1 entries tidak sorted; RV-N2 cardinality kurang/lebih dari manifest; RV-N3 unknown root/entry/familyEffect field; RV-N4 `metadata-only` pada semantic-authority entry dalam lane-attested artifact; RV-N5 `owner-ratified` tanpa ownerDecisionRefs atau tanpa witness qualified; RV-N6 `registryContentDigest` mismatch terhadap file registry; RV-N7 effect `unchanged` sementara entry semantic digest-changed dalam family itu; RV-N8 `proofPhase`-style decimal integer ditulis sebagai bare number JSON; RV-N9 `dependencySetDigest` dihitung dengan ordering/encoding/framing berbeda; RV-N10 revalidationId reuse.
+
+**Root/lagWindow golden vectors R26** machine-exact di `revalidationRootSchemaExtension.rootLagWindowGoldenVectors`: positive control adalah schema-complete literal; RL-N1..RL-N4 adalah JSON-patch mutation vectors exact untuk root-absent, lagWindow-absent, root-unbound, dan lagWindow omission. Exactly-one valid combination adalah `root-present + lagWindow-present` dengan root mirror byte-bound; semua kombinasi lain invalid total.
 
 ## 1. Model identitas yang exact
 
@@ -3257,21 +4138,32 @@ Golden vector positive/negative wajib dibuat saat implementation lane dibuka, me
 
 ## Canonical executor embedded (digest-pinned, GENERATED-FENCE protocol)
 
-Extraction instructions strict-boundary exact: program bytes adalah tepat bytes antara opening fence line dan closing fence line — tanpa trimming. Program: 8034 bytes, 134 lines LF-count-exact, sha256 `20348e82519ea56a5b828cd03335be69589d07f3b7904257bf1064e3c1394883`. Modes: selftest | extract <pin> | verify <pin> | verify-registry <evalCommit> <regpath>. Zero-triple-backtick fence-safe by construction.
+Extraction instructions strict-boundary exact: program bytes adalah tepat bytes antara opening fence line dan closing fence line — tanpa trimming. Program: 8718 bytes, 153 lines LF-count-exact, sha256 `0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd`. Modes: selftest | extract <pin> | verify <pin> | verify-registry <evalCommit> <regpath>. Zero-triple-backtick fence-safe by construction.
 
 ```python-executor-v5
 #!/usr/bin/env python3
-# cross-design-artifact-registry canonical extraction executor v5.2 — COMMITTED, executable
+# cross-design-artifact-registry canonical extraction executor v5.3 — COMMITTED, executable
 # usage: python executor.py selftest                          -> embedded probes, JSON results
 #        python executor.py extract <pin-commit>              -> JSONL verdicts per universe member
 #        python executor.py verify <pin-commit>               -> universe digest + unknown count
-#        python executor.py verify-registry <pin> <regpath>   -> pin coherence + lag disclosure byte-equality, FAIL nonzero on violation
+#        python executor.py verify-registry <evalCommit> <regpath> -> pin coherence + lag disclosure byte-equality, FAIL nonzero on violation
 import json, re, subprocess, hashlib, sys
 NEG_CUES = ['belum ', 'tidak ', 'bukan ', 'not ', 'non-', 'no longer', 'belum pernah', 'bukanlah ']
 HIST_RX = re.compile(r'\br\d+\b|round\s*\d+|sebelumnya|terdahulu|was\b|previously|historis|lalu\b', re.I)
 TOKEN_RX = re.compile(r'\b(READY-INTEGRATE|NEEDS-CHANGES)\b')
 WHOLE_LINE_RX = re.compile(r'^\s*(?:[-*]\s*)?(?:\*\*|__)?(READY-INTEGRATE|NEEDS-CHANGES)[.:]?(?:\*\*|__)?\s*[.:]?\s*$')
 UNIVERSE_RX = re.compile(r'^docs/reviews/[a-z0-9-]*independent-review[a-z0-9-]*\.md$')
+class GitFailure(Exception):
+    def __init__(self, args, returncode, stderr):
+        super().__init__('git subprocess failed')
+        self.args = args
+        self.returncode = returncode
+        self.stderr = stderr
+def git_bytes(args):
+    r = subprocess.run(args, capture_output=True)
+    if r.returncode != 0:
+        raise GitFailure(args, r.returncode, r.stderr)
+    return r.stdout
 def segment_sentences(text):
     segs = []; start = 0
     for i, ch in enumerate(text):
@@ -3341,21 +4233,21 @@ def selftest():
     print(json.dumps(out, indent=1))
     return 0 if out['allPass'] else 1
 def universe_at(pin):
-    tree = subprocess.run(['git','ls-tree',pin,'docs/reviews/','--name-only'],capture_output=True,text=True).stdout.split()
+    tree = git_bytes(['git','ls-tree',pin,'docs/reviews/','--name-only']).decode('utf-8','replace').split()
     return sorted(p for p in tree if UNIVERSE_RX.match(p))
 def extract_at(pin):
     for p in universe_at(pin):
-        r = subprocess.run(['git','cat-file','blob',pin+':'+p],capture_output=True)
-        txt = r.stdout.decode('utf-8','replace')
-        print(json.dumps({'path': p, 'verdict': extract_verdict(txt), 'blobSha256': hashlib.sha256(r.stdout).hexdigest()}))
+        blob = git_bytes(['git','cat-file','blob',pin+':'+p])
+        txt = blob.decode('utf-8','replace')
+        print(json.dumps({'path': p, 'verdict': extract_verdict(txt), 'blobSha256': hashlib.sha256(blob).hexdigest()}))
     return 0
 def verify(pin):
     uni = universe_at(pin)
     digest = hashlib.sha256(''.join(p + '\n' for p in uni).encode()).hexdigest()
     unk = 0
     for p in uni:
-        r = subprocess.run(['git','cat-file','blob',pin+':'+p],capture_output=True)
-        if extract_verdict(r.stdout.decode('utf-8','replace')) == 'UNKNOWN': unk += 1
+        blob = git_bytes(['git','cat-file','blob',pin+':'+p])
+        if extract_verdict(blob.decode('utf-8','replace')) == 'UNKNOWN': unk += 1
     print(json.dumps({'mode': 'verify', 'pin': pin, 'universeCount': len(uni),
                       'enumeratedInputSetDigest': digest, 'unknownCount': unk}, indent=1))
     return 0
@@ -3378,7 +4270,8 @@ def verify_registry(eval_commit, regpath):
     if declared != block.get('closureProof', {}).get('computedAtPin'): failures.append('mixed-pin-facts')
     if disc_paths != adds: failures.append('lag-disclosure-mismatch')
     if disc_paths_raw != sorted(disc_paths_raw): failures.append('addedPaths-unsorted-mutation')
-    if disc.get('evaluatedAt') and disc.get('evaluatedAt') != eval_commit: failures.append('evaluatedAt-divergence')
+    if 'evaluatedAt' not in disc: failures.append('evaluatedAt-missing')
+    elif disc.get('evaluatedAt') != eval_commit: failures.append('evaluatedAt-divergence')
     digest = hashlib.sha256(''.join(p + '\n' for p in uni_pin).encode()).hexdigest()
     if digest != block['completenessModel']['enumeratedInputSetDigest']['value']: failures.append('enumeratedInputSetDigest-mismatch')
     out = {'mode': 'verify-registry', 'declaredPin': declared, 'evalCommit': eval_commit,
@@ -3387,10 +4280,18 @@ def verify_registry(eval_commit, regpath):
            'failures': failures, 'pass': not failures}
     print(json.dumps(out, indent=1))
     return 0 if not failures else 1
+def main():
+    try:
+        if len(sys.argv) >= 2 and sys.argv[1] == 'selftest': return selftest()
+        if len(sys.argv) >= 3 and sys.argv[1] == 'extract': return extract_at(sys.argv[2])
+        if len(sys.argv) >= 3 and sys.argv[1] == 'verify': return verify(sys.argv[2])
+        if len(sys.argv) >= 4 and sys.argv[1] == 'verify-registry': return verify_registry(sys.argv[2], sys.argv[3])
+        print('usage: executor.py selftest | extract <pin> | verify <pin> | verify-registry <evalCommit> <regpath>', file=sys.stderr); return 2
+    except GitFailure as e:
+        out = {'error': 'git-subprocess-failed', 'command': e.args, 'exitCode': e.returncode,
+               'stderr': e.stderr.decode('utf-8','replace')}
+        print(json.dumps(out, indent=1), file=sys.stderr)
+        return 2
 if __name__ == '__main__':
-    if len(sys.argv) >= 2 and sys.argv[1] == 'selftest': sys.exit(selftest())
-    if len(sys.argv) >= 3 and sys.argv[1] == 'extract': sys.exit(extract_at(sys.argv[2]))
-    if len(sys.argv) >= 3 and sys.argv[1] == 'verify': sys.exit(verify(sys.argv[2]))
-    if len(sys.argv) >= 4 and sys.argv[1] == 'verify-registry': sys.exit(verify_registry(sys.argv[2], sys.argv[3]))
-    print('usage: executor.py selftest | extract <pin> | verify <pin> | verify-registry <pin> <regpath>', file=sys.stderr); sys.exit(2)
+    sys.exit(main())
 ```

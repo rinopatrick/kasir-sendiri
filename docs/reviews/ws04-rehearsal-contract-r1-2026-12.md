@@ -547,6 +547,36 @@ Status exact setelah pass ini tetap: **DESIGN CONTRACT REMEDIATED AT DOCS LEVEL 
 
 Pass ini tidak menjalankan rehearsal, tidak membuka production copy, tidak membuat implementation, tidak membuat schema registry shadow, tidak menjalankan `npm run verify` penuh, tidak push/merge/PR, dan tidak mengubah owner gates. Verification pass ini terbatas pada scope check exact dan `git diff --check` per checkpoint. Independent re-review round-14 dapat menilai ulang seluruh sub-item; R7-01/R8-02/R8-04/R8-05/R10-03 tetap closed bila tidak regressed; R2-06 tetap `BLOCKED-UPSTREAM` sampai registry/validator/golden-vector upstream benar-benar land, dan WS-04 tetap `NOT_DISPATCHABLE`.
 
+## 7P. Remediation independent review R14 round-15 — 2026-12
+
+Input pass ini independent review R14 (`docs/reviews/ws04-remediation-r14-independent-review-2026-12.md`, NEEDS-CHANGES, 5 defect exact). Steering kelas canonical representation: upstream suite sendiri critical-blocker belum byte-exact, sehingga WS-04 beralih dari adoption ke **self-contained type universe** (Addendum A) — verifiable tanpa menunggu upstream. Yang diakui reviewer dipertahankan: R7-01/R8-02/R8-04 CLOSED-CONTRACT docs-level subject to B8/harness, R8-05 narrow, R3-03 utuh, R10-03 narrow tidak reopened, NOT_DISPATCHABLE, B8/R2-06 blocked-upstream. Tidak ada closure positif diregresikan.
+
+Status tetap: **DESIGN CONTRACT REMEDIATED AT DOCS LEVEL — TETAP NOT_DISPATCHABLE**. Tidak ada implementation/owner decision/production GO/rehearsal execution claim.
+
+### Closure map defect round-15 — honest per defect
+
+| Defect | Disposition honest | Koreksi exact | Residual jujur |
+|---|---|---|---|
+| 1 canonical representation class | **REMEDIATED at docs level — konfirmasi hanya independent re-review round-15** | Addendum A: type universe total self-contained byte-exact per semantic type (integer JSON number canonical, timestamp grammar fixed-width exact, digest raw-32-bytes vs lowercase-hex per posisi matrix, enum/array/object sorted keys/structured instance key/string minimal escaping) — verifiable tanpa upstream | Belum ada golden test vectors (B8); reviewer dapat menguji edge integer64 range/unicode normalization string |
+| 2 tuple hygiene/constructibility | **REMEDIATED at docs level — konfirmasi re-review** | Label 12-field exact; runId masuk observation object; domain separator matrix total 9 scope (Addendum B); hash-chain single formula canonical JSON dengan withdrawal explicit formula lama; multi-witness occurrence states total `complete/partial-incomplete/aborted` machine | — |
+| 3 contemporaneity trust-bound | **REMEDIATED at docs level — konfirmasi re-review** | issuanceTimestampUtc dalam signed token payload; checkpoint countersign membind authority issuance time; mechanical distinguishing test 3-step exact (signature-validity + window/latency + monotonic gap cadence) | Collusion authority+producer residual inherent machine-defined; infrastructure belum ada (B8) |
+| 4 state path upstream-exact | **UPSTREAM-PARTIAL — transcription layer REMEDIATED — konfirmasi re-review** | Normative states progression + publication subsequence enumerated exact; recovery hanya tiga actions upstream enumerated machine; adapter structured types byte-constructible Addendum A | Bila upstream state machine berubah, enumeration perlu amend — fail-closed bukan silent |
+| 5 propagation closure | **CLOSED at docs level — koreksi dokumentasi/propagation** | Domain matrix total menutup overclaim — seluruh 9 scope punya separator; lane dependency diperbarui self-contained wording | — |
+
+### Checkpoint commits round-15
+
+| Checkpoint | Defect | Commit SHA |
+|---|---|---|
+| 1 | type universe self-contained | lihat git log round-15 (dicatat retrospective — self-hash tidak dapat tertanam) |
+| 2 | tuple hygiene/matrix/witness states | idem |
+| 3 | contemporaneity coverage/test | idem |
+| 4 | state path enumeration | idem |
+| 5 | propagasi + §7P | idem |
+
+### Batas round-15
+
+Pass ini docs-only: tidak rehearsal/production copy/implementation/registry shadow/`npm run verify` penuh/push/merge/PR/owner gates. Verifikasi terbatas scope check exact + `git diff --check` per checkpoint. Closure substantif hanya dikonfirmasi independent re-review round-15. R2-06 tetap `BLOCKED-UPSTREAM`; WS-04 tetap `NOT_DISPATCHABLE`.
+
 ## 8. Verification lane docs-only
 
 Catatan historis berikut berasal dari pass verification sebelum remediation adversarial round-2. Pada pass round-2, round-3, dan round-4 lane ini **tidak** menjalankan `npm run verify` penuh sesuai instruksi parent; verification round-2/round-3/round-4 hanya scope check exact dan `git diff --check`. Historisnya, `npm run verify` dijalankan pada worktree ini setelah dependency workspace lokal dipasang dengan `npm ci --ignore-scripts` (manifest/lockfile tidak diubah), diulang setelah substantive contract edits final pass pertama, integration-correction edits final pass kedua, dan blocker-correction edits final pass ketiga (B1/B2/B3). Ringkasan output akhir exact historis (run pass ketiga):

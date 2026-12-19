@@ -3556,6 +3556,7 @@ Dependency entry fields exact, semuanya required:
 | `directDependencyIds[]` | sorted unique **DEP-only** dependency object ids; setiap id harus ada sebagai entry pada object yang sama |
 | `transitiveDependencyIds[]` | sorted unique **DEP-only** transitive dependency object ids; setiap id harus ada sebagai entry pada object yang sama; non-`DEP-*` dilarang di closure fields |
 | `upstreamRequirementIds[]` | sorted unique upstream evidence/provenance ids seperti `ADV-*`, `WS04-B*`, `XG-*`, `C-*`; opaque provenance, bukan closure node, dan tidak boleh memakai range shorthand |
+| `upstreamProofCoverage[]` | array sorted by `requirementId`; setiap entry object exact `{requirementId,coverageStatus,proofArtifactRef}`; `coverageStatus` enum `SATISFIED`, `BLOCKED`, `NOT_APPLICABLE`; `proofArtifactRef` tagged object-ref exact `{"present":false}` atau `{"present":true,"value":{"schemaName","schemaVersion","objectRef","sha256"}}`; `SATISFIED` wajib present true, selain itu present false; setiap `upstreamRequirementIds[]` entry wajib covered exactly once |
 | `status` | closed status enum v1 di bawah |
 | `proofKinds[]` | sorted unique closed proofKind enum di bawah; `NONE` hanya boleh menjadi satu-satunya entry dan berarti belum ada proof |
 | `proofArtifacts[]` | array object refs; cardinality mengikuti closure rules section D |
@@ -3566,7 +3567,7 @@ Dependency entry fields exact, semuanya required:
 | `independentAcceptanceRefs[]` | array object refs |
 | `acceptanceRequirements` | object exact booleans `ownerDecisionRequired`, `measurementRequired`, `validatorRequired`, `goldenVectorRequired`, `independentAcceptanceRequired`; machine field ini menentukan gate mana yang wajib, bukan prose “bila diminta” |
 | `blockingActivities[]` | sorted unique closed activity enum: `ARTIFACT_SPECIFIC_IMPLEMENTATION`, `SEMANTIC_STORAGE_DRILL`, `WS04_REHEARSAL`, `PRODUCTION_SHAPED_ACCEPTANCE`, `NUMERIC_OWNER_CONFIGURATION`, `PRODUCTION_SIGNING`, `PRODUCTION_GO`, `GENERIC_FIXTURE_PREPARATION` |
-| `exactStopToken` | one STOP token exact section 15 |
+| `exactStopToken` | const `"NONE"` atau one STOP token exact section 15; `"NONE"` wajib exactly bila `finalReportStatus="CLOSED"`; row `STILL_BLOCKED` wajib memakai STOP token exact, bukan `"NONE"` atau synthetic token lain |
 | `finalReportStatus` | enum `CLOSED`, `STILL_BLOCKED` computed oleh section D |
 
 Closed status enum v1: `CLOSED_MACHINE_EXACT`, `CORRECT_STORAGE_FLOOR_ONLY`, `CONDITIONAL_DEFERRED_UPSTREAM_MOVING`, `HONESTLY_BLOCKED_UPSTREAM`, `OWNER_DECISION_ABSENT`, `MEASUREMENT_EVIDENCE_ABSENT`, `SCHEMA_OR_VALIDATOR_ABSENT`, `NOT_APPLICABLE`. Closed proofKind enum: `RATIFIED_AMENDMENT`, `OWNER_DECISION_RECORD`, `VALIDATOR_PASS_ARTIFACT`, `GOLDEN_VECTOR_PASS_ARTIFACT`, `MEASUREMENT_EVIDENCE_ARTIFACT`, `INDEPENDENT_REVIEW_ACCEPTANCE`, `ABSENCE_PROOF`, `NONE`. `proofKinds` array sorted unique; non-empty proof evidence harus konsisten dengan kinds yang dideklarasikan.
@@ -3634,19 +3635,19 @@ Tidak ada nilai ketiga. `CORRECT_STORAGE_FLOOR_ONLY` berarti dokumen storage ben
 
 #### E. Machine applicability matrix sebelum dispatch
 
-Artifact scope enum: `ARTIFACT_SPECIFIC`, `PRODUCTION_SHAPED`, `REHEARSAL_EVIDENCE`, `GENERIC_SYNTHETIC_FIXTURE`, `DIAGNOSTIC_ONLY`. Environment selector enum: `fixture`, `rehearsal`, `production`, `ANY`. Effect enum: `BLOCKS_DISPATCH`, `BLOCKS_ACCEPTANCE`, `PERMITTED_FIXTURE_ONLY`, `NOT_APPLICABLE`. Matrix berikut adalah machine rule; `ALL_BLOCKED_DEPENDENCIES` expands exactly ke semua dependency rows dengan `blockingActivities[]` nonempty pada artifact status yang dievaluasi, dan `each blockingActivities[] entry` artinya Cartesian expansion deterministic atas array sorted itu. Slash notation pada `activitySelector` berarti union enum exact yang di-expand satu-per-satu; `ANY` pada environment expands exactly ke `fixture`, `rehearsal`, `production`. Expansion tuple canonical disortir by `(dependencyId,artifactScope,activity,environment)` sehingga validator tidak memilih ordering sendiri:
+Artifact scope enum: `ARTIFACT_SPECIFIC`, `PRODUCTION_SHAPED`, `REHEARSAL_EVIDENCE`, `GENERIC_SYNTHETIC_FIXTURE`, `DIAGNOSTIC_ONLY`. Environment selector enum: `fixture`, `rehearsal`, `production`, `ANY`. Effect enum: `BLOCKS_DISPATCH`, `BLOCKS_ACCEPTANCE`, `PERMITTED_FIXTURE_ONLY`, `NOT_APPLICABLE`. Matrix berikut adalah machine rule. `ALL_ACTIVELY_BLOCKED_DEPENDENCIES` expands exactly ke dependency rows whose computed `finalReportStatus="STILL_BLOCKED"` pada artifact status object yang dievaluasi; rows `CLOSED` tidak pernah masuk expansion ini meskipun `blockingActivities[]` static mereka nonempty. `blockingActivities[]` adalah static declaration historis/konfigurasi, sedangkan active blocking activity untuk satu row adalah `blockingActivities[]` hanya ketika row itu `STILL_BLOCKED`; bila row `CLOSED`, active set kosong. `each active blockingActivities[] entry` artinya Cartesian expansion deterministic atas active set sorted. Slash notation pada `activitySelector` berarti union enum exact yang di-expand satu-per-satu; `ANY` pada environment expands exactly ke `fixture`, `rehearsal`, `production`. Expansion tuple canonical disortir by `(dependencyId,artifactScope,activity,environment)` sehingga validator tidak memilih ordering sendiri:
 
 | ruleId | dependencySelector | artifactScope | activitySelector | environment | effect |
 |---|---|---|---|---|---|
-| APP-001 | `ALL_BLOCKED_DEPENDENCIES` | `ARTIFACT_SPECIFIC` | each `blockingActivities[]` entry | `ANY` | `BLOCKS_DISPATCH` |
-| APP-002 | `ALL_BLOCKED_DEPENDENCIES` | `PRODUCTION_SHAPED` | each `blockingActivities[]` entry | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
-| APP-003 | `ALL_BLOCKED_DEPENDENCIES` | `REHEARSAL_EVIDENCE` | `SEMANTIC_STORAGE_DRILL`, `WS04_REHEARSAL` bila ada pada entry | `rehearsal` | `BLOCKS_ACCEPTANCE` |
-| APP-004 | semua dependency kecuali `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `GENERIC_FIXTURE_PREPARATION` yang tidak tercakup `blockingActivities[]` dengan triplet exact `fixture/synthetic/contract-fixture` | `fixture` | `PERMITTED_FIXTURE_ONLY` |
+| APP-001 | `ALL_ACTIVELY_BLOCKED_DEPENDENCIES` | `ARTIFACT_SPECIFIC` | each active `blockingActivities[]` entry | `ANY` | `BLOCKS_DISPATCH` |
+| APP-002 | `ALL_ACTIVELY_BLOCKED_DEPENDENCIES` | `PRODUCTION_SHAPED` | each active `blockingActivities[]` entry | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
+| APP-003 | `ALL_ACTIVELY_BLOCKED_DEPENDENCIES` | `REHEARSAL_EVIDENCE` | intersection of active `blockingActivities[]` with exact set `SEMANTIC_STORAGE_DRILL`, `WS04_REHEARSAL` | `rehearsal` | `BLOCKS_ACCEPTANCE` |
+| APP-004 | semua dependency kecuali `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `GENERIC_FIXTURE_PREPARATION` dengan triplet exact `fixture/synthetic/contract-fixture` | `fixture` | `PERMITTED_FIXTURE_ONLY` |
 | APP-005 | `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `SEMANTIC_STORAGE_DRILL` dengan triplet exact `fixture/synthetic/contract-fixture` dan tanpa activity `PRODUCTION_SHAPED_ACCEPTANCE` atau `NUMERIC_OWNER_CONFIGURATION` | `fixture` | `PERMITTED_FIXTURE_ONLY` |
-| APP-006 | `DEP-OWNER-XG-01` | `PRODUCTION_SHAPED` | `PRODUCTION_SHAPED_ACCEPTANCE`, `NUMERIC_OWNER_CONFIGURATION`, `PRODUCTION_SIGNING`, `PRODUCTION_GO` | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
-| APP-007 | dependency dengan `finalReportStatus=CLOSED` | any | activity yang tidak lagi tercakup blockingActivities | `ANY` | `NOT_APPLICABLE` |
+| APP-006 | `DEP-OWNER-XG-01` bila computed `STILL_BLOCKED` | `PRODUCTION_SHAPED` | `PRODUCTION_SHAPED_ACCEPTANCE`, `NUMERIC_OWNER_CONFIGURATION`, `PRODUCTION_SIGNING`, `PRODUCTION_GO` | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
+| APP-007 | dependency dengan computed `finalReportStatus=CLOSED` | any | any | `ANY` | `NOT_APPLICABLE` |
 
-Precedence exact: `BLOCKS_DISPATCH` mengalahkan `BLOCKS_ACCEPTANCE`; keduanya mengalahkan `PERMITTED_FIXTURE_ONLY`; `NOT_APPLICABLE` hanya berlaku bila tidak ada blocking rule match. Output fixture yang permitted tidak pernah menjadi rehearsal/readiness/production evidence. Artifact-specific schema/inventory/enforcement untuk dependency rows STOP sampai authoritative binding ada; “bytes/hash cocok” tidak menutup dependency.
+Precedence exact tanpa konflik static/active: `BLOCKS_DISPATCH` mengalahkan `BLOCKS_ACCEPTANCE`; keduanya mengalahkan `PERMITTED_FIXTURE_ONLY`; `NOT_APPLICABLE` hanya berlaku untuk dependency/activity pair bila tidak ada blocking rule match. Karena selector blocking hanya memakai rows `STILL_BLOCKED`, closed dependency positive vector dengan static `blockingActivities` nonempty tetap tidak menghasilkan blocking tuple. Output fixture yang permitted tidak pernah menjadi rehearsal/readiness/production evidence. Artifact-specific schema/inventory/enforcement untuk dependency rows STOP sampai authoritative binding ada; “bytes/hash cocok” tidak menutup dependency.
 
 #### F. Fixture output object strict
 
@@ -3654,13 +3655,21 @@ Precedence exact: `BLOCKS_DISPATCH` mengalahkan `BLOCKS_ACCEPTANCE`; keduanya me
 
 #### F2. Closure derivation invariant, typed coverage, dan golden vectors R6
 
-Transitive closure adalah fixpoint exact: initialize `transitiveDependencyIds[x]=directDependencyIds[x]`; repeat union transitive dependencies of every direct dependency until no change; cycle/self-cycle/missing DEP id invalid with `DEPENDENCY_CLOSURE_GRAPH_INVALID`. Validator wajib recompute fixpoint dan reject incorrect/incomplete arrays dengan `DEPENDENCY_TRANSITIVE_ARRAY_MISMATCH`. `blockingActivities[]` adalah **static activity declarations** pada dependency definition; active blocking dihitung pada evaluation time sebagai static declarations intersect dependency rows whose computed `finalReportStatus=STILL_BLOCKED`. Closed dependencies tidak aktif memblokir meskipun static array tidak dikosongkan. `upstreamRequirementIds` harus mempunyai typed proof coverage object di `proofArtifacts` metadata runtime: coverage entry `{requirementId,proofObjectRef,sha256,coverageStatus}` dengan `coverageStatus` enum `SATISFIED/BLOCKED/NOT_APPLICABLE`; docs object minimal boleh omit metadata hanya karena semua rows blocked, tetapi positive closure tidak dapat dievaluasi tanpa coverage typed.
+Transitive closure adalah fixpoint exact: initialize `transitiveDependencyIds[x]=directDependencyIds[x]`; repeat union transitive dependencies of every direct dependency until no change; cycle/self-cycle/missing DEP id invalid with `DEPENDENCY_CLOSURE_GRAPH_INVALID`. Validator wajib recompute fixpoint dan reject incorrect/incomplete arrays dengan `DEPENDENCY_TRANSITIVE_ARRAY_MISMATCH`. `blockingActivities[]` adalah **static activity declarations** pada dependency definition; active blocking untuk row adalah static declarations hanya bila computed `finalReportStatus=STILL_BLOCKED`, dan empty set bila row `CLOSED`. Closed dependencies tidak aktif memblokir meskipun static array tidak dikosongkan. Setiap id pada `upstreamRequirementIds[]` wajib mempunyai exactly one typed entry pada `upstreamProofCoverage[]`; tidak ada implicit prose coverage. Entry `SATISFIED` wajib membawa `proofArtifactRef.present=true` dengan schema/version/objectRef/sha256 valid; `BLOCKED`/`NOT_APPLICABLE` wajib `present=false`. Positive closure tidak dapat dievaluasi tanpa semua upstream requirement rows `SATISFIED` atau `NOT_APPLICABLE` sesuai rule closure. `upstreamProofCoverage[]` tidak ikut closure digest byte grammar v1; ia adalah evidence-validation input, bukan graph node.
 
-Golden synthetic objects berikut compact JSON documentation vectors, bukan production evidence. `GV-DEP-POS-001` expected all entries computable closed; `GV-DEP-MIX-001` expected downstream `DEP-B` `STILL_BLOCKED`; `GV-DEP-BAD-001` expected schema/closure invalid karena non-DEP id masuk transitive closure.
+Golden synthetic objects berikut compact JSON documentation vectors, bukan production evidence. `GV-DEP-POS-001` expected all entries computable closed dan membuktikan dua hal sekaligus: `ADV-13` mempunyai typed `SATISFIED` coverage, serta static `blockingActivities=[PRODUCTION_GO]` pada rows `CLOSED` tidak menghasilkan active blocking tuple. `GV-DEP-MIX-001` expected downstream `DEP-B` `STILL_BLOCKED` karena transitive `DEP-A` blocked, dan blocked rows memakai STOP token exact section 15. `GV-DEP-BAD-001` expected schema/closure invalid karena non-DEP id masuk transitive closure. Stop token synthetic apapun invalid; positive rows memakai const `NONE` sesuai schema v1.
 
 ```json
-{"positive":{"schema":"artifact-cas-dependency-status.v1","statusSchemaVersion":"1","generatedAtUtcMicros":"1","evaluatedCommit":{"present":false},"evaluatedIntegrationCommit":{"present":false},"registryReference":{"path":"synthetic","gitObject":"0000000000000000000000000000000000000000","blobSha256":"0000000000000000000000000000000000000000000000000000000000000000","authorityState":"ABSENT"},"dependencies":[{"dependencyId":"DEP-A","sourceFindings":[],"requiredArtifactKinds":[],"directDependencyIds":[],"transitiveDependencyIds":[],"upstreamRequirementIds":[],"status":"CLOSED_MACHINE_EXACT","proofKinds":["RATIFIED_AMENDMENT"],"proofArtifacts":[{"schemaName":"proof.v1","schemaVersion":"1","objectRef":"proof-dep-a","sha256":"1111111111111111111111111111111111111111111111111111111111111111"}],"ownerDecisionRefs":[],"validatorRefs":[],"goldenVectorRefs":[],"measurementEvidenceRefs":[],"independentAcceptanceRefs":[],"acceptanceRequirements":{"ownerDecisionRequired":false,"measurementRequired":false,"validatorRequired":false,"goldenVectorRequired":false,"independentAcceptanceRequired":false},"blockingActivities":[],"exactStopToken":"STOP_NONE_SYNTHETIC","finalReportStatus":"CLOSED"},{"dependencyId":"DEP-B","sourceFindings":[],"requiredArtifactKinds":[],"directDependencyIds":["DEP-A"],"transitiveDependencyIds":["DEP-A"],"upstreamRequirementIds":[],"status":"CLOSED_MACHINE_EXACT","proofKinds":["RATIFIED_AMENDMENT"],"proofArtifacts":[{"schemaName":"proof.v1","schemaVersion":"1","objectRef":"proof-dep-b","sha256":"1111111111111111111111111111111111111111111111111111111111111111"}],"ownerDecisionRefs":[],"validatorRefs":[],"goldenVectorRefs":[],"measurementEvidenceRefs":[],"independentAcceptanceRefs":[],"acceptanceRequirements":{"ownerDecisionRequired":false,"measurementRequired":false,"validatorRequired":false,"goldenVectorRequired":false,"independentAcceptanceRequired":false},"blockingActivities":[],"exactStopToken":"STOP_NONE_SYNTHETIC","finalReportStatus":"CLOSED"}],"transitiveClosureDigest":"a2ef9fc569beb586bbd99ca30925bc725ef6e48237319f0907e18e75c97a5813","overallFixtureOutput":{"schema":"artifact-cas-fixture-output.v1","coverageState":"NOT_IMPLEMENTED","productionEvidenceClaim":false,"environment":"fixture","dataClass":"synthetic","artifactPurpose":"contract-fixture","blockedDependencies":[],"exactStopTokens":[],"testEvidenceRefs":[]}},"mixed":{"schema":"artifact-cas-dependency-status.v1","statusSchemaVersion":"1","generatedAtUtcMicros":"1","evaluatedCommit":{"present":false},"evaluatedIntegrationCommit":{"present":false},"registryReference":{"path":"synthetic","gitObject":"0000000000000000000000000000000000000000","blobSha256":"0000000000000000000000000000000000000000000000000000000000000000","authorityState":"ABSENT"},"dependencies":[{"dependencyId":"DEP-A","sourceFindings":[],"requiredArtifactKinds":[],"directDependencyIds":[],"transitiveDependencyIds":[],"upstreamRequirementIds":[],"status":"HONESTLY_BLOCKED_UPSTREAM","proofKinds":["NONE"],"proofArtifacts":[],"ownerDecisionRefs":[],"validatorRefs":[],"goldenVectorRefs":[],"measurementEvidenceRefs":[],"independentAcceptanceRefs":[],"acceptanceRequirements":{"ownerDecisionRequired":false,"measurementRequired":false,"validatorRequired":false,"goldenVectorRequired":false,"independentAcceptanceRequired":false},"blockingActivities":[],"exactStopToken":"STOP_NONE_SYNTHETIC","finalReportStatus":"STILL_BLOCKED"},{"dependencyId":"DEP-B","sourceFindings":[],"requiredArtifactKinds":[],"directDependencyIds":["DEP-A"],"transitiveDependencyIds":["DEP-A"],"upstreamRequirementIds":[],"status":"CLOSED_MACHINE_EXACT","proofKinds":["RATIFIED_AMENDMENT"],"proofArtifacts":[{"schemaName":"proof.v1","schemaVersion":"1","objectRef":"proof-dep-b","sha256":"1111111111111111111111111111111111111111111111111111111111111111"}],"ownerDecisionRefs":[],"validatorRefs":[],"goldenVectorRefs":[],"measurementEvidenceRefs":[],"independentAcceptanceRefs":[],"acceptanceRequirements":{"ownerDecisionRequired":false,"measurementRequired":false,"validatorRequired":false,"goldenVectorRequired":false,"independentAcceptanceRequired":false},"blockingActivities":[],"exactStopToken":"STOP_NONE_SYNTHETIC","finalReportStatus":"STILL_BLOCKED"}],"transitiveClosureDigest":"016e3db5d46b39209655c2b5d96ef08d400703d7094752f81bb905cacb2443f5","overallFixtureOutput":{"schema":"artifact-cas-fixture-output.v1","coverageState":"NOT_IMPLEMENTED","productionEvidenceClaim":false,"environment":"fixture","dataClass":"synthetic","artifactPurpose":"contract-fixture","blockedDependencies":[],"exactStopTokens":[],"testEvidenceRefs":[]}},"bad":{"schema":"artifact-cas-dependency-status.v1","statusSchemaVersion":"1","generatedAtUtcMicros":"1","evaluatedCommit":{"present":false},"evaluatedIntegrationCommit":{"present":false},"registryReference":{"path":"synthetic","gitObject":"0000000000000000000000000000000000000000","blobSha256":"0000000000000000000000000000000000000000000000000000000000000000","authorityState":"ABSENT"},"dependencies":[{"dependencyId":"DEP-A","sourceFindings":[],"requiredArtifactKinds":[],"directDependencyIds":[],"transitiveDependencyIds":[],"upstreamRequirementIds":[],"status":"CLOSED_MACHINE_EXACT","proofKinds":["RATIFIED_AMENDMENT"],"proofArtifacts":[{"schemaName":"proof.v1","schemaVersion":"1","objectRef":"proof-dep-a","sha256":"1111111111111111111111111111111111111111111111111111111111111111"}],"ownerDecisionRefs":[],"validatorRefs":[],"goldenVectorRefs":[],"measurementEvidenceRefs":[],"independentAcceptanceRefs":[],"acceptanceRequirements":{"ownerDecisionRequired":false,"measurementRequired":false,"validatorRequired":false,"goldenVectorRequired":false,"independentAcceptanceRequired":false},"blockingActivities":[],"exactStopToken":"STOP_NONE_SYNTHETIC","finalReportStatus":"CLOSED"},{"dependencyId":"DEP-B","sourceFindings":[],"requiredArtifactKinds":[],"directDependencyIds":["DEP-A"],"transitiveDependencyIds":["ADV-13"],"upstreamRequirementIds":[],"status":"CLOSED_MACHINE_EXACT","proofKinds":["RATIFIED_AMENDMENT"],"proofArtifacts":[{"schemaName":"proof.v1","schemaVersion":"1","objectRef":"proof-dep-b","sha256":"1111111111111111111111111111111111111111111111111111111111111111"}],"ownerDecisionRefs":[],"validatorRefs":[],"goldenVectorRefs":[],"measurementEvidenceRefs":[],"independentAcceptanceRefs":[],"acceptanceRequirements":{"ownerDecisionRequired":false,"measurementRequired":false,"validatorRequired":false,"goldenVectorRequired":false,"independentAcceptanceRequired":false},"blockingActivities":[],"exactStopToken":"STOP_NONE_SYNTHETIC","finalReportStatus":"CLOSED"}],"transitiveClosureDigest":"42a3fe623c37ff31682409681bc260d400c28c2d2f9455be771c03e7ebf66644","overallFixtureOutput":{"schema":"artifact-cas-fixture-output.v1","coverageState":"NOT_IMPLEMENTED","productionEvidenceClaim":false,"environment":"fixture","dataClass":"synthetic","artifactPurpose":"contract-fixture","blockedDependencies":[],"exactStopTokens":[],"testEvidenceRefs":[]}}}
+{"bad":{"dependencies":[{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":[],"dependencyId":"DEP-A","directDependencyIds":[],"exactStopToken":"STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED","finalReportStatus":"STILL_BLOCKED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[],"proofKinds":["NONE"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"HONESTLY_BLOCKED_UPSTREAM","transitiveDependencyIds":["ADV-13"],"upstreamProofCoverage":[{"coverageStatus":"BLOCKED","proofArtifactRef":{"present":false},"requirementId":"ADV-13"}],"upstreamRequirementIds":["ADV-13"],"validatorRefs":[]},{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":[],"dependencyId":"DEP-B","directDependencyIds":["DEP-A"],"exactStopToken":"STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED","finalReportStatus":"STILL_BLOCKED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[{"objectRef":"proof-dep-b","schemaName":"artifact-cas-synthetic-proof.v1","schemaVersion":"1","sha256":"1c8ecaf02691c0abdaa16387324c9484dee1eb6bb3b25c2438f75e5474a2519d"}],"proofKinds":["RATIFIED_AMENDMENT"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"CLOSED_MACHINE_EXACT","transitiveDependencyIds":["ADV-13","DEP-A"],"upstreamProofCoverage":[],"upstreamRequirementIds":[],"validatorRefs":[]}],"evaluatedCommit":{"present":false},"evaluatedIntegrationCommit":{"present":false},"generatedAtUtcMicros":"1","overallFixtureOutput":{"artifactPurpose":"contract-fixture","blockedDependencies":["DEP-A","DEP-B"],"coverageState":"NOT_IMPLEMENTED","dataClass":"synthetic","environment":"fixture","exactStopTokens":["STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED"],"productionEvidenceClaim":false,"schema":"artifact-cas-fixture-output.v1","testEvidenceRefs":[]},"registryReference":{"authorityState":"ABSENT","blobSha256":"0000000000000000000000000000000000000000000000000000000000000000","gitObject":"0000000000000000000000000000000000000000","path":"synthetic"},"schema":"artifact-cas-dependency-status.v1","statusSchemaVersion":"1","transitiveClosureDigest":"42a3fe623c37ff31682409681bc260d400c28c2d2f9455be771c03e7ebf66644"},"mixed":{"dependencies":[{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":[],"dependencyId":"DEP-A","directDependencyIds":[],"exactStopToken":"STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED","finalReportStatus":"STILL_BLOCKED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[],"proofKinds":["NONE"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"HONESTLY_BLOCKED_UPSTREAM","transitiveDependencyIds":[],"upstreamProofCoverage":[{"coverageStatus":"BLOCKED","proofArtifactRef":{"present":false},"requirementId":"ADV-13"}],"upstreamRequirementIds":["ADV-13"],"validatorRefs":[]},{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":[],"dependencyId":"DEP-B","directDependencyIds":["DEP-A"],"exactStopToken":"STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED","finalReportStatus":"STILL_BLOCKED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[{"objectRef":"proof-dep-b","schemaName":"artifact-cas-synthetic-proof.v1","schemaVersion":"1","sha256":"1c8ecaf02691c0abdaa16387324c9484dee1eb6bb3b25c2438f75e5474a2519d"}],"proofKinds":["RATIFIED_AMENDMENT"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"CLOSED_MACHINE_EXACT","transitiveDependencyIds":["DEP-A"],"upstreamProofCoverage":[],"upstreamRequirementIds":[],"validatorRefs":[]}],"evaluatedCommit":{"present":false},"evaluatedIntegrationCommit":{"present":false},"generatedAtUtcMicros":"1","overallFixtureOutput":{"artifactPurpose":"contract-fixture","blockedDependencies":["DEP-A","DEP-B"],"coverageState":"NOT_IMPLEMENTED","dataClass":"synthetic","environment":"fixture","exactStopTokens":["STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED"],"productionEvidenceClaim":false,"schema":"artifact-cas-fixture-output.v1","testEvidenceRefs":[]},"registryReference":{"authorityState":"ABSENT","blobSha256":"0000000000000000000000000000000000000000000000000000000000000000","gitObject":"0000000000000000000000000000000000000000","path":"synthetic"},"schema":"artifact-cas-dependency-status.v1","statusSchemaVersion":"1","transitiveClosureDigest":"016e3db5d46b39209655c2b5d96ef08d400703d7094752f81bb905cacb2443f5"},"positive":{"dependencies":[{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":["PRODUCTION_GO"],"dependencyId":"DEP-A","directDependencyIds":[],"exactStopToken":"NONE","finalReportStatus":"CLOSED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[{"objectRef":"proof-dep-a","schemaName":"artifact-cas-synthetic-proof.v1","schemaVersion":"1","sha256":"a15af5c50b1af338e2b6a3c23bc99254545284bb8552fa2212069ee9b36fe8f7"}],"proofKinds":["RATIFIED_AMENDMENT"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"CLOSED_MACHINE_EXACT","transitiveDependencyIds":[],"upstreamProofCoverage":[{"coverageStatus":"SATISFIED","proofArtifactRef":{"present":true,"value":{"objectRef":"proof-dep-a","schemaName":"artifact-cas-synthetic-proof.v1","schemaVersion":"1","sha256":"a15af5c50b1af338e2b6a3c23bc99254545284bb8552fa2212069ee9b36fe8f7"}},"requirementId":"ADV-13"}],"upstreamRequirementIds":["ADV-13"],"validatorRefs":[]},{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":["PRODUCTION_GO"],"dependencyId":"DEP-B","directDependencyIds":["DEP-A"],"exactStopToken":"NONE","finalReportStatus":"CLOSED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[{"objectRef":"proof-dep-b","schemaName":"artifact-cas-synthetic-proof.v1","schemaVersion":"1","sha256":"1c8ecaf02691c0abdaa16387324c9484dee1eb6bb3b25c2438f75e5474a2519d"}],"proofKinds":["RATIFIED_AMENDMENT"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"CLOSED_MACHINE_EXACT","transitiveDependencyIds":["DEP-A"],"upstreamProofCoverage":[],"upstreamRequirementIds":[],"validatorRefs":[]}],"evaluatedCommit":{"present":false},"evaluatedIntegrationCommit":{"present":false},"generatedAtUtcMicros":"1","overallFixtureOutput":{"artifactPurpose":"contract-fixture","blockedDependencies":[],"coverageState":"NOT_IMPLEMENTED","dataClass":"synthetic","environment":"fixture","exactStopTokens":[],"productionEvidenceClaim":false,"schema":"artifact-cas-fixture-output.v1","testEvidenceRefs":[]},"registryReference":{"authorityState":"ABSENT","blobSha256":"0000000000000000000000000000000000000000000000000000000000000000","gitObject":"0000000000000000000000000000000000000000","path":"synthetic"},"schema":"artifact-cas-dependency-status.v1","statusSchemaVersion":"1","transitiveClosureDigest":"a2ef9fc569beb586bbd99ca30925bc725ef6e48237319f0907e18e75c97a5813"}}
 ```
+
+
+Synthetic proof artifact canonical bytes exact, agar refs pada golden objects independently constructible. Bytes adalah compact JSON UTF-8 exactly seperti berikut tanpa trailing newline; digest adalah sha256 bytes tersebut:
+
+| objectRef | exact canonical bytes | sha256 |
+|---|---|---|
+| `proof-dep-a` | `{"coveredRequirementIds":["ADV-13"],"proofId":"proof-dep-a","result":"SATISFIED","schema":"artifact-cas-synthetic-proof.v1"}` | `a15af5c50b1af338e2b6a3c23bc99254545284bb8552fa2212069ee9b36fe8f7` |
+| `proof-dep-b` | `{"coveredRequirementIds":[],"proofId":"proof-dep-b","result":"DEPENDENCY_CLOSED","schema":"artifact-cas-synthetic-proof.v1"}` | `1c8ecaf02691c0abdaa16387324c9484dee1eb6bb3b25c2438f75e5474a2519d` |
 
 #### G. Embedded canonical pre-dispatch golden object (all rows conservative)
 
@@ -3720,7 +3729,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-ADV12-01",
@@ -3758,7 +3768,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-ADV1314-01",
@@ -3798,7 +3809,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-ADV15-01",
@@ -3836,7 +3848,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-ADV17-01",
@@ -3874,7 +3887,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-ADV19-01",
@@ -3912,7 +3926,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-CONSUME-01",
@@ -3950,7 +3965,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-EM7P-01",
@@ -3988,7 +4004,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-ENV-01",
@@ -4026,7 +4043,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-OWNER-XG-01",
@@ -4066,7 +4084,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-REG-01",
@@ -4109,7 +4128,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "ADV-05",
         "ADV-06",
         "R4-REG-RETENTION-DEPENDENCY-ORDER-GATE"
-      ]
+      ],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-TAX-01",
@@ -4148,7 +4168,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-WS04-01",
@@ -4219,7 +4240,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04-B7",
         "WS04-B8",
         "WS04-B9"
-      ]
+      ],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-XG25-01",
@@ -4267,7 +4289,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     },
     {
       "dependencyId": "DEP-XM-ANCHOR-01",
@@ -4305,7 +4328,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": []
+      "upstreamRequirementIds": [],
+      "upstreamProofCoverage": []
     }
   ],
   "transitiveClosureDigest": "2e1ab8dbfa3091d0efb3df2dd1280ac2eff0c33d4d1b5746c16f813b9b502117",

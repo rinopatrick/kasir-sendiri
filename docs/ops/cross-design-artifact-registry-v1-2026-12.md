@@ -87,40 +87,37 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     {
       "familyId": "ws01-owner-correction-wire",
       "normalizationState": "contract-exact-candidate",
-      "blockingDependencies": [],
+      "blockingDependencies": [
+        "seluruh independent reviews lane terintegrasi at pin tercatat machine-exact di movingLaneStates.lanes[] (latest: round 4 verdict READY-INTEGRATE); prose per-round withdrawn digantikan structured object",
+        "correction rounds berlanjut per keeper ledger at pin; rows posture: contract-exact-candidate (contract-level, bukan implementation readiness)"
+      ],
       "stateEvidenceRefs": [
-        "ws01 round-4 contract integrated at pin: effectiveQtyUnits effective exact quantity, three-state quantity model quantity_exact_existing/quantity_legacy_convertible/quantity_missing_or_unconvertible, exact-existing precedence terminal invalid movement_already_exact, null-exact defined as unit_cost_minor IS NULL",
-        "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md verdict READY-INTEGRATE integrated at pin",
-        "integration is contract-level only; not implementation readiness"
+        "docs/reviews/ws01-streaming-contract-r1-2026-12.md",
+        "docs/reviews/ws01-streaming-round3-independent-review-2026-12.md",
+        "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md"
       ]
     },
     {
       "familyId": "xg25-signing-trust-custody",
       "normalizationState": "conditional-deferred-upstream-moving",
       "blockingDependencies": [
-        "trust-custody remediation R3 independent review integrated at pin with verdict NEEDS-CHANGES (8 blockers R3-B01..B08)",
-        "trust-custody round-4 independent review integrated at pin with verdict NEEDS-CHANGES",
-        "trust-custody round-9 correction completed at e1edb1f with independent recompute verification (protected-metadata defect confirmed fixed, quorum suite 6/6 PASS); 5/8 priority items remain open fail-closed",
-        "trust-custody round-13 independent review integrated at pin with verdict NEEDS-CHANGES (Ed25519 milestone acknowledged; residual hard defects open)",
-        "trust-custody round-14 independent review integrated at pin with verdict NEEDS-CHANGES; correction continuing per keeper ledger at pin",
-        "signing scheme canonicalization/schema allocation/watcher-mode owner decisions remain undecided"
+        "seluruh independent reviews lane terintegrasi at pin tercatat machine-exact di movingLaneStates.lanes[] (latest: round 15 verdict READY-INTEGRATE); prose per-round withdrawn digantikan structured object",
+        "correction rounds berlanjut per keeper ledger at pin; rows posture: conditional-deferred fail-closed"
       ],
       "stateEvidenceRefs": [
-        "docs/reviews/signing-trust-custody-crypto-adversarial-r2-2026-12.md",
-        "docs/reviews/signing-trust-custody-r1-2026-12.md",
         "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
+        "docs/reviews/trust-custody-round4-independent-review-2026-12.md",
         "docs/reviews/trust-custody-round13-independent-review-2026-12.md",
         "docs/reviews/trust-custody-round14-independent-review-2026-12.md",
-        "docs/reviews/trust-custody-round4-independent-review-2026-12.md"
+        "docs/reviews/trust-custody-round15-independent-review-2026-12.md"
       ]
     },
     {
       "familyId": "ws04-rehearsal-exact-artifacts",
       "normalizationState": "conditional-deferred-upstream-moving",
       "blockingDependencies": [
-        "ws04 remediation independent reviews round-2 through round-9 ALL integrated at pin, each with verdict NEEDS-CHANGES (round-2 rejects transitional dataClass literals; round-6 R5-01 PARTIAL/NOT-CLOSED A0 profile compatibility vacuous; round-8/round-9 integrated per manifest evidence)",
-        "correction rounds continuing per keeper ledger at pin",
-        "rows remain explicitly blocked — identity inventory only, fail-closed consumption"
+        "seluruh independent reviews lane terintegrasi at pin tercatat machine-exact di movingLaneStates.lanes[] (latest: round 11 verdict NEEDS-CHANGES); prose per-round withdrawn digantikan structured object",
+        "correction rounds berlanjut per keeper ledger at pin; rows posture: explicitly blocked — identity inventory only, fail-closed consumption"
       ],
       "stateEvidenceRefs": [
         "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
@@ -130,20 +127,17 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "docs/reviews/ws04-remediation-r6-independent-review-2026-12.md",
         "docs/reviews/ws04-remediation-r7-independent-review-2026-12.md",
         "docs/reviews/ws04-remediation-r8-independent-review-2026-12.md",
-        "docs/reviews/ws04-remediation-r9-independent-review-2026-12.md"
+        "docs/reviews/ws04-remediation-r9-independent-review-2026-12.md",
+        "docs/reviews/ws04-remediation-r10-independent-review-2026-12.md",
+        "docs/reviews/ws04-remediation-r11-independent-review-2026-12.md"
       ]
     },
     {
       "familyId": "artifact-cas-retention",
       "normalizationState": "deferred-out-of-scope",
       "blockingDependencies": [
-        "artifact-cas remediation R2 independent review integrated at pin with verdict NEEDS-CHANGES (7 blockers)",
-        "artifact-cas round-3 independent review integrated at pin with verdict NEEDS-CHANGES",
-        "artifact-cas round-4 independent review integrated at pin with verdict NEEDS-CHANGES",
-        "artifact-cas round-5 independent review integrated at pin with verdict NEEDS-CHANGES (3 blockers R5-B1..B3)",
-        "artifact-cas round-6 independent review integrated at pin with verdict NEEDS-CHANGES (6 mechanical blockers)",
-        "artifact-cas round-7 independent review integrated at pin with verdict NEEDS-CHANGES; correction continuing per keeper ledger at pin",
-        "retention/dependency-order registry gate R4-REG-RETENTION-DEPENDENCY-ORDER-GATE unresolved"
+        "seluruh independent reviews lane terintegrasi at pin tercatat machine-exact di movingLaneStates.lanes[] (latest: round 9 verdict READY-INTEGRATE); prose per-round withdrawn digantikan structured object",
+        "correction rounds berlanjut per keeper ledger at pin; rows posture: deferred-out-of-scope"
       ],
       "stateEvidenceRefs": [
         "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md",
@@ -151,21 +145,23 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "docs/reviews/artifact-cas-round4-independent-review-2026-12.md",
         "docs/reviews/artifact-cas-round5-independent-review-2026-12.md",
         "docs/reviews/artifact-cas-round6-independent-review-2026-12.md",
-        "docs/reviews/artifact-cas-round7-independent-review-2026-12.md"
+        "docs/reviews/artifact-cas-round7-independent-review-2026-12.md",
+        "docs/reviews/artifact-cas-round8-independent-review-2026-12.md",
+        "docs/reviews/artifact-cas-round9-independent-review-2026-12.md"
       ]
     },
     {
       "familyId": "owner-packet-machine-artifacts",
       "normalizationState": "conditional-deferred-upstream-moving",
       "blockingDependencies": [
-        "owner-surface round-3 independent review integrated at pin with verdict NEEDS-CHANGES (R2-B-02/03/04 CLOSED; R2-B-01 residual)",
-        "owner-surface round-4 independent review integrated at pin with verdict READY-INTEGRATE; R2-B-01 closed machine-exact; owner round-4 correction lineage d348cad landed in keeper with semantic movement of owner-surface dependency documents (digests recomputed at this pin)",
-        "owner packet machine closure artifacts not schema-normalized (not reassessed in this refresh-only round; normalizationState deliberately unchanged pending substance assessment)"
+        "seluruh independent reviews lane terintegrasi at pin tercatat machine-exact di movingLaneStates.lanes[] (latest: round 4 verdict READY-INTEGRATE); prose per-round withdrawn digantikan structured object",
+        "correction rounds berlanjut per keeper ledger at pin; rows posture: conditional-deferred fail-closed"
       ],
       "stateEvidenceRefs": [
-        "docs/reviews/owner-surface-round2-independent-review-2026-12.md pinned digest-exact",
-        "docs/reviews/owner-surface-round3-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence",
-        "docs/reviews/owner-surface-round4-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence"
+        "docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md",
+        "docs/reviews/owner-surface-round2-independent-review-2026-12.md",
+        "docs/reviews/owner-surface-round3-independent-review-2026-12.md",
+        "docs/reviews/owner-surface-round4-independent-review-2026-12.md"
       ]
     },
     {
@@ -1948,15 +1944,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "postPinObservations": {
     "role": "informational-only-non-normative",
-    "note": "post-pin observations pada pin 2224b50: semua moving lanes tetap fail-closed per doctrine point-in-time-semantics.v1. trust: round-13 review integrated NEEDS-CHANGES, correction berlanjut. WS-04: round-8 review integrated at pin NEEDS-CHANGES — rows tetap explicitly blocked. artifact-CAS: round-6 review integrated NEEDS-CHANGES — family tetap deferred-out-of-scope. owner: round-4 READY-INTEGRATE, rows tetap conditional-deferred. Tidak ada fake-normalize; states adalah fakta at-pin, bukan klaim masa depan.",
+    "note": "post-pin observations pada pin a44538ec37af47136b44f70c9a84059904905186 per pointInTimeSemanticsContract: seluruh moving lanes tetap fail-closed sesuai rowsPostureAtPin machine object; tidak ada fake-normalize. Note ini sengaja ringkas dan non-faktual-per-round agar tidak pernah kontradiksi dengan structured states dalam satu observation object — fakta per-round hanya hidup di movingLaneStates machine-generated.",
     "documents": [],
-    "movingLanePostPinStatesAtRefresh": [
-      "trust-custody: round-14 independent review integrated at pin with verdict NEEDS-CHANGES; correction continuing per keeper ledger at pin; rows remain conditional-deferred fail-closed",
-      "ws04-rehearsal: independent reviews round-2 through round-9 ALL integrated at pin NEEDS-CHANGES; rows remain explicitly blocked",
-      "artifact-cas: round-7 independent review integrated at pin with verdict NEEDS-CHANGES; family remains deferred-out-of-scope",
-      "owner-packet: round-4 review integrated at pin READY-INTEGRATE; rows remain conditional-deferred fail-closed"
-    ],
-    "observationAt": "79c679587e755d095a894edfd786810f8cd2d48c"
+    "observationAt": "a44538ec37af47136b44f70c9a84059904905186",
+    "movingLaneStatesRef": "movingLaneStates machine object adalah satu-satunya authority untuk moving-lane states; prose list withdrawn sejak moving-lane-states.v2"
   },
   "dependencyManifestDigestSemantics": {
     "semanticsVersion": "dependency-digest-semantics.v1",
@@ -2023,6 +2014,282 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "negativeOmission": "NV-COMP-1: hilangkan satu member universe dari dependencyManifest entries (misal docs/reviews/ws01-streaming-round3-independent-review-2026-12.md) — revalidation step-9 FAIL failureReason exact \"completeness-violation: enumerated-universe-member-absent-from-manifest: <path>\"; digest mismatch pada enumeratedInputSetDigest recompute",
       "negativeExtraneous": "NV-COMP-2: tambahkan path non-universe sebagai lane-review entry — FAIL failureReason \"completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>\""
     }
+  },
+  "movingLaneStates": {
+    "stateSchemaVersion": "moving-lane-states.v2-structured-machine-generated",
+    "generationRule": "object ini MACHINE-GENERATED dari enumerasi universe + verdict extraction at pin; prose moving-lane states lama withdrawn — tidak ada dual authority",
+    "semantics": "setiap entry adalah fakta integrated-at-pin exact per pointInTimeSemanticsContract; verdict diekstrak machine dari Verdict section review blob, bukan prose judgement lane",
+    "lanes": [
+      {
+        "laneId": "artifact-cas",
+        "registryFamily": "artifact-cas-retention",
+        "integratedReviewsAtPin": [
+          {
+            "path": "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 2
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round3-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 3
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round4-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 4
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round5-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 5
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round6-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 6
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round7-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 7
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round8-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 8
+          },
+          {
+            "path": "docs/reviews/artifact-cas-round9-independent-review-2026-12.md",
+            "verdict": "READY-INTEGRATE",
+            "round": 9
+          }
+        ],
+        "latestIntegratedReviewAtPin": {
+          "path": "docs/reviews/artifact-cas-round9-independent-review-2026-12.md",
+          "verdict": "READY-INTEGRATE",
+          "round": 9
+        },
+        "rowsPostureAtPin": "deferred-out-of-scope"
+      },
+      {
+        "laneId": "owner-surface",
+        "registryFamily": "owner-packet-machine-artifacts",
+        "integratedReviewsAtPin": [
+          {
+            "path": "docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 1
+          },
+          {
+            "path": "docs/reviews/owner-surface-round2-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 2
+          },
+          {
+            "path": "docs/reviews/owner-surface-round3-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 3
+          },
+          {
+            "path": "docs/reviews/owner-surface-round4-independent-review-2026-12.md",
+            "verdict": "READY-INTEGRATE",
+            "round": 4
+          }
+        ],
+        "latestIntegratedReviewAtPin": {
+          "path": "docs/reviews/owner-surface-round4-independent-review-2026-12.md",
+          "verdict": "READY-INTEGRATE",
+          "round": 4
+        },
+        "rowsPostureAtPin": "conditional-deferred fail-closed"
+      },
+      {
+        "laneId": "trust-custody",
+        "registryFamily": "xg25-signing-trust-custody",
+        "integratedReviewsAtPin": [
+          {
+            "path": "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 3
+          },
+          {
+            "path": "docs/reviews/trust-custody-round4-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 4
+          },
+          {
+            "path": "docs/reviews/trust-custody-round13-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 13
+          },
+          {
+            "path": "docs/reviews/trust-custody-round14-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 14
+          },
+          {
+            "path": "docs/reviews/trust-custody-round15-independent-review-2026-12.md",
+            "verdict": "READY-INTEGRATE",
+            "round": 15
+          }
+        ],
+        "latestIntegratedReviewAtPin": {
+          "path": "docs/reviews/trust-custody-round15-independent-review-2026-12.md",
+          "verdict": "READY-INTEGRATE",
+          "round": 15
+        },
+        "rowsPostureAtPin": "conditional-deferred fail-closed"
+      },
+      {
+        "laneId": "ws01-streaming",
+        "registryFamily": "ws01-owner-correction-wire",
+        "integratedReviewsAtPin": [
+          {
+            "path": "docs/reviews/ws01-streaming-contract-r1-2026-12.md",
+            "verdict": "UNKNOWN",
+            "round": 1
+          },
+          {
+            "path": "docs/reviews/ws01-streaming-round3-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 3
+          },
+          {
+            "path": "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md",
+            "verdict": "READY-INTEGRATE",
+            "round": 4
+          }
+        ],
+        "latestIntegratedReviewAtPin": {
+          "path": "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md",
+          "verdict": "READY-INTEGRATE",
+          "round": 4
+        },
+        "rowsPostureAtPin": "contract-exact-candidate (contract-level, bukan implementation readiness)"
+      },
+      {
+        "laneId": "ws03-registry",
+        "registryFamily": "lane ini sendiri — correction-input evidence chain, tidak ada rows posture terpisah",
+        "integratedReviewsAtPin": [
+          {
+            "path": "docs/reviews/ws03-r10-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 0
+          },
+          {
+            "path": "docs/reviews/ws03-r11-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 0
+          },
+          {
+            "path": "docs/reviews/ws03-r12-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 0
+          },
+          {
+            "path": "docs/reviews/ws03-r13-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 0
+          },
+          {
+            "path": "docs/reviews/ws03-r14-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 0
+          },
+          {
+            "path": "docs/reviews/ws03-r4-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 0
+          },
+          {
+            "path": "docs/reviews/ws03-r5-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 0
+          },
+          {
+            "path": "docs/reviews/ws03-r6-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 0
+          },
+          {
+            "path": "docs/reviews/ws03-r9-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 0
+          }
+        ],
+        "latestIntegratedReviewAtPin": {
+          "path": "docs/reviews/ws03-r9-independent-review-2026-12.md",
+          "verdict": "NEEDS-CHANGES",
+          "round": 0
+        },
+        "rowsPostureAtPin": "n/a-self-lane"
+      },
+      {
+        "laneId": "ws04-remediation",
+        "registryFamily": "ws04-rehearsal-exact-artifacts",
+        "integratedReviewsAtPin": [
+          {
+            "path": "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 2
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 3
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r4-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 4
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r5-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 5
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r6-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 6
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r7-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 7
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r8-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 8
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r9-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 9
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r10-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 10
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r11-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 11
+          }
+        ],
+        "latestIntegratedReviewAtPin": {
+          "path": "docs/reviews/ws04-remediation-r11-independent-review-2026-12.md",
+          "verdict": "NEEDS-CHANGES",
+          "round": 11
+        },
+        "rowsPostureAtPin": "explicitly blocked — identity inventory only, fail-closed consumption"
+      }
+    ],
+    "consistencyRule": "state-manifest-consistency.v2 EXECUTABLE: validator wajib (a) untuk setiap lane, recompute enumerasi universe lane at pinned integrationCommit dan byte-compare terhadap integratedReviewsAtPin paths (urutan ascending per round) — mismatch failureReason exact `state-inconsistent-with-manifest: lane <laneId> enumeration-mismatch`; (b) verify setiap integratedReviewsAtPin entry path ada sebagai dependencyManifest entry — absence failureReason `state-inconsistent-with-manifest: <path> absent-from-manifest`; (c) verify tidak ada lane entry yang dideskripsikan in-flight/unintegrated padahal path-nya ada di manifest — violation failureReason `state-inconsistent-with-manifest: <path> false-unintegrated-claim`; violation apapun menginvalidasi currency block total",
+    "validationOrderStep": "step-10 validation order: execute consistency rule v2 persis; golden negative NV-STATE-1: tandai latest integrated review sebagai in-flight — FAIL dengan reason exact (c)"
   }
 }
 ```
@@ -2099,7 +2366,7 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 
 ### 0B.7 Validation order machine
 
-Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules; (8) mengevaluasi family effects terhadap trigger enum section 0A; (9) **completeness machine check machine-closed** — validator wajib: (a) enumerate universe exactly per completenessModel.universe.enumerationAlgorithm at artifact-pinned integrationCommit (bukan keeper tip saat evaluasi — pin-vs-evaluated semantics exact); (b) recompute enumeratedInputSetDigest per algorithm dan byte-compare terhadap completenessModel.enumeratedInputSetDigest.value — mismatch = artifact invalid failureReason `completeness-violation: enumerated-input-set-digest-mismatch`; (c) verify setiap universe member ada sebagai dependencyManifest entry — omission = invalid failureReason `completeness-violation: enumerated-universe-member-absent-from-manifest: <path>`; (d) verify tidak ada extraneous lane-review entry — violation failureReason `completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>`; golden vectors NV-COMP-1/NV-COMP-2 wajib FAIL dengan reason exact. Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity. Counterexample proof test (lane-authored, machine-executed, round-14): pre-fix validation order (steps 1-8 tanpa completeness): artifact dengan omission docs/reviews/ws03-r11-independent-review-2026-12.md TETAP VALID melewati seluruh 8 steps — omission invisible ||| post-fix step-9 completeness check: artifact yang sama FAIL — failureReason exact: "completeness-violation: integrated-review-at-pin-absent-from-manifest: docs/reviews/ws03-r11-independent-review-2026-12.md"
+Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules; (8) mengevaluasi family effects terhadap trigger enum section 0A; (9) **completeness machine check machine-closed** — validator wajib: (a) enumerate universe exactly per completenessModel.universe.enumerationAlgorithm at artifact-pinned integrationCommit (bukan keeper tip saat evaluasi — pin-vs-evaluated semantics exact); (b) recompute enumeratedInputSetDigest per algorithm dan byte-compare terhadap completenessModel.enumeratedInputSetDigest.value — mismatch = artifact invalid failureReason `completeness-violation: enumerated-input-set-digest-mismatch`; (c) verify setiap universe member ada sebagai dependencyManifest entry — omission = invalid failureReason `completeness-violation: enumerated-universe-member-absent-from-manifest: <path>`; (d) verify tidak ada extraneous lane-review entry — violation failureReason `completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>`; golden vectors NV-COMP-1/NV-COMP-2 wajib FAIL dengan reason exact. (10) **state-manifest consistency executable** — execute movingLaneStates.consistencyRule persis (enumeration byte-compare, manifest presence, no-false-unintegrated-claims) dengan failureReasons exact; NV-STATE-1 wajib FAIL. Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity. Counterexample proof test (lane-authored, machine-executed, round-14): pre-fix validation order (steps 1-8 tanpa completeness): artifact dengan omission docs/reviews/ws03-r11-independent-review-2026-12.md TETAP VALID melewati seluruh 8 steps — omission invisible ||| post-fix step-9 completeness check: artifact yang sama FAIL — failureReason exact: "completeness-violation: integrated-review-at-pin-absent-from-manifest: docs/reviews/ws03-r11-independent-review-2026-12.md"
 
 ### 0B.8 Golden vectors
 

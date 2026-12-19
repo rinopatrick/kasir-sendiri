@@ -271,7 +271,7 @@ indexEntry = {
 indexConflict = {
   conflictKind:"TRUST_DIGEST_AMBIGUOUS"|"STORAGE_DIGEST_AMBIGUOUS"|"NAMESPACE_COLLISION"|"PAIR_INCOHERENT",
   digest:hex64,
-  bindingSha256s:array<hex64,1,16>
+  bindingSha256s:array<hex64,1,256>
 }
 ```
 
@@ -289,13 +289,13 @@ Shape/canonicalization exact: canonicalization `kasir-sendiri-canonical-json-sha
 Validator wajib re-derive `entries`/`conflicts` dari validated bindings dan membandingkan exact terhadap snapshot; deviation apa pun => `XCSEAM_BINDING_INDEX_INVALID`.
 
 1. Untuk setiap binding valid, bentuk candidate pair `(rootKind, trustRoot.digest, storageObject.digest, sha256(binding canonical bytes))`.
-2. Exact duplicate pairs (semua empat field sama) dedupe menjadi satu candidate.
+2. Exact duplicate candidate pairs (semantic tuple `(rootKind,trustRootDigest,storageObjectDigest,storedByteSize,strippedCanonicalByteSize,scope)` identical antar dua binding byte-distinct) dedupe menjadi exactly one entry. Representative deterministic exact: entry `bindingSha256` adalah **lexicographically-smallest** hex digest di antara partisipan duplicate (ascending byte order atas lowercase hex string). Dua validator tidak dapat berbeda digest karena ordering total atas hex strings.
 3. Conflict detection total:
    - `NAMESPACE_COLLISION`: digest yang sama muncul sebagai `trustRoot.digest` pada satu candidate dan sebagai `storageObject.digest` pada candidate lain, atau equality dalam satu candidate yang sama.
    - `TRUST_DIGEST_AMBIGUOUS`: dua atau lebih candidates distinct berbagi `trustRoot.digest` tetapi berbeda `storageObject.digest`/byte-size/scope/rootKind.
    - `STORAGE_DIGEST_AMBIGUOUS`: dua atau lebih candidates distinct berbagi `storageObject.digest` tetapi berbeda `trustRoot.digest`/byte-size/scope/rootKind.
    - `PAIR_INCOHERENT`: candidates dengan digest pair sama tetapi byte sizes, rootKind, atau scope tidak mutually equal setelah dedupe.
-   `digest` pada conflict record adalah digest yang ambiguous/colliding; `bindingSha256s` memuat semua binding digest partisipan, sorted unique, minimal 2.
+   `digest` pada conflict record adalah digest yang ambiguous/colliding; `bindingSha256s` memuat semua binding digest partisipan, sorted unique ascending. Cardinality exact harmonized schema-vs-derivation: self-collision menghasilkan exactly **1** partisipan (satu binding, satu record); semua conflict kind lain minimal 2. Self-collision **diizinkan sebagai input** dan menghasilkan conflict record — ia tidak ditolak construction-time; inilah satu-satunya semantics, tidak ada alternatif. Upper bound `256` exact dan total: `sourceBindingRefs` sendiri bounded `0,256`, sehingga fan-in tidak pernah dapat melebihi partisipan yang ada; tidak ada input sah dengan overflow outcome, dan tidak ada truncation.
 4. Candidates yang berpartisipasi dalam conflict apa pun **tidak** masuk `entries` — tidak ada partial resolution atas digest conflicted.
 5. `entries` = candidates non-conflicted, sorted by `trustRootDigest` ascending lexicographic hex; uniqueness `trustRootDigest` dan `storageObjectDigest` masing-masing enforced oleh langkah 3.
 6. `conflicts` sorted by `(conflictKind,digest)` lexicographic ascending.
@@ -318,17 +318,183 @@ Derivation adalah total function: **setiap** input sah (schema-valid binding set
 
 Dedupe key exact untuk kelas pertama adalah full semantic tuple, bukan digest pair saja — dua bindings dengan digest pair sama tetapi byte size berbeda adalah `PAIR_INCOHERENT`, bukan duplicate.
 
-Adversarial golden vectors (construction fixtures; expected outcome exact):
+Machine input exact untuk kelas fork dan inventory (round-4):
 
-| vector | exact input class | expected outcome |
+- **Fork input** adalah tuple `{scopeTuple, snapshotCandidates:array<{objectRef,sha256,publicationEpoch},2,8>}` di mana dua atau lebih candidates berbagi scope+epoch dengan digest berbeda. Resolution atas scope itu menolak total dengan `XCSEAM_BINDING_INDEX_INVALID` sebelum membership evaluation apa pun; validator tidak memilih salah satu.
+- **Inventory machine input** untuk `COMPLETE_FOR_SCOPE` adalah tuple `{inventoryDocumentSha256:hex64, inventoryBytes}` digest-pinned. Scan exact: ekstrak semua references typed `kasir-sendiri.trust-cas-identity-binding.v1` pada rows 40/41/43/44 dalam scope tuple yang sama, bandingkan set equality by sha256 terhadap `sourceBindingRefs`. Satu missing atau extra => snapshot invalid.
+
+Adversarial machine-byte fixtures exact (round-4): fixture canonical JSON `kasir-sendiri.trust-cas-binding-index-derivation-fixture.v1` di bawah mendefinisikan post-validation candidate tuples dan expected derived outcome. Validator menjalankan derivation atas `candidates` dan harus mereproduce `expected` bit-exact; fixture digest dihitung atas canonical bytes re-canonicalized. Sweep test: vector pass/fail harus reproduce dari bytes, bukan prose.
+
+
+
+| vector | machine bytes exact | expected outcome |
 |---|---|---|
-| `XCSEAM-IDX-ADV-001` | dua binding artifacts byte-distinct, semantic tuple identical | valid; exactly one entry; no conflict record |
-| `XCSEAM-IDX-ADV-002` | dua bindings digest pair sama, `storedByteSize` berbeda | `PAIR_INCOHERENT` record; entries exclude pair; query => `XCSEAM_BINDING_CONFLICT` |
-| `XCSEAM-IDX-ADV-003` | satu binding self-collision trust==storage digest | `NAMESPACE_COLLISION` record 1-element `bindingSha256s`; query => `XCSEAM_NAMESPACE_COLLISION` |
-| `XCSEAM-IDX-ADV-004` | binding A trust digest == binding B storage digest | `NAMESPACE_COLLISION` record 2-element; both excluded |
-| `XCSEAM-IDX-ADV-005` | empty `sourceBindingRefs` | valid empty snapshot; query positive digest => `XCSEAM_OBJECT_NOT_FOUND` |
-| `XCSEAM-IDX-ADV-006` | COMPLETE claim tetapi inventory memuat satu binding hilang | `XCSEAM_BINDING_INDEX_INVALID` |
-| `XCSEAM-IDX-ADV-007` | fork: dua snapshot same-scope same-epoch digest berbeda | `XCSEAM_BINDING_INDEX_INVALID` untuk semua query scope itu |
+| `XCSEAM-IDX-ADV-001` | canonical embedded fixture `1269` bytes sha256 `222f36982b1bf4732036d34265ee7dd347d22afeec59a2fe0e86bb30dfe16fb6` | expected embedded in fixture `expected` object — reproduce bit-exact |
+| `XCSEAM-IDX-ADV-002` | canonical embedded fixture `1230` bytes sha256 `f3d717e9847ebab70d75159464d5e0e1dbe0fc7e9c819d644668aef303b346fc` | expected embedded in fixture `expected` object — reproduce bit-exact |
+| `XCSEAM-IDX-ADV-003` | canonical embedded fixture `801` bytes sha256 `484d766f18f4962f458b10ad694b1bda09b50ca96cf82aa5284e3adc8ebe30de` | expected embedded in fixture `expected` object — reproduce bit-exact |
+| `XCSEAM-IDX-ADV-004` | canonical embedded fixture `1237` bytes sha256 `650919bd52449328445e593bef902d5668a7b9072d531fd7655f30bdc6d124ca` | expected embedded in fixture `expected` object — reproduce bit-exact |
+| `XCSEAM-IDX-ADV-005` | canonical embedded fixture `230` bytes sha256 `7dc7868414489799b093266d4babb9c6d5b15cc3382921817a9a6bf23dd05aa5` | expected embedded in fixture `expected` object — reproduce bit-exact |
+
+```json
+[
+  {
+    "candidates": [
+      {
+        "bindingSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rootKind": "catalog",
+        "scope": "fixture/inst-a/inc-1/1",
+        "storageObjectDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "storedByteSize": "100",
+        "strippedCanonicalByteSize": "80",
+        "trustRootDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "bindingSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "rootKind": "catalog",
+        "scope": "fixture/inst-a/inc-1/1",
+        "storageObjectDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "storedByteSize": "100",
+        "strippedCanonicalByteSize": "80",
+        "trustRootDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "expected": {
+      "conflicts": [],
+      "dedupeRule": "lexicographically-smallest bindingSha256 representative",
+      "entries": [
+        {
+          "representativeBindingSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "storageObjectDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "trustRootDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "verdict": "VALID_SNAPSHOT"
+    },
+    "fixtureId": "XCSEAM-IDX-ADV-001",
+    "schema": "kasir-sendiri.trust-cas-binding-index-derivation-fixture.v1"
+  },
+  {
+    "candidates": [
+      {
+        "bindingSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rootKind": "catalog",
+        "scope": "fixture/inst-a/inc-1/1",
+        "storageObjectDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "storedByteSize": "100",
+        "strippedCanonicalByteSize": "80",
+        "trustRootDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "bindingSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "rootKind": "catalog",
+        "scope": "fixture/inst-a/inc-1/1",
+        "storageObjectDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "storedByteSize": "101",
+        "strippedCanonicalByteSize": "80",
+        "trustRootDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "expected": {
+      "conflicts": [
+        {
+          "bindingSha256s": [
+            "1111111111111111111111111111111111111111111111111111111111111111",
+            "2222222222222222222222222222222222222222222222222222222222222222"
+          ],
+          "conflictKind": "PAIR_INCOHERENT",
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "entries": [],
+      "queryOutcome": "XCSEAM_BINDING_CONFLICT",
+      "verdict": "VALID_SNAPSHOT"
+    },
+    "fixtureId": "XCSEAM-IDX-ADV-002",
+    "schema": "kasir-sendiri.trust-cas-binding-index-derivation-fixture.v1"
+  },
+  {
+    "candidates": [
+      {
+        "bindingSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rootKind": "catalog",
+        "scope": "fixture/inst-a/inc-1/1",
+        "storageObjectDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "storedByteSize": "100",
+        "strippedCanonicalByteSize": "80",
+        "trustRootDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "expected": {
+      "conflicts": [
+        {
+          "bindingSha256s": [
+            "1111111111111111111111111111111111111111111111111111111111111111"
+          ],
+          "conflictKind": "NAMESPACE_COLLISION",
+          "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "entries": [],
+      "queryOutcome": "XCSEAM_NAMESPACE_COLLISION",
+      "verdict": "VALID_SNAPSHOT"
+    },
+    "fixtureId": "XCSEAM-IDX-ADV-003",
+    "schema": "kasir-sendiri.trust-cas-binding-index-derivation-fixture.v1"
+  },
+  {
+    "candidates": [
+      {
+        "bindingSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rootKind": "catalog",
+        "scope": "fixture/inst-a/inc-1/1",
+        "storageObjectDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "storedByteSize": "100",
+        "strippedCanonicalByteSize": "80",
+        "trustRootDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "bindingSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "rootKind": "catalog",
+        "scope": "fixture/inst-a/inc-1/1",
+        "storageObjectDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "storedByteSize": "100",
+        "strippedCanonicalByteSize": "80",
+        "trustRootDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    ],
+    "expected": {
+      "conflicts": [
+        {
+          "bindingSha256s": [
+            "1111111111111111111111111111111111111111111111111111111111111111",
+            "2222222222222222222222222222222222222222222222222222222222222222"
+          ],
+          "conflictKind": "NAMESPACE_COLLISION",
+          "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ],
+      "entries": [],
+      "queryOutcome": "XCSEAM_NAMESPACE_COLLISION",
+      "verdict": "VALID_SNAPSHOT"
+    },
+    "fixtureId": "XCSEAM-IDX-ADV-004",
+    "schema": "kasir-sendiri.trust-cas-binding-index-derivation-fixture.v1"
+  },
+  {
+    "candidates": [],
+    "expected": {
+      "conflicts": [],
+      "entries": [],
+      "queryOutcome": "XCSEAM_OBJECT_NOT_FOUND",
+      "verdict": "VALID_SNAPSHOT"
+    },
+    "fixtureId": "XCSEAM-IDX-ADV-005",
+    "schema": "kasir-sendiri.trust-cas-binding-index-derivation-fixture.v1"
+  }
+]
+```
+
+Fixture `XCSEAM-IDX-ADV-006`/`007` (inventory mismatch, fork) divisualisasikan sebagai input-shape mutations atas machine input tuples di atas: validator menolak dengan `XCSEAM_BINDING_INDEX_INVALID` tanpa derivation output.
 
 #### 1.9.4 Resolution input total dan membership semantics
 

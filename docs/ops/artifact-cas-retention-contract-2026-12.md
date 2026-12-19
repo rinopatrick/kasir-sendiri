@@ -511,11 +511,665 @@ Per-copy state enum closed v1 exactly: `UNVERIFIED`, `VERIFYING`, `VERIFIED`, `C
 
 Semua `(state,event)` pairs yang tidak terdaftar illegal-by-default dan menghasilkan immutable failure evidence dengan error `REPLICATION_TRANSITION_INVALID`, bukan silent no-op. Duplicate event dengan same `attemptId` dan payload byte-identical hanya idempotent bila row idempotency exact ada; same id dengan payload berbeda adalah fork/fail-closed. `(AVAILABLE_COPY,CORRUPTION_DETECTED)` dan `(AVAILABLE_COPY,VERIFY_FAIL)` adalah machine rows di atas, bukan prose patch. Re-entry dari `UNAVAILABLE_COPY` hanya melalui `DISCOVERED` atau `WRITE_COMPLETED` menuju `UNVERIFIED`; direct re-entry ke `VERIFIED`/`AVAILABLE_COPY` illegal. Validator matrix wajib reject duplicate `(from,event)` rows, non-enum targets, overlapping guards, atau two different outcomes untuk pair sama dengan `REPLICATION_MACHINE_NORMALIZATION_INVALID`.
 
-Negative machine vectors embedded exact berikut adalah discriminated union `artifact-cas-replication-negative-vector.v1`; field set ditentukan oleh `vectorKind`, tanpa null/omitted ambiguous field. Count vectors memakai `copies[]`; transition vectors memakai `fromState/event/claimedToState`; deadline vectors memakai decimal integer microsecond strings.
+Negative machine vectors embedded exact berikut adalah discriminated union `artifact-cas-replication-negative-vector.v1`; field set ditentukan oleh `vectorKind`, tanpa null/omitted ambiguous field pada input positif. Count/evidence invariant vectors memakai `copies[]` dengan **semua** key copy-entry exact, `scalarBytesAvailable`, `scalarCopiesVerified`, dan `evi[
 
 ```json
-[{"copies":[{"copyId":"copy-a","copyState":"AVAILABLE_COPY","replicaDomainId":"domain-a"}],"expectedError":"REPLICATION_COPY_COUNT_INCONSISTENT","scalarBytesAvailable":"2","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-REP-001","vectorKind":"COUNT_INCONSISTENCY"},{"copies":[{"copyId":"copy-a","copyState":"AVAILABLE_COPY","replicaDomainId":"domain-a"},{"copyId":"copy-b","copyState":"AVAILABLE_COPY","replicaDomainId":"domain-a"}],"expectedError":"REPLICATION_COPY_COUNT_INCONSISTENT","scalarBytesAvailable":"2","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-REP-002","vectorKind":"COUNT_INCONSISTENCY"},{"claimedToState":"AVAILABLE_COPY","event":"CORRUPTION_DETECTED","expectedError":"REPLICATION_TRANSITION_INVALID","fromState":"AVAILABLE_COPY","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-REP-003","vectorKind":"TRANSITION_EXPECTATION"},{"claimedToState":"VERIFIED","event":"VERIFY_PASS","expectedError":"REPLICATION_TRANSITION_INVALID","fromState":"UNAVAILABLE_COPY","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-REP-004","vectorKind":"TRANSITION_EXPECTATION"},{"claimedDeadlineState":"EXPIRED","deadlineMicros":"1700000000000000","elapsedMicros":"1700000000000000","expectedError":"DEADLINE_EQUALITY_INVALID","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-DL-001","vectorKind":"DEADLINE_EQUALITY"},{"claimedDeviationValid":true,"deadlineMicros":"1700000000000000","deviationCommitUtcMicros":"1700000000000001","expectedError":"DEVIATION_DEADLINE_INVALID","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-DL-002","vectorKind":"DEADLINE_DEVIATION"}]
+[
+  {
+    "claimedDeadlineState": "EXPIRED",
+    "deadlineMicros": "1700000000000000",
+    "elapsedMicros": "1700000000000000",
+    "expectedError": "DEADLINE_EQUALITY_INVALID",
+    "schema": "artifact-cas-replication-negative-vector.v1",
+    "vectorId": "NV-DL-001",
+    "vectorKind": "DEADLINE_EQUALITY"
+  },
+  {
+    "claimedDeviationValid": true,
+    "deadlineMicros": "1700000000000000",
+    "deviationCommitUtcMicros": "1700000000000001",
+    "expectedError": "DEVIATION_DEADLINE_INVALID",
+    "schema": "artifact-cas-replication-negative-vector.v1",
+    "vectorId": "NV-DL-002",
+    "vectorKind": "DEADLINE_DEVIATION"
+  },
+  {
+    "copies": [
+      {
+        "replicaDomainId": "domain-a",
+        "copyId": "copy-a",
+        "copyState": "AVAILABLE_COPY",
+        "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "verificationEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-001-copy-a-verification",
+            "sha256": "5704626b6001253802d67c7f09c171c4a19991e088ed357180fbb96f80c01f8e"
+          }
+        ],
+        "publishEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-001-copy-a-publish",
+            "sha256": "7b18578113558e0689f00bb22bf9353774b0583408ff7f516243518c225649b5"
+          }
+        ],
+        "independenceEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-001-copy-a-independence",
+            "sha256": "de0e17df175b9313c11289b3b469650db93bd775b38dbe1c01d0f21a4a31bde6"
+          }
+        ],
+        "mediaEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-001-copy-a-media",
+            "sha256": "ee097c048b5ffa188f87056893f6dc40765390d15fc1103b7d7ed1a349af20b8"
+          }
+        ],
+        "custodyBindingRefs": [],
+        "staleMarker": "NONE",
+        "lagSequenceGap": {
+          "present": false
+        },
+        "lastVerifiedAtUtcMicros": "1700000000000000",
+        "mediaState": "ONLINE"
+      }
+    ],
+    "scalarBytesAvailable": "2",
+    "scalarCopiesVerified": "1",
+    "evidenceArtifacts": [
+      {
+        "objectRef": "proof-nv-rep-001-copy-a-verification",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-001-copy-a-verification\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "5704626b6001253802d67c7f09c171c4a19991e088ed357180fbb96f80c01f8e"
+      },
+      {
+        "objectRef": "proof-nv-rep-001-copy-a-publish",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-001-copy-a-publish\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "7b18578113558e0689f00bb22bf9353774b0583408ff7f516243518c225649b5"
+      },
+      {
+        "objectRef": "proof-nv-rep-001-copy-a-independence",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-001-copy-a-independence\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "de0e17df175b9313c11289b3b469650db93bd775b38dbe1c01d0f21a4a31bde6"
+      },
+      {
+        "objectRef": "proof-nv-rep-001-copy-a-media",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-001-copy-a-media\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "ee097c048b5ffa188f87056893f6dc40765390d15fc1103b7d7ed1a349af20b8"
+      }
+    ],
+    "expectedError": "REPLICATION_COPY_COUNT_INCONSISTENT",
+    "schema": "artifact-cas-replication-negative-vector.v1",
+    "vectorId": "NV-REP-001",
+    "vectorKind": "COUNT_INCONSISTENCY"
+  },
+  {
+    "copies": [
+      {
+        "replicaDomainId": "domain-a",
+        "copyId": "copy-a",
+        "copyState": "AVAILABLE_COPY",
+        "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "verificationEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-002-copy-a-verification",
+            "sha256": "5431ab788e39cff31a9d78c727f7e4eedf2ae44ad99087a8f212ffd83b415fe9"
+          }
+        ],
+        "publishEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-002-copy-a-publish",
+            "sha256": "ae6389cf7a278a5be8140490caceb50ceea5d2451429ec651d4b8592a897b5f4"
+          }
+        ],
+        "independenceEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-002-copy-a-independence",
+            "sha256": "6d244415aee456c6f431ea4454dc46041a6fb023c1461b7bd6c6c846cb307b47"
+          }
+        ],
+        "mediaEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-002-copy-a-media",
+            "sha256": "37899d1ec9fa061f054218ba023a03cb1ff1a928e4c371ff6987a382dc82b640"
+          }
+        ],
+        "custodyBindingRefs": [],
+        "staleMarker": "NONE",
+        "lagSequenceGap": {
+          "present": false
+        },
+        "lastVerifiedAtUtcMicros": "1700000000000000",
+        "mediaState": "ONLINE"
+      },
+      {
+        "replicaDomainId": "domain-a",
+        "copyId": "copy-b",
+        "copyState": "AVAILABLE_COPY",
+        "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "verificationEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-002-copy-b-verification",
+            "sha256": "63c14978a190212feae85817ef4dde5103f3e2d77914ed452c40394ac420d3ba"
+          }
+        ],
+        "publishEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-002-copy-b-publish",
+            "sha256": "59c4db374e499b3c83f94529e92e73e2714f4d262b9a6a0a0a00b4a17095f1aa"
+          }
+        ],
+        "independenceEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-002-copy-b-independence",
+            "sha256": "f48cc6352456316ec8b5645c1eb6973d81af019b3be8d4ae265805a8efc36c2b"
+          }
+        ],
+        "mediaEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-002-copy-b-media",
+            "sha256": "13578cff894172d584b629916adb47c6914ee445ff84c69d64af8c14f7498a90"
+          }
+        ],
+        "custodyBindingRefs": [],
+        "staleMarker": "NONE",
+        "lagSequenceGap": {
+          "present": false
+        },
+        "lastVerifiedAtUtcMicros": "1700000000000000",
+        "mediaState": "ONLINE"
+      }
+    ],
+    "scalarBytesAvailable": "2",
+    "scalarCopiesVerified": "2",
+    "evidenceArtifacts": [
+      {
+        "objectRef": "proof-nv-rep-002-copy-a-verification",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-002-copy-a-verification\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "5431ab788e39cff31a9d78c727f7e4eedf2ae44ad99087a8f212ffd83b415fe9"
+      },
+      {
+        "objectRef": "proof-nv-rep-002-copy-a-publish",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-002-copy-a-publish\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "ae6389cf7a278a5be8140490caceb50ceea5d2451429ec651d4b8592a897b5f4"
+      },
+      {
+        "objectRef": "proof-nv-rep-002-copy-a-independence",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-002-copy-a-independence\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "6d244415aee456c6f431ea4454dc46041a6fb023c1461b7bd6c6c846cb307b47"
+      },
+      {
+        "objectRef": "proof-nv-rep-002-copy-a-media",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-002-copy-a-media\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "37899d1ec9fa061f054218ba023a03cb1ff1a928e4c371ff6987a382dc82b640"
+      },
+      {
+        "objectRef": "proof-nv-rep-002-copy-b-verification",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-002-copy-b-verification\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "63c14978a190212feae85817ef4dde5103f3e2d77914ed452c40394ac420d3ba"
+      },
+      {
+        "objectRef": "proof-nv-rep-002-copy-b-publish",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-002-copy-b-publish\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "59c4db374e499b3c83f94529e92e73e2714f4d262b9a6a0a0a00b4a17095f1aa"
+      },
+      {
+        "objectRef": "proof-nv-rep-002-copy-b-independence",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-002-copy-b-independence\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "f48cc6352456316ec8b5645c1eb6973d81af019b3be8d4ae265805a8efc36c2b"
+      },
+      {
+        "objectRef": "proof-nv-rep-002-copy-b-media",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-002-copy-b-media\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "13578cff894172d584b629916adb47c6914ee445ff84c69d64af8c14f7498a90"
+      }
+    ],
+    "expectedError": "REPLICATION_COPY_COUNT_INCONSISTENT",
+    "schema": "artifact-cas-replication-negative-vector.v1",
+    "vectorId": "NV-REP-002",
+    "vectorKind": "COUNT_INCONSISTENCY"
+  },
+  {
+    "claimedToState": "AVAILABLE_COPY",
+    "event": "CORRUPTION_DETECTED",
+    "expectedError": "REPLICATION_TRANSITION_INVALID",
+    "fromState": "AVAILABLE_COPY",
+    "schema": "artifact-cas-replication-negative-vector.v1",
+    "vectorId": "NV-REP-003",
+    "vectorKind": "TRANSITION_EXPECTATION"
+  },
+  {
+    "claimedToState": "VERIFIED",
+    "event": "VERIFY_PASS",
+    "expectedError": "REPLICATION_TRANSITION_INVALID",
+    "fromState": "UNAVAILABLE_COPY",
+    "schema": "artifact-cas-replication-negative-vector.v1",
+    "vectorId": "NV-REP-004",
+    "vectorKind": "TRANSITION_EXPECTATION"
+  },
+  {
+    "copies": [
+      {
+        "replicaDomainId": "domain-a",
+        "copyId": "copy-a",
+        "copyState": "AVAILABLE_COPY",
+        "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "verificationEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-005-copy-a-verification",
+            "sha256": "9ad84d4eac27ba47ceeaeb378787330827a927fa8307d6c0b3f53c03645310b8"
+          }
+        ],
+        "publishEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-005-copy-a-publish",
+            "sha256": "9f158238fc8880661a9acdc5b2b2dd716f9be8a8b3ffc0e3382e0d888978fe82"
+          }
+        ],
+        "independenceEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-005-copy-a-independence",
+            "sha256": "ab8705473dd95b0f3829d34b68c3e1050c963c5055159742a90170e69a47a8ba"
+          }
+        ],
+        "mediaEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-005-copy-a-media",
+            "sha256": "a1885459c410a5cf966b2f3dc494824e51dc1ee376b5b8fd3b48cc9e50996a7e"
+          }
+        ],
+        "custodyBindingRefs": [],
+        "staleMarker": "NONE",
+        "lagSequenceGap": {
+          "present": false
+        },
+        "lastVerifiedAtUtcMicros": "1700000000000000",
+        "mediaState": "ONLINE"
+      },
+      {
+        "replicaDomainId": "domain-b",
+        "copyId": "copy-b",
+        "copyState": "AVAILABLE_COPY",
+        "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "verificationEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-005-copy-b-verification",
+            "sha256": "ecdad75d68f4dc616b9f1c52523b213e0ab320f7e3df9d67a18c4361a04e8a5e"
+          }
+        ],
+        "publishEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-005-copy-b-publish",
+            "sha256": "abcd17aae8e6e82f251e21ec5c7d77a5dc97de19175764b0975d958f6c858caa"
+          }
+        ],
+        "independenceEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-005-copy-b-independence",
+            "sha256": "a4cba4981672006acbbc8a8b0362626d3646b943203c9f511fc566f02aa2d149"
+          }
+        ],
+        "mediaEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-005-copy-b-media",
+            "sha256": "9bfcb965af0eb662bdefc7000f8108087121bdb1eb32f7b881b550e92e4f9fa5"
+          }
+        ],
+        "custodyBindingRefs": [],
+        "staleMarker": "NONE",
+        "lagSequenceGap": {
+          "present": false
+        },
+        "lastVerifiedAtUtcMicros": "1700000000000000",
+        "mediaState": "ONLINE"
+      }
+    ],
+    "scalarBytesAvailable": "1",
+    "scalarCopiesVerified": "2",
+    "evidenceArtifacts": [
+      {
+        "objectRef": "proof-nv-rep-005-copy-a-verification",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-005-copy-a-verification\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "9ad84d4eac27ba47ceeaeb378787330827a927fa8307d6c0b3f53c03645310b8"
+      },
+      {
+        "objectRef": "proof-nv-rep-005-copy-a-publish",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-005-copy-a-publish\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "9f158238fc8880661a9acdc5b2b2dd716f9be8a8b3ffc0e3382e0d888978fe82"
+      },
+      {
+        "objectRef": "proof-nv-rep-005-copy-a-independence",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-005-copy-a-independence\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "ab8705473dd95b0f3829d34b68c3e1050c963c5055159742a90170e69a47a8ba"
+      },
+      {
+        "objectRef": "proof-nv-rep-005-copy-a-media",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-005-copy-a-media\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "a1885459c410a5cf966b2f3dc494824e51dc1ee376b5b8fd3b48cc9e50996a7e"
+      },
+      {
+        "objectRef": "proof-nv-rep-005-copy-b-verification",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-005-copy-b-verification\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "ecdad75d68f4dc616b9f1c52523b213e0ab320f7e3df9d67a18c4361a04e8a5e"
+      },
+      {
+        "objectRef": "proof-nv-rep-005-copy-b-publish",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-005-copy-b-publish\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "abcd17aae8e6e82f251e21ec5c7d77a5dc97de19175764b0975d958f6c858caa"
+      },
+      {
+        "objectRef": "proof-nv-rep-005-copy-b-independence",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-005-copy-b-independence\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "a4cba4981672006acbbc8a8b0362626d3646b943203c9f511fc566f02aa2d149"
+      },
+      {
+        "objectRef": "proof-nv-rep-005-copy-b-media",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-005-copy-b-media\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "9bfcb965af0eb662bdefc7000f8108087121bdb1eb32f7b881b550e92e4f9fa5"
+      }
+    ],
+    "expectedError": "REPLICATION_COPY_COUNT_INCONSISTENT",
+    "schema": "artifact-cas-replication-negative-vector.v1",
+    "vectorId": "NV-REP-005",
+    "vectorKind": "COUNT_INCONSISTENCY"
+  },
+  {
+    "copies": [
+      {
+        "replicaDomainId": "domain-a",
+        "copyId": "copy-a",
+        "copyState": "AVAILABLE_COPY",
+        "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "verificationEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-006-copy-a-verification",
+            "sha256": "b0e29bc1a87717164315cfb347470c1391a5015f897fdea6a245d445d07297f5"
+          }
+        ],
+        "publishEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-006-copy-a-publish",
+            "sha256": "aab3764dc65b6f1bec0c2780a8021969c3e9db2741b77a72359f57129355ddda"
+          }
+        ],
+        "independenceEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-006-copy-a-independence",
+            "sha256": "105fa1944371c89e8f2e99c1d291ad926c060764f7dba6fcb8ab38eabd9c23d1"
+          }
+        ],
+        "mediaEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-006-copy-a-media",
+            "sha256": "5e3031bd932a9b7ecaa892fc355cc3de7acdb1a453c6b46d66331a9ee81b397b"
+          }
+        ],
+        "custodyBindingRefs": [],
+        "staleMarker": "NONE",
+        "lagSequenceGap": {
+          "present": false
+        },
+        "lastVerifiedAtUtcMicros": "1700000000000000",
+        "mediaState": "ONLINE"
+      },
+      {
+        "replicaDomainId": "domain-b",
+        "copyId": "copy-b",
+        "copyState": "AVAILABLE_COPY",
+        "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "verificationEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-006-copy-b-verification",
+            "sha256": "62babfc282b909f1558d46cc7ba08971da5aef3417f91fa8aa1187358e7ca546"
+          }
+        ],
+        "publishEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-006-copy-b-publish",
+            "sha256": "aaf0da9b11225c2281d752dca7e450319f075d8ef732da412c35c49c63ad2520"
+          }
+        ],
+        "independenceEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-006-copy-b-independence",
+            "sha256": "b67ad5cc673435239e74889f128f469070c81be7372808d06d4385ab5a19cedf"
+          }
+        ],
+        "mediaEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-006-copy-b-media",
+            "sha256": "3d5302f71898399d125f174e14c913f4d133ee890d2cf7e83a62bb37887d4fe2"
+          }
+        ],
+        "custodyBindingRefs": [],
+        "staleMarker": "NONE",
+        "lagSequenceGap": {
+          "present": false
+        },
+        "lastVerifiedAtUtcMicros": "1700000000000000",
+        "mediaState": "ONLINE"
+      }
+    ],
+    "scalarBytesAvailable": "2",
+    "scalarCopiesVerified": "1",
+    "evidenceArtifacts": [
+      {
+        "objectRef": "proof-nv-rep-006-copy-a-verification",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-006-copy-a-verification\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "b0e29bc1a87717164315cfb347470c1391a5015f897fdea6a245d445d07297f5"
+      },
+      {
+        "objectRef": "proof-nv-rep-006-copy-a-publish",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-006-copy-a-publish\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "aab3764dc65b6f1bec0c2780a8021969c3e9db2741b77a72359f57129355ddda"
+      },
+      {
+        "objectRef": "proof-nv-rep-006-copy-a-independence",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-006-copy-a-independence\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "105fa1944371c89e8f2e99c1d291ad926c060764f7dba6fcb8ab38eabd9c23d1"
+      },
+      {
+        "objectRef": "proof-nv-rep-006-copy-a-media",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-006-copy-a-media\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "5e3031bd932a9b7ecaa892fc355cc3de7acdb1a453c6b46d66331a9ee81b397b"
+      },
+      {
+        "objectRef": "proof-nv-rep-006-copy-b-verification",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-006-copy-b-verification\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "62babfc282b909f1558d46cc7ba08971da5aef3417f91fa8aa1187358e7ca546"
+      },
+      {
+        "objectRef": "proof-nv-rep-006-copy-b-publish",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-006-copy-b-publish\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "aaf0da9b11225c2281d752dca7e450319f075d8ef732da412c35c49c63ad2520"
+      },
+      {
+        "objectRef": "proof-nv-rep-006-copy-b-independence",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-006-copy-b-independence\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "b67ad5cc673435239e74889f128f469070c81be7372808d06d4385ab5a19cedf"
+      },
+      {
+        "objectRef": "proof-nv-rep-006-copy-b-media",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-006-copy-b-media\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "3d5302f71898399d125f174e14c913f4d133ee890d2cf7e83a62bb37887d4fe2"
+      }
+    ],
+    "expectedError": "REPLICATION_VERIFIED_COUNT_INCONSISTENT",
+    "schema": "artifact-cas-replication-negative-vector.v1",
+    "vectorId": "NV-REP-006",
+    "vectorKind": "COUNT_INCONSISTENCY"
+  },
+  {
+    "copies": [
+      {
+        "replicaDomainId": "domain-a",
+        "copyId": "copy-a",
+        "copyState": "AVAILABLE_COPY",
+        "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "verificationEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-007-copy-a-verification",
+            "sha256": "135da7dbd594c077b18a46c657b53a1af6069e9e8c0ed8722c5eff20a5d063f1"
+          }
+        ],
+        "publishEvidenceRefs": [],
+        "independenceEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-007-copy-a-independence",
+            "sha256": "1ec10ad3cb1109dc97597b42c8800e8988ce1cb41408c40c1c7457169ef3e5fe"
+          }
+        ],
+        "mediaEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-007-copy-a-media",
+            "sha256": "1a6039b8c559cef975db73ff6679d5dc31a59a3513c5c3e919f067799e1f9e69"
+          }
+        ],
+        "custodyBindingRefs": [],
+        "staleMarker": "NONE",
+        "lagSequenceGap": {
+          "present": false
+        },
+        "lastVerifiedAtUtcMicros": "1700000000000000",
+        "mediaState": "ONLINE"
+      }
+    ],
+    "scalarBytesAvailable": "1",
+    "scalarCopiesVerified": "1",
+    "evidenceArtifacts": [
+      {
+        "objectRef": "proof-nv-rep-007-copy-a-verification",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-007-copy-a-verification\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "135da7dbd594c077b18a46c657b53a1af6069e9e8c0ed8722c5eff20a5d063f1"
+      },
+      {
+        "objectRef": "proof-nv-rep-007-copy-a-publish",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-007-copy-a-publish\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "6d5508d40e21b3ee319365b34ce1698853a2529f1c255d3beb1cefe841790821"
+      },
+      {
+        "objectRef": "proof-nv-rep-007-copy-a-independence",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-007-copy-a-independence\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "1ec10ad3cb1109dc97597b42c8800e8988ce1cb41408c40c1c7457169ef3e5fe"
+      },
+      {
+        "objectRef": "proof-nv-rep-007-copy-a-media",
+        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-007-copy-a-media\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
+        "sha256": "1a6039b8c559cef975db73ff6679d5dc31a59a3513c5c3e919f067799e1f9e69"
+      }
+    ],
+    "expectedError": "REPLICATION_PUBLISH_PROOF_MISSING",
+    "schema": "artifact-cas-replication-negative-vector.v1",
+    "vectorId": "NV-REP-007",
+    "vectorKind": "COPY_EVIDENCE_INVARIANT"
+  },
+  {
+    "copyEntry": {
+      "replicaDomainId": "domain-a",
+      "copyId": "copy-a",
+      "copyState": "AVAILABLE_COPY",
+      "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "verificationEvidenceRefs": [
+        {
+          "schemaName": "artifact-cas-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-nv-rep-007-copy-a-verification",
+          "sha256": "135da7dbd594c077b18a46c657b53a1af6069e9e8c0ed8722c5eff20a5d063f1"
+        }
+      ],
+      "independenceEvidenceRefs": [
+        {
+          "schemaName": "artifact-cas-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-nv-rep-007-copy-a-independence",
+          "sha256": "1ec10ad3cb1109dc97597b42c8800e8988ce1cb41408c40c1c7457169ef3e5fe"
+        }
+      ],
+      "mediaEvidenceRefs": [
+        {
+          "schemaName": "artifact-cas-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-nv-rep-007-copy-a-media",
+          "sha256": "1a6039b8c559cef975db73ff6679d5dc31a59a3513c5c3e919f067799e1f9e69"
+        }
+      ],
+      "custodyBindingRefs": [],
+      "staleMarker": "NONE",
+      "lagSequenceGap": {
+        "present": false
+      },
+      "lastVerifiedAtUtcMicros": "1700000000000000",
+      "mediaState": "ONLINE"
+    },
+    "expectedError": "REPLICATION_COPY_ENTRY_SCHEMA_INVALID",
+    "schema": "artifact-cas-replication-negative-vector.v1",
+    "vectorId": "NV-REP-008",
+    "vectorKind": "COPY_ENTRY_SCHEMA"
+  }
+]
 ```
+
 
 
 #### B. Aggregate availability-unit states
@@ -658,20 +1312,24 @@ Input dievaluasi dalam order berikut; first match menang. Tidak ada judgement pr
 2. W1: write success return hanya setelah minimal dua independent domain mempunyai `AVAILABLE_COPY` dan evidence aggregate dapat dievaluasi tanpa blocker critical. Crash sebelum itu tidak visible untuk consumer production-shaped.
 3. W2: copy pertama boleh visible diagnostic dengan `DEGRADED`; replication domain kedua boleh observe/copy source hanya setelah copy pertama reread hash dan publish proof valid. Availability-dependent consumption tetap dilarang sampai aggregate `AVAILABLE`.
 4. Independent registry/index per domain direconcile lewat same content id/copy id/journal refs; digest mismatch antar-domain adalah fork hard contradiction (`FAIL_CLOSED`), bukan newest-wins.
-5. Deadline states closed enum: `TIMER_NOT_STARTED`, `RUNNING`, `WARNING_EMITTED`, `EXPIRED`, `DEVIATION_ACTIVE`, `RESOLVED`, `FAILED_CLOSED`. Transition table exhaustive; kombinasi yang tidak tercantum illegal/no-op-invalid:
+5. Deadline states closed enum: `TIMER_NOT_STARTED`, `RUNNING`, `WARNING_EMITTED`, `EXPIRED`, `DEVIATION_ACTIVE`, `RESOLVED`, `FAILED_CLOSED`. Deadline event closed enum exact: `TIMER_START`, `WARNING_THRESHOLD_REACHED`, `DEVIATION_ACCEPTED`, `DEADLINE_PASSED`, `LATE_OBSERVED_DEVIATION_COMMITTED`, `FAIL_CLOSED_ENFORCEMENT_START`, `DEVIATION_EXPIRED`, `RESOLUTION_COMMITTED`. Matrix concrete expanded; tidak ada comma/slash/multi-state selector. Semua `(state,event)` lain illegal/no-op-invalid dengan immutable failure evidence dan error `REPLICATION_DEADLINE_TRANSITION_INVALID`. `RESOLVED` terminal untuk episode timer itu; episode degraded baru membuat timer object baru, bukan reopen terminal state. Transition table exhaustive exact:
 
-| from | event/guard exact | to | evidence effect |
-|---|---|---|---|
-| `TIMER_NOT_STARTED` | copy-first diagnostic visibility commit atau aggregate masuk `DEGRADED` | `RUNNING` | timerStart recorded |
-| `RUNNING` | elapsed >= owner warning threshold dan belum expired | `WARNING_EMITTED` | warning immutable |
-| `RUNNING`, `WARNING_EMITTED` | valid deviation accepted **at or before** deadline instant, scope object cocok, expiry/review date valid | `DEVIATION_ACTIVE` | deviation ref + acceptance time at-or-before deadline proof |
-| `RUNNING`, `WARNING_EMITTED` | elapsed > deadline dan tidak ada valid deviation pada deadline instant | `EXPIRED` | violation evidence immutable |
-| `EXPIRED` | valid deviation kemudian ditemukan tetapi cryptographic/journal evidence membuktikan ia ditulis sebelum atau pada deadline instant dan scope cocok | `DEVIATION_ACTIVE` | transition hanya koreksi observability; `lateObservedDeviation=true`, violation evidence tetap ada dan tidak retroaktif terhapus |
-| `EXPIRED` | tidak ada valid deviation dan post-deadline action enforcement dimulai | `FAILED_CLOSED` | incident/escalation refs; repair hanya quarantine/incident disposition |
-| `DEVIATION_ACTIVE` | deviation expiry/review deadline lewat tanpa renewal valid | `EXPIRED` | new violation evidence; deviation lama tidak menghapusnya |
-| `RUNNING`, `WARNING_EMITTED`, `DEVIATION_ACTIVE` | aggregate kembali `AVAILABLE` dengan evidence valid | `RESOLVED` | resolution proof; prior warnings/violations tetap immutable |
-| `EXPIRED`, `FAILED_CLOSED` | aggregate kembali `AVAILABLE` setelah incident disposition sah | `RESOLVED` | resolution proof + disposition refs; violation evidence tetap immutable |
-
+| from | event | guard exact | to | evidence effect |
+|---|---|---|---|---|
+| `TIMER_NOT_STARTED` | `TIMER_START` | copy-first diagnostic visibility commit atau aggregate masuk `DEGRADED`; timer object baru | `RUNNING` | timerStart recorded |
+| `RUNNING` | `WARNING_THRESHOLD_REACHED` | integer elapsed >= owner warning threshold dan elapsed <= deadline | `WARNING_EMITTED` | warning immutable |
+| `RUNNING` | `DEVIATION_ACCEPTED` | valid deviation accepted at-or-before deadline instant; scope object cocok; expiry/review date valid | `DEVIATION_ACTIVE` | deviation ref + acceptance proof |
+| `WARNING_EMITTED` | `DEVIATION_ACCEPTED` | valid deviation accepted at-or-before deadline instant; scope object cocok; expiry/review date valid | `DEVIATION_ACTIVE` | deviation ref + acceptance proof |
+| `RUNNING` | `DEADLINE_PASSED` | integer elapsed > deadline dan tidak ada valid deviation pada deadline instant | `EXPIRED` | violation evidence immutable |
+| `WARNING_EMITTED` | `DEADLINE_PASSED` | integer elapsed > deadline dan tidak ada valid deviation pada deadline instant | `EXPIRED` | violation evidence immutable |
+| `EXPIRED` | `LATE_OBSERVED_DEVIATION_COMMITTED` | cryptographic/journal evidence membuktikan deviation ditulis sebelum atau pada deadline instant dan scope cocok | `DEVIATION_ACTIVE` | observability correction; lateObservedDeviation=true; violation evidence tetap immutable |
+| `EXPIRED` | `FAIL_CLOSED_ENFORCEMENT_START` | tidak ada valid deviation dan post-deadline enforcement dimulai | `FAILED_CLOSED` | incident/escalation refs |
+| `DEVIATION_ACTIVE` | `DEVIATION_EXPIRED` | deviation expiry/review deadline lewat tanpa renewal valid | `EXPIRED` | new violation evidence; deviation lama tidak menghapusnya |
+| `RUNNING` | `RESOLUTION_COMMITTED` | aggregate kembali AVAILABLE dengan evidence valid | `RESOLVED` | resolution proof; warnings tetap immutable |
+| `WARNING_EMITTED` | `RESOLUTION_COMMITTED` | aggregate kembali AVAILABLE dengan evidence valid | `RESOLVED` | resolution proof; warnings tetap immutable |
+| `DEVIATION_ACTIVE` | `RESOLUTION_COMMITTED` | aggregate kembali AVAILABLE dengan evidence valid | `RESOLVED` | resolution proof; prior evidence tetap immutable |
+| `EXPIRED` | `RESOLUTION_COMMITTED` | aggregate kembali AVAILABLE setelah incident disposition sah | `RESOLVED` | resolution proof + disposition refs; violation tetap immutable |
+| `FAILED_CLOSED` | `RESOLUTION_COMMITTED` | aggregate kembali AVAILABLE setelah incident/quarantine disposition sah | `RESOLVED` | resolution proof + disposition refs; violation tetap immutable |
 Pause/reset manual dilarang; reset hanya melalui `RESOLVED` atau terminal quarantine/disposition. Tidak ada deadlock: deviation yang valid sebelum deadline langsung masuk `DEVIATION_ACTIVE`; deviation yang valid tetapi late-observed dapat meninggalkan `EXPIRED` tanpa menghapus violation evidence; deviation yang ditulis setelah expiry tidak pernah memenuhi guard.
 
 

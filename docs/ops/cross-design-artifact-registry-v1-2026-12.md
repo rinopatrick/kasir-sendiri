@@ -2675,12 +2675,15 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "addedPaths": [
       "docs/reviews/cross-contract-seam-r4-independent-review-2026-12.md",
       "docs/reviews/cross-contract-seam-r5-independent-review-2026-12.md",
+      "docs/reviews/cross-contract-seam-r6-independent-review-2026-12.md",
       "docs/reviews/ws03-r21-independent-review-2026-12.md",
       "docs/reviews/ws03-r22-independent-review-2026-12.md",
       "docs/reviews/ws03-r23-independent-review-2026-12.md",
+      "docs/reviews/ws03-r24-independent-review-2026-12.md",
       "docs/reviews/ws04-remediation-r16-independent-review-2026-12.md",
       "docs/reviews/ws04-remediation-r17-independent-review-2026-12.md",
-      "docs/reviews/ws04-remediation-r18-independent-review-2026-12.md"
+      "docs/reviews/ws04-remediation-r18-independent-review-2026-12.md",
+      "docs/reviews/ws04-remediation-r19-independent-review-2026-12.md"
     ],
     "nonEmptySemantics": "disclosure non-empty: byte-equal set-difference eval-vs-pin — EXPECTED LAG machine-checkable oleh verify-registry mode executor embedded; emptyRationale hanya empty case",
     "semantics": "EXPECTED LAG bukan defect"

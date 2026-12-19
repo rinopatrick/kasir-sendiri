@@ -141,6 +141,50 @@ Semua dokumen/artifact WS-04 memakai canon cross-design:
 
 Comparison lintas type timestamp↔ingestion position adalah failure contract, bukan implementation detail.
 
+### 2.2A Canonical representation, signature encoding, dan domain separator authority
+
+Section ini adalah satu-satunya authority byte-exact canonical representation untuk seluruh type yang dipakai WS-04. Authority ini SELF-CONTAINED: upstream canonical suite hanya informational/provenance, bukan normative authority; adoption round-14 atas `kasir-sendiri-canonical-json-sha256-v1` sebagai total authority WITHDRAWN dan tidak mempunyai effect normative. Tidak ada Addendum atau paragraph lain yang boleh mendefinisikan representation rule kedua.
+
+`canonicalJson(X)` berarti serialisasi JSON canonical pada type universe ini: UTF-8, tanpa whitespace insignifikan, object keys sorted byte-wise ascending atas UTF-8 bytes, tanpa duplicate keys. `canonicalJsonSha256(X)` berarti 32 bytes SHA-256 atas bytes `canonicalJson(X)`; bila digest itu direpresentasikan sebagai JSON value, representation-nya lowercase-hex string 64 characters exact.
+
+Type universe total exact:
+
+1. **integer** — SATU representation: JSON number decimal canonical untuk integer64 signed (`-9223372036854775808` sampai `9223372036854775807`): digit sequence tanpa leading zeros, nol tunggal `0`, sign `-` hanya untuk non-zero, tanpa fractional/exponent, tanpa negative zero. Parser wajib reject lexical lain dan integer di luar range. Exception upstream-exact: field yang upstream schema mendefinisikan sebagai decimal string (misalnya journal `sequence`) tetap JSON string decimal lexical upstream, bukan integer type WS-04; mapping per field dinyatakan pada owning schema.
+2. **timestamp** — grammar exact `YYYY-MM-DDTHH:MM:SSZ` fixed-width RFC3339 UTC: 4-digit year, zero-padded month/day/hour/minute/second, literal uppercase `T`/`Z`, tanpa fractional seconds, tanpa offset non-`Z`; semua bentuk lain invalid machine.
+3. **digest** — semantic digest adalah 32-byte SHA-256 value. Di dalam canonical JSON value positions dan di dalam setiap tuple/framed signature payload, digest value direpresentasikan SATU cara exact: canonical JSON string lowercase-hex 64 characters. Tidak ada raw32, bare hex tanpa quotes, uppercase hex, atau base64 di dalam signature payload tuple. Satu-satunya raw32 exception adalah detached digest-signature input witness attestation: signature input adalah exactly 32 bytes biner `attestationCanonicalDigest`; input itu bukan tuple field dan domain separation-nya inherited dari preimage yang menghasilkan digest tersebut.
+4. **signature value** — SATU representation artifact/canonical JSON: object exact dengan hanya fields `algorithmRef` (string), `signatureBytesHex` (lowercase-hex string even-length), dan `trustRootRef` (string), encoded per object rule. Field bernama `*Signature` memakai object ini inline; field bernama `*SignatureRef` adalah canonical registry/reference string yang resolve ke object ini. Raw signature bytes, base64 form, atau algorithm-implicit object invalid machine.
+5. **enum** — JSON string exact salah satu member closed enum, case-sensitive byte-equal; nilai lain invalid.
+6. **string** — Unicode scalar values dinormalisasi NFC sebelum UTF-8 encoding; unpaired surrogate invalid. JSON string canonical memakai satu lexical form exact: quote character U+0022 WAJIB escaped sebagai backslash+quote (`\"`); backslash U+005C WAJIB escaped sebagai double backslash (`\\`); control characters U+0000..U+001F WAJIB escaped sebagai `\u00xx` dengan hex lowercase; short escapes (`\n`, `\r`, `\t`, `\b`, `\f`) forbidden; semua character lain emitted raw UTF-8 tanpa escaping opsional.
+7. **array** — JSON array tanpa whitespace, elements per type universe. Ordering adalah schema property, bukan implementation choice. Set-like reference arrays berikut WAJIB sorted ascending byte-wise atas canonical reference string UTF-8 dan duplicates invalid: `productionEvidenceRefs[]`, `verifierEvidenceRefs[]`, `bindingVerifierEvidenceRefs[]`, `inputEvidenceRefs[]`, `inventoryRowEvidenceRefs[]`, `transcriptionWitnessRefs[]`, `u1AcceptanceEvidenceRefs[]`, `u2AcceptanceEvidenceRefs[]`, `occurrenceEvidenceRefs[]`, `separationProofRefs[]`. `witnessEntries[]` dan `witnessOccurrenceRecords[]` ordered ascending by `witnessIdentity` byte-wise. `checkpointEntries[]` ordered by `sequenceNo` ascending contiguous mulai 1. Validation transcript entries ordered fixed-step enum. Array selain itu hanya sah bila owning schema menyatakan ordering mode exact; array dengan ordering undeclared invalid machine.
+8. **object** — JSON object canonical: keys sorted byte-wise ascending atas UTF-8 bytes, no duplicate keys, no whitespace, values per type universe.
+9. **structured instance key** — canonical JSON array of strings exact. Untuk `instrumentationClass=service`: `["service", hostCanonicalForm, serviceCanonicalName]`; untuk `instrumentationClass=process`: `["process", hostCanonicalForm, osProcessOrServiceId, processStartToken, bootOrSessionId]`; setiap komponen string canonical per rule 6. Equality key adalah byte equality atas canonical JSON array itu; observation-window overlap adalah predicate terpisah dan tidak masuk key.
+10. **boolean/null** — literal `true`/`false`/`null` exact. Absent field tidak sama dengan null. Pada tuple/framed preimage, absent forbidden; nullable field yang schema-nya explicit nullable memakai canonical JSON bytes `null` (tidak ada zero-length exception).
+
+Framing layer `ws04-canonical-tuple-encoding-v1` exact: untuk logical ordered tuple yang memulai field list dengan `domainSeparator`, preimage bytes adalah ASCII bytes domain separator tanpa terminator/padding, diikuti untuk setiap field sesudah `domainSeparator` dalam schema order oleh 4-byte unsigned big-endian length prefix (u32be) byte-length `canonicalJson(fieldValue)` lalu bytes `canonicalJson(fieldValue)` itu. `domainSeparator` sendiri tidak di-length-prefix dan tidak di-encode sebagai JSON string dalam preimage. Length dihitung dalam bytes UTF-8. Encoding lain (delimiter ad-hoc, JSON concatenation tanpa length, endianness/width lain, digest hex/base64 varian) invalid machine. Null yang schema-nullable ter-encode sebagai bytes `null` length 4; absent forbidden.
+
+Domain separator matrix total exact — satu entry per preimage/digest/signature-input scope; tidak ada scope tanpa separator atau explicit inheritance rule:
+
+| Preimage/digest/signature-input scope | Domain separator / inheritance exact |
+|---|---|
+| production evidence signature payload | `WS04-PROD-EVIDENCE-SIGN-V1` |
+| witness observation evidence signature payload | `WS04-WITNESS-OBS-SIGN-V1` |
+| unsigned attestation preimage | `WS04-ATTESTATION-PREIMAGE-V1` |
+| witness observation evidence digest input | `WS04-OBS-EVIDENCE-DIGEST-V1` |
+| contemporaneity proof canonical digest object | `WS04-CONTEMP-PROOF-DIGEST-V1` |
+| trusted-token contemporaneity payload | `WS04-TRUSTED-TOKEN-PAYLOAD-V1` |
+| checkpoint content digest object | `WS04-CHECKPOINT-CONTENT-DIGEST-V1` |
+| checkpoint hash-chain entry digest object | `WS04-CHECKPOINT-ENTRY-DIGEST-V1` |
+| checkpoint-token payload | `WS04-CHECKPOINT-TOKEN-PAYLOAD-V1` |
+| witness abort record canonical digest object | `WS04-WITNESS-ABORT-DIGEST-V1` |
+| witness abort signature payload | `WS04-WITNESS-ABORT-SIGN-V1` |
+| verifier recompute transcript | `WS04-RECOMPUTE-TRANSCRIPT-V1` |
+| rehearsal-target adapter preimage | `WS04-RT-ADAPTER-PREIMAGE-V1` |
+| copy-forward final evidence binding digest | `WS04-CF-FINALEV-BIND-V1` |
+| witness attestation detached digest-signature input | no additional tuple separator; input exactly raw 32 bytes `attestationCanonicalDigest`, domain separation inherited from `WS04-ATTESTATION-PREIMAGE-V1` preimage that produced that digest |
+
+Untuk canonical JSON digest-object scopes, object preimage WAJIB memuat field `domainSeparator` dengan literal value pada matrix sehingga canonical object self-delimiting sekaligus domain-separated. Untuk tuple/framed scopes, separator adalah raw ASCII prefix menurut framing rule di atas.
+
+
 ## 3. Environment tagging dan non-substitution
 
 Setiap artifact, measurement row, failure row, dan owner packet addendum wajib memuat tag lengkap:
@@ -738,7 +782,7 @@ Minimum output surface yang harus punya registry entry/schema/golden vectors seb
 17b. `ws04-rehearsal-target-registration.v1` adapter (satu instance per run);
 17c. `ws04-contemporaneity-proof` logical object instances (satu per attestation, embedded/referenced machine object schema exact — bukan output artifact ledger terpisah);
 17d. `ws04-witness-observation-evidence` logical object instances (satu per witness entry, machine object schema exact — bukan output artifact ledger terpisah);
-17e. canonicalization dependency exact (bukan artifact baru): type system `kasir-sendiri-canonical-json-sha256-v1` yang diadopsi dari copy-forward/trust boundary suite + thin framing profile `ws04-canonical-tuple-encoding-v1` (domain separators `WS04-PROD-EVIDENCE-SIGN-V1`/`WS04-WITNESS-OBS-SIGN-V1`/`WS04-RT-ADAPTER-PREIMAGE-V1`/`WS04-CF-FINALEV-BIND-V1`);
+17e. canonicalization dependency exact (bukan artifact baru): self-contained canonical representation authority design §2.2A (upstream canonical suite informational only, bukan adopted authority) + thin framing profile `ws04-canonical-tuple-encoding-v1` + domain separators `WS04-PROD-EVIDENCE-SIGN-V1`/`WS04-WITNESS-OBS-SIGN-V1`/`WS04-ATTESTATION-PREIMAGE-V1`/`WS04-OBS-EVIDENCE-DIGEST-V1`/`WS04-CONTEMP-PROOF-DIGEST-V1`/`WS04-TRUSTED-TOKEN-PAYLOAD-V1`/`WS04-CHECKPOINT-CONTENT-DIGEST-V1`/`WS04-CHECKPOINT-ENTRY-DIGEST-V1`/`WS04-CHECKPOINT-TOKEN-PAYLOAD-V1`/`WS04-WITNESS-ABORT-DIGEST-V1`/`WS04-WITNESS-ABORT-SIGN-V1`/`WS04-RECOMPUTE-TRANSCRIPT-V1`/`WS04-RT-ADAPTER-PREIMAGE-V1`/`WS04-CF-FINALEV-BIND-V1` plus explicit inherited-domain detached witness-attestation digest-signature input;
 18. custody closure evidence;
 19. destruction evidence;
 20. owner packet addendum dan final evidence digest/closure digest.
@@ -1599,55 +1643,3 @@ Dokumen ini tidak menutup dan tidak boleh dipakai untuk menutup:
 Lane ini docs-only. Verification implementation baseline tetap wajib menurut `AGENTS.md`, tetapi hasilnya hanya membuktikan repo/test baseline pada worktree ini; ia bukan bukti WS-04 executable, bukan rehearsal evidence, dan bukan production readiness.
 
 Output verification exact dicatat pada review contract R1 setelah command dijalankan.
-
-
-## Addendum A — WS-04 self-contained canonical representation TYPE UNIVERSE (machine authority round-15)
-
-Section ini adalah satu-satunya authority byte-exact canonical representation untuk seluruh type yang dipakai WS-04 — SELF-CONTAINED sehingga verifiable tanpa menunggu upstream byte-exactness resolution (probe independen menemukan upstream canonical suite sendiri masih critical-blocker; referensi ke upstream suite hanya informational untuk case yang sudah byte-exact terverifikasi, bukan authority). Type universe total exact:
-
-1. **integer** — representation exact SATU pilihan: JSON number decimal canonical — digit sequence tanpa leading zeros (nol tunggal `0`), tanpa fractional/exponent, tanpa negative zero, range integer64 signed; encoding lain (decimal string quoted, typed wrapper object) invalid machine.
-2. **timestamp** — grammar exact: `YYYY-MM-DDTHH:MM:SSZ` fixed-width RFC3339 UTC — 4-digit year, zero-padded month/day/hour/minute/second, literal `T` dan `Z` uppercase, TANPA fractional seconds, TANPA offset non-Z; semua bentuk lain invalid machine.
-3. **digest operand per posisi exact** — dua posisi berbeda: (a) signature payload positions memakai RAW 32-BYTE digest bytes apa adanya; (b) canonical JSON value positions memakai lowercase-hex string 64 chars exact; tidak ada posisi ketiga.
-4. **enum** — JSON string exact salah satu member closed enum, case-sensitive byte-equal; nilai lain invalid.
-5. **string** — JSON string UTF-8 canonical: minimal escaping exact (hanya `"`, `\`, dan control chars U+0000–U+001F sebagai `\uXXXX` lowercase hex), tanpa escape opsional.
-6. **array** — JSON array ordered canonical, elements encoding per type universe ini, tanpa whitespace.
-7. **object** — JSON object canonical: keys sorted byte-wise ascending UTF-8 exact, no duplicate keys, no whitespace, values per type universe.
-8. **structured instance key** — canonical JSON array of string components pada ordering schema exact `(hostCanonicalForm, ...)`, setiap komponen string canonical per rule 5.
-9. **boolean/null** — literal `true`/`false`/`null` exact.
-
-Framing layer `ws04-canonical-tuple-encoding-v1` exact: preimage = domain separator ASCII + per-field u32be length prefix + canonical JSON serialization per type universe ini — length dihitung atas bytes serialisasi canonical JSON value. Semua encoding/digest dalam kontrak ini memakai type universe ini; tidak ada authority representasi lain.
-
-
-## Addendum B — domain separator matrix total + formula withdrawals exact (round-15)
-
-**Domain separator matrix total exact** — satu entry per preimage scope, tidak ada scope tanpa separator:
-
-| Preimage scope | Domain separator ASCII exact |
-|---|---|
-| production evidence signature payload | `WS04-PROD-EVIDENCE-SIGN-V1` |
-| witness observation evidence signature payload | `WS04-WITNESS-OBS-SIGN-V1` |
-| unsigned attestation preimage | `WS04-ATTESTATION-PREIMAGE-V1` |
-| observation evidence digest input | `WS04-OBS-EVIDENCE-DIGEST-V1` |
-| verifier recompute transcript | `WS04-RECOMPUTE-TRANSCRIPT-V1` |
-| trusted-token contemporaneity payload | `WS04-TRUSTED-TOKEN-PAYLOAD-V1` |
-| checkpoint-token payload | `WS04-CHECKPOINT-TOKEN-PAYLOAD-V1` |
-| adapter preimage | `WS04-RT-ADAPTER-PREIMAGE-V1` |
-| copy-forward final evidence binding digest | `WS04-CF-FINALEV-BIND-V1` |
-
-**Withdrawals machine-explicit exact:** (1) formula hash-chain concatenation ad-hoc `entryDigest[i] = canonicalDigest(sequenceNo || prevEntryDigest || entryContentDigest)` yang pernah tertulis WITHDRAWN — satu-satunya formula exact adalah canonical JSON object entry per Addendum A rule 7: `entryDigest[i] = canonicalJsonSha256({sequenceNo, prevEntryDigest, entryContentDigest, checkpointTimestampUtc, checkpointTimeAuthorityIdentity})` dengan keys sorted byte-wise; formula lain invalid machine. (2) Seluruh referensi stale ke `attestationId` dalam production/observation signature payload formulas WITHDRAWN — binding murni digest chain acyclic. (3) Label enumerasi tuple adalah 12-field exact (post-removal), bukan 13.
-
-**Multi-witness occurrence states total exact** — closed enum `complete | partial-incomplete | aborted`: `complete` = seluruh enrolled witnesses menandatangani dalam canonical ascending order (satu-satunya state di mana attestation dapat pass); `partial-incomplete` = subset menandatangani — attestation evidence-INCOMPLETE machine (bukan pass, bukan fail-valid), tidak dapat dipakai sebagai binding evidence; `aborted` = witness menerbitkan abort record machine memuat witness identity + attestationId-copy digest ref + abort timestamp dalam window — attestation invalid dan tidak dapat dilengkapi retroaktif post-window. State lain/absent invalid machine.
-
-
-## Addendum C — contemporaneity trust-bound payload coverage + mechanical distinguishing test (round-15)
-
-**Trusted-token signed payload field coverage exact:** payload token WAJIB memuat ordered fields `(domainSeparator, boundDigestValue, observationWindowStartUtc, observationWindowEndUtc, issuanceTimestampUtc, timeAuthorityIdentity)` ter-encode Addendum A — `issuanceTimestampUtc` berada DI DALAM signed payload sehingga waktu penerbitan tidak dapat diubah tanpa invalidate signature; payload tanpa issuance time invalid machine.
-
-**Checkpoint authority issuance/transparency proof exact:** setiap checkpoint token signature membinding `(checkpointEntryDigest, checkpointTimestampUtc, authorityIssuanceTimestampUtc, timeAuthorityIdentity)` — authority issuance time ada dalam signed payload. **Mechanical distinguishing test exact** membedakan checkpoint asli dari transcript backdated post-hoc: (1) verify countersignature valid atas payload memuat authority issuance time; (2) `authorityIssuanceTimestampUtc` wajib dalam/sebelum `observationWindowEndUtc` + frozen latency — transcript yang dibentuk batch post-hoc tidak dapat memenuhi ini tanpa authority countersigning waktu masa lalu; (3) authority issuance time wajib konsisten monotonic dengan checkpoint sequence (backdated batch yang disusun sekaligus menunjukkan issuance clustering statistik bukan cadence — machine check: gap antar authorityIssuanceTimestampUtc consecutive ≤ `checkpointMaxGapSeconds`); failure salah satu test = `invalid-cadence`/`invalid-anchor` machine, bukan judgment.
-
-
-## Addendum D — upstream state path enumeration exact + adapter structured types (round-15)
-
-**Valid state path enumeration machine exact** (menggantikan requirement ordered-pair saja): generation valid menuju `SEALED_MANIFEST_RENAMED` wajib menunjukkan ordered journal evidence atas normative upstream states/transitions yang terlibat exact: (i) lines progression melalui copy-forward execution states per upstream state machine sampai final gate `GATES_PASSED` (transient `INCOMPLETE`/`FAILED_CLOSED` pada path membuat generation invalid); (ii) publication subsequence ordered exact: unique temp write+fsync evidence → `MANIFEST_RENAME_INTENT` line → atomic rename no-overwrite → `SEALED_MANIFEST_RENAMED` completion; (iii) tidak ada interleaving terminal failure line dalam generation itu. **Recovery transition enumerated machine (bukan prose)** — hanya tiga recovery actions upstream yang sah sebagai generation-start transition exact: `adopt-as-sealed` (final exists valid + target unchanged, append missing completion idempotently), `retry-rename-once` (final absent + temp verified hash equals intent + target unchanged, satu retry atomic rename), `discard-republish` (temp missing/corrupt/intent absent — discard/ignore temp, re-verify target read-only, publish new unique temp); recovery action di luar enum ini invalid machine dan membuat adapter evidence-incomplete.
-
-**Adapter preimage structured types:** integer/array ordering/structured inventory row ter-encode Addendum A type universe (integer JSON number, array ordered canonical, object sorted keys, `inventoryRowCanonicalRepr` object canonical atau empty length-0 saat conditional null) — byte-constructible end-to-end.

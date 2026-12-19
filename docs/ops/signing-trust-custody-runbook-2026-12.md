@@ -2298,6 +2298,205 @@ canonicalBytesLength=2885
 ```
 
 
+
+
+
+
+
+#### 5.2D.18 Cross-linked baseline bundle byte-exact
+
+Bundle ini adalah baseline cross-linked authoritative candidate. Semua digest di dalam section ini dihitung dari canonical bytes object nyata; tidak ada placeholder single-char/repeating-char digest. Recipe end-to-end: parse canonical JSON tiap object; untuk root object remove hanya terminal root digest dan `signature` lalu recompute root digest; untuk attestation remove hanya terminal attestation digest; untuk artifact/checkpoint/side-object hash exact canonical bytes; verify references silang yang tercantum. Signature memakai Ed25519 test seed bytes `00..1f` dan protected metadata 10-field authoritative. `digestRef.digest` untuk root evidence memakai root digest identity, sedangkan native non-root artifact memakai SHA-256 canonical bytes.
+
+##### XG25-BASELINE-UPSTREAM-SNAPSHOT
+
+```json
+{"databaseInstanceId":"db-baseline-001","schemaVersion":"kasir-sendiri.fixture-upstream-snapshot.v1","snapshotId":"snapshot-baseline-001"}
+```
+
+```text
+canonicalBytesLength=138
+canonicalBytesSha256=db626ec47f13179baa26ba1697dc3ae33b9c05cfc0f915b67111c80095d4a679
+```
+
+##### XG25-BASELINE-LINEAGE-PROOF
+
+```json
+{"parentChainHeadDigest":null,"schemaVersion":"kasir-sendiri.fixture-branch-lineage-proof.v1","upstreamSnapshotDigest":"db626ec47f13179baa26ba1697dc3ae33b9c05cfc0f915b67111c80095d4a679"}
+```
+
+```text
+canonicalBytesLength=186
+canonicalBytesSha256=41ae3184bcffd6774bf570098adaca9c5a3ccd0af4ce55773d6465704eff166c
+```
+
+##### XG25-BASELINE-PROCEDURE-DOCUMENT
+
+```json
+{"documentId":"baseline-procedure","schemaVersion":"kasir-sendiri.fixture-procedure-document.v1","steps":["generate-key-material"]}
+```
+
+```text
+canonicalBytesLength=131
+canonicalBytesSha256=45b9a414a3d633485b6a8c93af62efd4fa1a7a475e9bb8ff49a5c1aca34dced4
+```
+
+##### XG25-BASELINE-KEY-GENERATION-OBSERVATION
+
+```json
+{"publicKeyFingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5","schemaVersion":"kasir-sendiri.fixture-key-generation-observation.v1"}
+```
+
+```text
+canonicalBytesLength=161
+canonicalBytesSha256=59f3ff7ee02f0065880abea62adc4869ee7e8193184338e94f55ce7de6adead9
+```
+
+##### XG25-BASELINE-TRANSCRIPT
+
+```json
+{"artifacts":[],"branchSequence":1,"ceremonyKind":"generate-key","completedAtUtcMicros":1767225602000000,"deviations":[],"environment":"fixture","executionContext":{"deviceLabel":"fixture-device","encryptedVolumeAssertionDigest":null,"hostClass":"fixture-host","localConsoleAssertionDigest":null,"locatorDigest":null,"networkClass":"offline","shortRootAssertionDigest":null},"incarnationId":"inc-baseline-001","installationId":"install-baseline-001","lineage":{"branchLineageProofRef":{"byteSize":186,"contentId":"sha256:41ae3184bcffd6774bf570098adaca9c5a3ccd0af4ce55773d6465704eff166c","digest":"41ae3184bcffd6774bf570098adaca9c5a3ccd0af4ce55773d6465704eff166c","kind":"lineage-proof","schemaRef":null},"branchSequence":1,"databaseInstanceId":"db-baseline-001","incarnationId":"inc-baseline-001","parentChainHeadDigest":null,"snapshotId":"snapshot-baseline-001","upstreamSnapshotRef":{"byteSize":138,"contentId":"sha256:db626ec47f13179baa26ba1697dc3ae33b9c05cfc0f915b67111c80095d4a679","digest":"db626ec47f13179baa26ba1697dc3ae33b9c05cfc0f915b67111c80095d4a679"}},"ownerDecisionRefs":[],"participants":[{"identityAssertionDigest":null,"label":"owner","presence":"local-console","role":"owner"}],"previousTranscriptDigest":null,"procedure":{"commandSurfaceDigest":null,"commandSurfaceVersion":"baseline-surface","documentDigest":"45b9a414a3d633485b6a8c93af62efd4fa1a7a475e9bb8ff49a5c1aca34dced4","documentId":"baseline-procedure","runbookVersion":"baseline-r13"},"schemaVersion":"kasir-sendiri.signing-key-ceremony-transcript.v2","secretScan":{"canaryNegativeDrillRef":null,"coverageClosureDigest":null,"negativeControlRef":null,"positiveControlRef":null,"result":"pass","ruleSetRef":null,"scannedAtUtcMicros":1767225601000000,"scannedRefs":[],"scanner":"xg25-baseline-scanner","scannerImplementationRef":null,"scannerVersion":"0"},"signature":{"algorithm":"Ed25519","canonicalPayloadHash":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","domainLabel":"kasir-sendiri/signing-trust-custody/key-ceremony-transcript/v2","keyEpochId":"epoch-baseline-001","protectedMetadataDigest":"888734259c9c9874ad6acc7a5f2e7d36b5e0cc9e8264504ab6398190586af992","publicKeyFingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5","signatureBase64":"UO0c1EMVTvWRIGm8yqoXbHlHS3U7dZ/ecf8baN+xuOAoWsQOYS5hfneuUrW+nsHaC11KRDsH9czYvzRSFQK+DA==","signedAtUtcMicros":1767225608000000,"signerIdentityAssertionDigest":null,"signerLabel":"baseline-signer","signingTranscriptRef":{"transcriptDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","transcriptId":"transcript-baseline-001","transcriptRef":{"byteSize":2829,"contentId":"sha256:2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","digest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06"}},"trustedFingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5"},"startedAtUtcMicros":1767225601000000,"steps":[{"evidenceRefs":[{"byteSize":161,"contentId":"sha256:59f3ff7ee02f0065880abea62adc4869ee7e8193184338e94f55ce7de6adead9","digest":"59f3ff7ee02f0065880abea62adc4869ee7e8193184338e94f55ce7de6adead9","kind":"key-generation-observation","schemaRef":null}],"expectedDigest":"59f3ff7ee02f0065880abea62adc4869ee7e8193184338e94f55ce7de6adead9","expectedValueClass":"key-material-generated","observedDigest":"59f3ff7ee02f0065880abea62adc4869ee7e8193184338e94f55ce7de6adead9","proofDigest":null,"result":"pass","sequence":1,"stepKind":"generate-key-material"}],"subject":{"copyLabel":null,"keyEpochId":"epoch-baseline-001","kind":"signing-key","publicKeyFingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5"},"transcriptDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","transcriptId":"transcript-baseline-001","transcriptSequence":1,"witness":{"attestationArtifactRef":null,"attestationMethod":"not-required-fixture","identityLabel":null,"mode":"not-required-fixture","ownerDecisionDigest":null}}
+```
+
+```text
+canonicalBytesLength=3988
+canonicalBytesSha256=4b0cf5cc714094ab32c8defcb72b43058234f3aea3f12a41bbe9cd1daa06c759
+terminalDigestField=transcriptDigest
+terminalDigestValue=2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06
+```
+
+##### XG25-BASELINE-CATALOG
+
+```json
+{"branchSequence":1,"catalogDigest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","catalogId":"catalog-baseline-001","catalogSequence":1,"correctionOfCatalogDigest":null,"environment":"fixture","externallyCapturedFingerprint":{"captureWitnessDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","capturedAtUtcMicros":1767225602000000,"capturedBy":"owner","fingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5","keyEpochId":"epoch-baseline-001","sourceClass":"owner-controlled-custody-record","sourceOwnerDecisionDigest":null,"sourceOwnerDecisionRef":null},"incarnationId":"inc-baseline-001","installationId":"install-baseline-001","issuedAtUtcMicros":1767225603000000,"issuer":{"operatorLabel":"baseline-operator","ownerLabel":"owner","roles":["owner","operator"]},"keyEpochs":[{"algorithm":"Ed25519","compromiseWitnessDigest":null,"custodyCopies":[],"epochOrdinal":1,"keyEpochId":"epoch-baseline-001","keyPurpose":"evidence-signing","previousEpochDigest":null,"publicKeyFingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5","publicKeyPem":"-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAA6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=\n-----END PUBLIC KEY-----\n","rotationWitnessDigest":null,"status":"active","validFromTranscriptDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","validUntilTranscriptDigest":null}],"lineage":{"branchLineageProofRef":{"byteSize":186,"contentId":"sha256:41ae3184bcffd6774bf570098adaca9c5a3ccd0af4ce55773d6465704eff166c","digest":"41ae3184bcffd6774bf570098adaca9c5a3ccd0af4ce55773d6465704eff166c","kind":"lineage-proof","schemaRef":null},"branchSequence":1,"databaseInstanceId":"db-baseline-001","incarnationId":"inc-baseline-001","parentChainHeadDigest":null,"snapshotId":"snapshot-baseline-001","upstreamSnapshotRef":{"byteSize":138,"contentId":"sha256:db626ec47f13179baa26ba1697dc3ae33b9c05cfc0f915b67111c80095d4a679","digest":"db626ec47f13179baa26ba1697dc3ae33b9c05cfc0f915b67111c80095d4a679"}},"ownerDecisionRefs":[],"policyRefs":{"artifactRootPolicy":null,"custodyPolicy":null,"retentionEncryptionDestructionPolicy":null,"witnessDeviationPolicy":null},"previousCatalogDigest":null,"schemaVersion":"kasir-sendiri.signing-key-custody-catalog.v2","signature":{"algorithm":"Ed25519","canonicalPayloadHash":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","domainLabel":"kasir-sendiri/signing-trust-custody/key-custody-catalog/v2","keyEpochId":"epoch-baseline-001","protectedMetadataDigest":"fad7f5b7020e2009486735a3acaaf839fffc165be4608cb27a2519050ea3b62f","publicKeyFingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5","signatureBase64":"Vdkkr+77TRTH7xy2MZXv8zlkyDyqO5aPN35wUEH9U/ODZN3OB4pZXtC5CCuVhOyakJ2//C4SSG1qhf0d3VLHAg==","signedAtUtcMicros":1767225608000000,"signerIdentityAssertionDigest":null,"signerLabel":"baseline-signer","signingTranscriptRef":{"transcriptDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","transcriptId":"transcript-baseline-001","transcriptRef":{"byteSize":2829,"contentId":"sha256:2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","digest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06"}},"trustedFingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5"}}
+```
+
+```text
+canonicalBytesLength=3367
+canonicalBytesSha256=85f7cab41294bdec33de6efdef621df7d8e604ccb536b447f57e65fe68ac9828
+terminalDigestField=catalogDigest
+terminalDigestValue=37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768
+```
+
+##### XG25-BASELINE-BASELINE-ARTIFACT-PAYLOAD
+
+```json
+{"catalogDigest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","schemaVersion":"kasir-sendiri.fixture-baseline-artifact-payload.v1","transcriptDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06"}
+```
+
+```text
+canonicalBytesLength=239
+canonicalBytesSha256=a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4
+```
+
+##### XG25-BASELINE-SCAN-ATTESTATION
+
+```json
+{"attestationDigest":"53370528316876c7b4ac30eaaca90bee7a9835de0f3b17352d1a663099ec80a8","attestationId":"scan-attestation-baseline-001","attestedAtUtcMicros":1767225605000000,"consumerIntakeRef":null,"scan":{"canaryNegativeDrillRef":{"byteSize":92,"contentId":"sha256:7b154decaf2654b6092f06389b92653cc9844f97443e4a455164fb892587b5db","digest":"7b154decaf2654b6092f06389b92653cc9844f97443e4a455164fb892587b5db","kind":"negative-drill-canary","schemaRef":null},"coverageClosureDigest":"81676a060e3bfaba2c4647f4375f3f41e42f79a263ebd656da141d5ae88af65e","negativeControlRef":{"byteSize":98,"contentId":"sha256:e4d7743b278797cbabed2ffea87a048990488a47dca502c5bd9bbb5ecde93624","digest":"e4d7743b278797cbabed2ffea87a048990488a47dca502c5bd9bbb5ecde93624","kind":"negative-control","schemaRef":null},"positiveControlRef":{"byteSize":98,"contentId":"sha256:31cc77e112c6395ecf0eb7e054d49d96f14da22d3226c829aeb416c6587e3f22","digest":"31cc77e112c6395ecf0eb7e054d49d96f14da22d3226c829aeb416c6587e3f22","kind":"positive-control","schemaRef":null},"result":"pass","ruleSetRef":{"byteSize":99,"contentId":"sha256:bf45fa468da05344dec6f553a5a864de1d73e06b4b3ac5075e06b09498e8c2d0","digest":"bf45fa468da05344dec6f553a5a864de1d73e06b4b3ac5075e06b09498e8c2d0","kind":"scanner-ruleset","schemaRef":null},"scannedAtUtcMicros":1767225604000000,"scannedRefs":[{"byteSize":2829,"contentId":"sha256:2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","digest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06"},{"byteSize":2215,"contentId":"sha256:37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","digest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768"},{"byteSize":239,"contentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","digest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4"}],"scanner":"xg25-baseline-scanner","scannerImplementationRef":{"byteSize":103,"contentId":"sha256:7655769c26c8bea732b703d8efbd1c52d6e90be34a4665de3bba8f1b06386714","digest":"7655769c26c8bea732b703d8efbd1c52d6e90be34a4665de3bba8f1b06386714","kind":"scanner-implementation","schemaRef":null},"scannerVersion":"baseline"},"schemaVersion":"kasir-sendiri.scan-attestation.v1","subjectKind":"native-evidence","subjectRef":{"byteSize":239,"contentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","digest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4"}}
+```
+
+```text
+canonicalBytesLength=2470
+canonicalBytesSha256=1e4151cfaa1c08c75451f68a61f947c2c486785475e3c0a717dbbbff198551d9
+terminalDigestField=attestationDigest
+terminalDigestValue=53370528316876c7b4ac30eaaca90bee7a9835de0f3b17352d1a663099ec80a8
+```
+
+##### XG25-BASELINE-RESTORE-POLICY
+
+```json
+{"restoreWindowMinutes":60,"schemaVersion":"kasir-sendiri.fixture-restore-policy.v1"}
+```
+
+```text
+canonicalBytesLength=85
+canonicalBytesSha256=d64b8318388f4e6c9d5d943bd7c40412d02e145d1af3e3416dbe54d95673fe72
+```
+
+##### XG25-BASELINE-WRITE-OUTCOME
+
+```json
+{"acknowledgedCopyIds":["copy-offsite-a","copy-offsite-b"],"artifactContentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","failedCopyIds":[],"schemaVersion":"kasir-sendiri.fixture-write-outcome.v1","writeQuorum":2}
+```
+
+```text
+canonicalBytesLength=245
+canonicalBytesSha256=0799d0fcf756bbd96c6ad5a2b85756999f9508e006952adf1d5548a096b8de1d
+```
+
+##### XG25-BASELINE-INDEPENDENCE-PROOF-A
+
+```json
+{"copyId":"copy-offsite-a","replicaDomain":"offsite-a","schemaVersion":"kasir-sendiri.fixture-independence-proof.v1"}
+```
+
+```text
+canonicalBytesLength=117
+canonicalBytesSha256=f4205203e625e3dc1a8108ed4473e1f8d77ebc69b8b9dff6c5aef40287a4db0a
+```
+
+##### XG25-BASELINE-INDEPENDENCE-PROOF-B
+
+```json
+{"copyId":"copy-offsite-b","replicaDomain":"offsite-b","schemaVersion":"kasir-sendiri.fixture-independence-proof.v1"}
+```
+
+```text
+canonicalBytesLength=117
+canonicalBytesSha256=a7da9aca8ef4899f4d67ea5ff8509299b85c1e7998cf12efecf27a293ab592e8
+```
+
+##### XG25-BASELINE-REPLICATION-QUORUM
+
+```json
+{"artifactContentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","availabilityBoundary":"availability-valid","copies":[{"artifactContentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","copyId":"copy-offsite-a","copyState":"AVAILABLE","independenceClass":"offsite","independenceProofRef":{"byteSize":117,"contentId":"sha256:f4205203e625e3dc1a8108ed4473e1f8d77ebc69b8b9dff6c5aef40287a4db0a","digest":"f4205203e625e3dc1a8108ed4473e1f8d77ebc69b8b9dff6c5aef40287a4db0a","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"0799d0fcf756bbd96c6ad5a2b85756999f9508e006952adf1d5548a096b8de1d","repairState":"not-required","replicaDomain":"offsite-a","verification":{"byteCount":239,"method":"full-hash","methodVersion":"baseline","nativeEvidenceRefs":[{"byteSize":239,"contentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","digest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4"}],"recomputedContentDigest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","result":"pass","verifiedAtUtcMicros":1767225605900000}},{"artifactContentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","copyId":"copy-offsite-b","copyState":"AVAILABLE","independenceClass":"offsite","independenceProofRef":{"byteSize":117,"contentId":"sha256:a7da9aca8ef4899f4d67ea5ff8509299b85c1e7998cf12efecf27a293ab592e8","digest":"a7da9aca8ef4899f4d67ea5ff8509299b85c1e7998cf12efecf27a293ab592e8","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"0799d0fcf756bbd96c6ad5a2b85756999f9508e006952adf1d5548a096b8de1d","repairState":"not-required","replicaDomain":"offsite-b","verification":{"byteCount":239,"method":"full-hash","methodVersion":"baseline","nativeEvidenceRefs":[{"byteSize":239,"contentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","digest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4"}],"recomputedContentDigest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","result":"pass","verifiedAtUtcMicros":1767225605950000}}],"degradedSinceUtcMicros":null,"evaluatedAtUtcMicros":1767225606000000,"maxVerificationAgeMicros":60000000,"policyRef":{"byteSize":85,"contentId":"sha256:d64b8318388f4e6c9d5d943bd7c40412d02e145d1af3e3416dbe54d95673fe72","digest":"d64b8318388f4e6c9d5d943bd7c40412d02e145d1af3e3416dbe54d95673fe72"},"quorumState":"AVAILABLE","repairRequiredByUtcMicros":null,"requiredIndependentCopies":2,"restoreWindowMinutes":60,"verifiedIndependentCopyCount":2,"writeOutcomeProofRef":{"byteSize":245,"contentId":"sha256:0799d0fcf756bbd96c6ad5a2b85756999f9508e006952adf1d5548a096b8de1d","digest":"0799d0fcf756bbd96c6ad5a2b85756999f9508e006952adf1d5548a096b8de1d","kind":"write-outcome","schemaRef":null},"writeQuorum":2}
+```
+
+```text
+canonicalBytesLength=2858
+canonicalBytesSha256=c524ddb31cfb03a2fd819789f2a5646db267c30ef2e194137e56e348b318e2a7
+```
+
+##### XG25-BASELINE-CHECKPOINT-CUSTODY-PROOF
+
+```json
+{"proofId":"checkpoint-proof-baseline-001","readerLabel":"baseline-reader","schemaVersion":"kasir-sendiri.fixture-checkpoint-custody-proof.v1"}
+```
+
+```text
+canonicalBytesLength=143
+canonicalBytesSha256=fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad
+```
+
+##### XG25-BASELINE-CHAIN-HEAD-CHECKPOINT
+
+```json
+{"branchSequence":1,"checkpointId":"checkpoint-baseline-001","custodyProof":{"custodyAttestationRef":{"byteSize":143,"contentId":"sha256:fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad","digest":"fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad","kind":"checkpoint-custody-proof","schemaRef":null},"independentReadPathClass":"offsite-read-only","offsiteAssertionDigest":"fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad","proofId":"checkpoint-proof-baseline-001","readAtUtcMicros":1767225606100000,"readerLabel":"baseline-reader","sourceClass":"offsite-catalog","writeProtectedAssertionDigest":"fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad"},"environment":"fixture","exportedAtUtcMicros":1767225606100000,"heads":[{"branchSequence":1,"chainHeadDigest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","environment":"fixture","incarnationId":"inc-baseline-001","installationId":"install-baseline-001","ledgerId":"key-custody-catalog","ledgerKind":"catalog","throughSequence":1,"tipObjectDigest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768"},{"branchSequence":1,"chainHeadDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","environment":"fixture","incarnationId":"inc-baseline-001","installationId":"install-baseline-001","ledgerId":"key-ceremony-transcript","ledgerKind":"transcript","throughSequence":1,"tipObjectDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06"}],"incarnationId":"inc-baseline-001","installationId":"install-baseline-001","schemaVersion":"kasir-sendiri.signing-trust-chain-head-checkpoint.v2"}
+```
+
+```text
+canonicalBytesLength=1669
+canonicalBytesSha256=e33096f52ee696099383fa00b26866b250afbb44310d9decf1c248c2cff3db3c
+```
+
+##### XG25-BASELINE-VERIFICATION-REPORT
+
+```json
+{"branchSequence":1,"catalogChainHead":{"branchSequence":1,"checkpointCustodyProofRef":{"byteSize":143,"contentId":"sha256:fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad","digest":"fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad","kind":"checkpoint-custody-proof","schemaRef":null},"environment":"fixture","externalChainHeadDigest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","externalThroughSequence":1,"externalTipObjectDigest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","incarnationId":"inc-baseline-001","installationId":"install-baseline-001","ledgerId":"key-custody-catalog","ledgerKind":"catalog","observedAtUtcMicros":1767225606200000,"presentedChainHeadDigest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","presentedThroughSequence":1,"presentedTipObjectDigest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","sourceClass":"offsite-catalog","sourceRef":{"byteSize":1669,"contentId":"sha256:e33096f52ee696099383fa00b26866b250afbb44310d9decf1c248c2cff3db3c","digest":"e33096f52ee696099383fa00b26866b250afbb44310d9decf1c248c2cff3db3c"}},"checks":[{"applicabilityProof":null,"checkId":"canonical-schema","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"digest-binding","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"trust-source","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"fingerprint","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"epoch-validity","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"epoch-monotonicity","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"environment","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"witness","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"owner-decision","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"catalog-chain","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"custody-chain","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"artifact-content","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"native-evidence","evidenceRef":null,"failureCode":null,"result":"pass","severity":"major"},{"applicabilityProof":null,"checkId":"policy","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"negative-drill","evidenceRef":null,"failureCode":null,"result":"pass","severity":"major"},{"applicabilityProof":null,"checkId":"secret-scan","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"domain-signature","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"},{"applicabilityProof":null,"checkId":"replication-quorum","evidenceRef":null,"failureCode":null,"result":"pass","severity":"critical"}],"completedAtUtcMicros":1767225607000000,"custodyCatalogRef":{"catalogDigest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","catalogRef":{"byteSize":2215,"contentId":"sha256:37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","digest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768"},"catalogSequence":1},"custodyChainHeads":[],"environment":"fixture","failureReasons":[],"historicalPrefixProofs":[],"incarnationId":"inc-baseline-001","installationId":"install-baseline-001","lineage":{"branchLineageProofRef":{"byteSize":186,"contentId":"sha256:41ae3184bcffd6774bf570098adaca9c5a3ccd0af4ce55773d6465704eff166c","digest":"41ae3184bcffd6774bf570098adaca9c5a3ccd0af4ce55773d6465704eff166c","kind":"lineage-proof","schemaRef":null},"branchSequence":1,"databaseInstanceId":"db-baseline-001","incarnationId":"inc-baseline-001","parentChainHeadDigest":null,"snapshotId":"snapshot-baseline-001","upstreamSnapshotRef":{"byteSize":138,"contentId":"sha256:db626ec47f13179baa26ba1697dc3ae33b9c05cfc0f915b67111c80095d4a679","digest":"db626ec47f13179baa26ba1697dc3ae33b9c05cfc0f915b67111c80095d4a679"}},"negativeDrillRefs":[{"byteSize":92,"contentId":"sha256:7b154decaf2654b6092f06389b92653cc9844f97443e4a455164fb892587b5db","digest":"7b154decaf2654b6092f06389b92653cc9844f97443e4a455164fb892587b5db","kind":"negative-drill-canary","schemaRef":null}],"outcome":"pass","replicationQuorums":[{"artifactContentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","availabilityBoundary":"availability-valid","copies":[{"artifactContentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","copyId":"copy-offsite-a","copyState":"AVAILABLE","independenceClass":"offsite","independenceProofRef":{"byteSize":117,"contentId":"sha256:f4205203e625e3dc1a8108ed4473e1f8d77ebc69b8b9dff6c5aef40287a4db0a","digest":"f4205203e625e3dc1a8108ed4473e1f8d77ebc69b8b9dff6c5aef40287a4db0a","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"0799d0fcf756bbd96c6ad5a2b85756999f9508e006952adf1d5548a096b8de1d","repairState":"not-required","replicaDomain":"offsite-a","verification":{"byteCount":239,"method":"full-hash","methodVersion":"baseline","nativeEvidenceRefs":[{"byteSize":239,"contentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","digest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4"}],"recomputedContentDigest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","result":"pass","verifiedAtUtcMicros":1767225605900000}},{"artifactContentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","copyId":"copy-offsite-b","copyState":"AVAILABLE","independenceClass":"offsite","independenceProofRef":{"byteSize":117,"contentId":"sha256:a7da9aca8ef4899f4d67ea5ff8509299b85c1e7998cf12efecf27a293ab592e8","digest":"a7da9aca8ef4899f4d67ea5ff8509299b85c1e7998cf12efecf27a293ab592e8","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"0799d0fcf756bbd96c6ad5a2b85756999f9508e006952adf1d5548a096b8de1d","repairState":"not-required","replicaDomain":"offsite-b","verification":{"byteCount":239,"method":"full-hash","methodVersion":"baseline","nativeEvidenceRefs":[{"byteSize":239,"contentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","digest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4"}],"recomputedContentDigest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","result":"pass","verifiedAtUtcMicros":1767225605950000}}],"degradedSinceUtcMicros":null,"evaluatedAtUtcMicros":1767225606000000,"maxVerificationAgeMicros":60000000,"policyRef":{"byteSize":85,"contentId":"sha256:d64b8318388f4e6c9d5d943bd7c40412d02e145d1af3e3416dbe54d95673fe72","digest":"d64b8318388f4e6c9d5d943bd7c40412d02e145d1af3e3416dbe54d95673fe72"},"quorumState":"AVAILABLE","repairRequiredByUtcMicros":null,"requiredIndependentCopies":2,"restoreWindowMinutes":60,"verifiedIndependentCopyCount":2,"writeOutcomeProofRef":{"byteSize":245,"contentId":"sha256:0799d0fcf756bbd96c6ad5a2b85756999f9508e006952adf1d5548a096b8de1d","digest":"0799d0fcf756bbd96c6ad5a2b85756999f9508e006952adf1d5548a096b8de1d","kind":"write-outcome","schemaRef":null},"writeQuorum":2}],"reportDigest":"757d2e6f8728920ccc337cdb1526639da7f9da7174c9aebecab5304f13478fca","reportId":"verification-baseline-001","scanAttestationRefs":[{"byteSize":2470,"contentId":"sha256:1e4151cfaa1c08c75451f68a61f947c2c486785475e3c0a717dbbbff198551d9","digest":"1e4151cfaa1c08c75451f68a61f947c2c486785475e3c0a717dbbbff198551d9","kind":"scan-attestation","schemaRef":null}],"schemaVersion":"kasir-sendiri.signing-trust-verification-report.v2","secretScan":{"canaryNegativeDrillRef":{"byteSize":92,"contentId":"sha256:7b154decaf2654b6092f06389b92653cc9844f97443e4a455164fb892587b5db","digest":"7b154decaf2654b6092f06389b92653cc9844f97443e4a455164fb892587b5db","kind":"negative-drill-canary","schemaRef":null},"coverageClosureDigest":"81676a060e3bfaba2c4647f4375f3f41e42f79a263ebd656da141d5ae88af65e","negativeControlRef":{"byteSize":98,"contentId":"sha256:e4d7743b278797cbabed2ffea87a048990488a47dca502c5bd9bbb5ecde93624","digest":"e4d7743b278797cbabed2ffea87a048990488a47dca502c5bd9bbb5ecde93624","kind":"negative-control","schemaRef":null},"positiveControlRef":{"byteSize":98,"contentId":"sha256:31cc77e112c6395ecf0eb7e054d49d96f14da22d3226c829aeb416c6587e3f22","digest":"31cc77e112c6395ecf0eb7e054d49d96f14da22d3226c829aeb416c6587e3f22","kind":"positive-control","schemaRef":null},"result":"pass","ruleSetRef":{"byteSize":99,"contentId":"sha256:bf45fa468da05344dec6f553a5a864de1d73e06b4b3ac5075e06b09498e8c2d0","digest":"bf45fa468da05344dec6f553a5a864de1d73e06b4b3ac5075e06b09498e8c2d0","kind":"scanner-ruleset","schemaRef":null},"scannedAtUtcMicros":1767225604000000,"scannedRefs":[{"byteSize":2829,"contentId":"sha256:2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","digest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06"},{"byteSize":2215,"contentId":"sha256:37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768","digest":"37688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768"},{"byteSize":239,"contentId":"sha256:a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4","digest":"a902c767107bef28e4ff033270dbc8cc839e6dad7a14036a2ebe72cda0f1a4f4"}],"scanner":"xg25-baseline-scanner","scannerImplementationRef":{"byteSize":103,"contentId":"sha256:7655769c26c8bea732b703d8efbd1c52d6e90be34a4665de3bba8f1b06386714","digest":"7655769c26c8bea732b703d8efbd1c52d6e90be34a4665de3bba8f1b06386714","kind":"scanner-implementation","schemaRef":null},"scannerVersion":"baseline"},"signature":{"algorithm":"Ed25519","canonicalPayloadHash":"757d2e6f8728920ccc337cdb1526639da7f9da7174c9aebecab5304f13478fca","domainLabel":"kasir-sendiri/signing-trust-custody/verification-report/v2","keyEpochId":"epoch-baseline-001","protectedMetadataDigest":"eaed2c2ebd10c430389875318dea46bea87c0b9b6c91d7cc88b0c7f72190cc00","publicKeyFingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5","signatureBase64":"jYUsvuxhKwycXxiuQm2Id9+ftvQgsw37OuJk1YKzXpC7oezAZWG0XXAIspVrZU7TiMXXBFi1yy3Nj4ppTeRlCg==","signedAtUtcMicros":1767225608000000,"signerIdentityAssertionDigest":null,"signerLabel":"baseline-signer","signingTranscriptRef":{"transcriptDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","transcriptId":"transcript-baseline-001","transcriptRef":{"byteSize":2829,"contentId":"sha256:2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","digest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06"}},"trustedFingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5"},"startedAtUtcMicros":1767225606000000,"subject":{"copyLabel":null,"keyEpochId":"epoch-baseline-001","kind":"signing-key","publicKeyFingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5"},"transcriptChainHead":{"branchSequence":1,"checkpointCustodyProofRef":{"byteSize":143,"contentId":"sha256:fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad","digest":"fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad","kind":"checkpoint-custody-proof","schemaRef":null},"environment":"fixture","externalChainHeadDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","externalThroughSequence":1,"externalTipObjectDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","incarnationId":"inc-baseline-001","installationId":"install-baseline-001","ledgerId":"key-ceremony-transcript","ledgerKind":"transcript","observedAtUtcMicros":1767225606200000,"presentedChainHeadDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","presentedThroughSequence":1,"presentedTipObjectDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","sourceClass":"offsite-catalog","sourceRef":{"byteSize":1669,"contentId":"sha256:e33096f52ee696099383fa00b26866b250afbb44310d9decf1c248c2cff3db3c","digest":"e33096f52ee696099383fa00b26866b250afbb44310d9decf1c248c2cff3db3c"}},"trustBundleDigest":null,"trustedFingerprintSource":{"captureWitnessDigest":"2dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06","capturedAtUtcMicros":1767225602000000,"fingerprint":"a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5","keyEpochId":"epoch-baseline-001","ownerDecisionDigest":null,"sourceClass":"owner-controlled-custody-record"},"verificationMode":"fixture-only","verifier":{"actorLabel":"baseline-verifier","hostClass":"fixture-host","implementationLabel":"xg25-baseline-verifier","implementationVersion":"baseline","independenceClass":"separate-operator"}}
+```
+
+```text
+canonicalBytesLength=13284
+canonicalBytesSha256=9fba855f0911c798cbe62b3804658ea337a8e2b0d71148546780e4b21a0bbc97
+terminalDigestField=reportDigest
+terminalDigestValue=757d2e6f8728920ccc337cdb1526639da7f9da7174c9aebecab5304f13478fca
+```
+
+```text
+transcriptSignaturePreimageHex=6b617369722d73656e646972692f7369676e696e672d74727573742d637573746f64792f6b65792d636572656d6f6e792d7472616e7363726970742f7632002dbe0b37fdab08eb5d4ada1e246f6b73044f2643ae3c15143673a94c9b924e06888734259c9c9874ad6acc7a5f2e7d36b5e0cc9e8264504ab6398190586af992
+catalogSignaturePreimageHex=6b617369722d73656e646972692f7369676e696e672d74727573742d637573746f64792f6b65792d637573746f64792d636174616c6f672f76320037688bab9fda332a9572cb2b051d7344c3dfcb1e489e563e68b5f318acda2768fad7f5b7020e2009486735a3acaaf839fffc165be4608cb27a2519050ea3b62f
+verificationReportSignaturePreimageHex=6b617369722d73656e646972692f7369676e696e672d74727573742d637573746f64792f766572696669636174696f6e2d7265706f72742f763200757d2e6f8728920ccc337cdb1526639da7f9da7174c9aebecab5304f13478fcaeaed2c2ebd10c430389875318dea46bea87c0b9b6c91d7cc88b0c7f72190cc00
+```
+
 ### 5.3 Domain separation signature
 
 Setiap signature operational baru memakai preimage:

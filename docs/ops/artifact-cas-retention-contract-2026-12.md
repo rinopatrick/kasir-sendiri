@@ -2487,6 +2487,21 @@ Byte-layout normative exact: pseudocode di atas adalah grammar, bukan literal wh
 
 Canonical object digest tidak ditambahkan sebagai self-referential field pada `artifact-cas-dependency-status.v1`; digest object runtime adalah digest canonical bytes artifact yang disimpan pada envelope/objectRef storage, bukan field dalam object itu sendiri. Embedded documentation vector hanya membuktikan closure digest, bukan artifact storage digest.
 
+R5/R6 validation-vector foundation exact. Canonical valid input `C` adalah byte sequence yang dibangkitkan strictly oleh byte grammar di atas dari embedded dependency object; expected digest `C` adalah embedded `transitiveClosureDigest`. Negative input didefinisikan sebagai byte mutation exact dari `C`, bukan prose layout:
+
+| vector | exact mutation dari `C` | expected result |
+|---|---|---|
+| `ND-DIG-BLANK-001` | insert one LF immediately after header | sha256 `5c7871d8ccdbfb474c0edcca6658840d2756ad6992a33a2620b0d2d3f7c036d9` (length `648`), must mismatch valid digest |
+| `ND-DIG-NOFINALNL-001` | remove final LF byte | sha256 `c1afabe7c3ad16f4b9564b52a1a03ade0f29b5690bf168e5972e3f575f963de6` (length `646`), must mismatch valid digest |
+| `ND-DIG-CRLF-001` | replace every LF with CRLF | sha256 `518d8bd1c15bff8fee37ecf22ed201d1e1a963dcc951cc2977492f168467eef3` (length `708`), must mismatch valid digest |
+| `ND-DIG-ORDER-001` | swap first two complete dependency entry records before concatenation | sha256 `8d77673a56e8d7447410701937a286328cc7664e55611f380eb3a130068ec3b1` (length `618`), must mismatch valid digest |
+| `ND-CJSON-KEYCASE-001` | canonical JSON object key `schema` diganti `Schema` sebelum canonicalization | reject `CANONICAL_JSON_KEY_CASE_INVALID`; no digest |
+| `ND-CJSON-ORDER-001` | dua sibling object keys ditulis tidak UTF-16 sorted | reject `CANONICAL_JSON_KEY_ORDER_INVALID`; no digest |
+| `ND-CJSON-WS-001` | insignificant whitespace ditambahkan pada canonical JSON bytes | reject `CANONICAL_JSON_INSIGNIFICANT_WHITESPACE`; no digest |
+| `ND-CJSON-NL-001` | trailing newline ditambahkan pada canonical single-object bytes | reject `CANONICAL_JSON_TRAILING_NEWLINE`; no digest |
+
+Digest values di atas dihitung atas mutated bytes persis; valid validator tidak pernah menyamakan mereka dengan digest `C`.
+
 Namespace/closure semantics exact: closure graph hanya berisi `DEP-*` entries. `upstreamRequirementIds[]` dan `sourceFindings[]` adalah provenance/evidence obligations yang dimiliki oleh dependency entry tersebut; mereka tidak membentuk recursive node tambahan. Requirement upstream dianggap `SATISFIED` untuk satu dependency hanya bila dependency owner-nya `CLOSED` dengan proof artifacts yang coverage-nya menyebut requirement id itu; selain itu `BLOCKED`. Karena semua proof coverage refs tetap object refs typed, tidak ada evaluasi prose. `sourceFindings[]` encoding exact adalah id individual uppercase/lowercase stable token; range notation seperti `WS04-B1..B10` dilarang dalam machine object dan harus sudah diexpand sebelum serialization.
 
 Algorithm validation: duplicate dependency id invalid; duplicate id dalam satu array invalid; unsorted array dinormalisasi hanya untuk digest setelah object shape validation, tetapi artifact serialization wajib sudah sorted; id `DEP-*` yang hilang dari entries invalid; requirement upstream non-`DEP-*` tidak dianggap hilang tetapi tetap masuk digest. Digest output lowercase hex64. Embedded golden vector di section G mempunyai expected digest exact `2e1ab8dbfa3091d0efb3df2dd1280ac2eff0c33d4d1b5746c16f813b9b502117`; validator yang menghasilkan nilai lain untuk object itu invalid.

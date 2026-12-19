@@ -21,6 +21,8 @@ R10 substantive correction: (1) R9-01 artifactRole machine model direkonsiliasi 
 
 R11 correction (empat blocker medium review round-10): (1) R10-01 — blockingDependencies/stateEvidenceRefs/movingLanePostPinStatesAtRefresh direkonsiliasi byte-consisten dengan integrated reviews at-pin (CAS r2..r6, WS-04 r2..r7, trust r13); window-movement note dikoreksi exact membedakan whitespace cleanup vs absolute-path sanitization vs point-fixture updates; recurrence kelas R6-06 ditutup struktural, posture fail-closed dipertahankan. (2) R10-02 — canonical review ws03-r9 + ws03-r10 masuk evidence manifest dengan correctionInputCompletenessRule explicit (manifest 72 dokumen). (3) R10-03 — residual example r8 pada revalidation schema dikoreksi current-exact. (4) R10-04 — companion addendum ada di reconciliation/self-review docs. Tidak ada bagian R11 yang membuka Lane 28 atau production GO.
 
+R12/R13 corrections: R12 menutup R11-01/02/03 (paths exact, completeness r4, provenance properties). R13 STRUKTURAL: (a) correctionInputCompletenessRule v2 GENERATIVE — mechanical ls-tree enumeration invariant, omission = digest-visible invalidation; (b) point-in-time-semantics.v1 declared doctrine — moving-lane states byte-bound at-pin, staleness post-pin bukan defect, defect hanya fakta-salah-at-pin atau internal inconsistency; instance fixes note/round-8/r11-review diterapkan. Lane 28 tetap hard-blocked, bukan production GO.
+
 ## 0A. Provenance pin, dependency manifest, dan invalidation machine contract
 
 Registry R5 memisahkan tiga hal yang pada R4 tercampur:
@@ -40,7 +42,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "bac54d8b03d761f3858cb5842ad52af2242c9b29",
+    "integrationCommit": "2224b502615fcd0ffb0bc0af94dad98ff78bb79a",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes",
     "refreshNote": "r12 refresh: pin advanced bertahap mengikuti keeper tip (9fcfeab -> 9180503 -> bac54d8b03d761f3858cb5842ad52af2242c9b29) dengan loop gate atomic re-read at execution. Window terkini berisi ledger movement + review integrations baru; seluruh digest recomputed byte-exact. Catatan koreksi R11-03: refreshNote sebelumnya stale (menyatakan window f0c7d9c -> 7f7e1c8 conveyor-only dari era r9) — refreshNote sekarang dinyatakan selalu merujuk integrationCommit current pada field yang sama dan wajib ditulis ulang setiap pin refresh."
@@ -800,10 +802,30 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
           "path": "docs/reviews/ws04-remediation-r8-independent-review-2026-12.md",
           "blobSha256": "67d9f1bbba8a819e6971418d6f31fe7cf11d840e096f48cc65256b7b90178bfa",
           "role": "integrated independent review WS-04 round-8 — moving-lane evidence at pin; rows ws04-rehearsal-exact-artifacts tetap explicitly blocked"
+        },
+        {
+          "path": "docs/reviews/artifact-cas-round7-independent-review-2026-12.md",
+          "blobSha256": "caf3222949e603b44fad24646779f2d5f330320be7fbda4b5fb0f400b6930140",
+          "role": "integrated independent review — correction-input/moving-lane evidence at pin per completeness.v2 generative enumeration"
+        },
+        {
+          "path": "docs/reviews/trust-custody-round14-independent-review-2026-12.md",
+          "blobSha256": "46881518e84290159d4ee84bbed299a113d5276c4e7146652f0fa84532727fe3",
+          "role": "integrated independent review — correction-input/moving-lane evidence at pin per completeness.v2 generative enumeration"
+        },
+        {
+          "path": "docs/reviews/ws03-r11-independent-review-2026-12.md",
+          "blobSha256": "7a674d30470a2aef434b03fdf96c8cb02116cc183038c1b3157e2eb0f22d1160",
+          "role": "integrated independent review — correction-input/moving-lane evidence at pin per completeness.v2 generative enumeration"
+        },
+        {
+          "path": "docs/reviews/ws03-r12-independent-review-2026-12.md",
+          "blobSha256": "1ffa183cb3a08092073c3e48d9a889672c00500f17309850caa7fa3c458223fc",
+          "role": "integrated independent review — correction-input/moving-lane evidence at pin per completeness.v2 generative enumeration"
         }
       ],
       "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored",
-      "correctionInputCompletenessRule": "correction-input-completeness.v1: setiap independent review terintegrasi atas lane registry ini yang menjadi correction input suatu revision WAJIB masuk dependency group ini dengan role correction-input exact; self-exemption hanya berlaku untuk review atas exact candidate revision yang sama (belum ada saat authoring), tidak untuk review atas candidate sebelumnya yang mendrive correction. Rule ini menutup kelas defect R10-02 secara struktural: completeness pola ini berlaku uniform untuk R5/R6/R9/R10 dan seterusnya."
+      "correctionInputCompletenessRule": "correction-input-completeness.v2 GENERATIVE: pada authoring revision N, validator WAJIB mechanically enumerate seluruh docs/reviews/ws03-r*-independent-review-*.md yang ada sebagai blob pada pinned integration commit (git ls-tree); setiap path hasil enumerasi WAJIB ada dalam dependency group ini dengan role correction-input exact — omission apapun adalah digest-visible inconsistency yang menginvalidasi currency block. Procedure exact: (1) ls-tree reviews at pin; (2) diff terhadap manifest entries; (3) set difference harus empty; (4) rule yang sama berlaku untuk moving-lane review evidence (ws04-remediation-r*, artifact-cas-*, trust-custody-*) — setiap integrated independent review atas lane yang rows-nya dicakup registry wajib ada. Rule ini menutup kelas defect R10-02/R11-02 secara generatif: completeness bukan lagi tambal-per-instance tetapi mechanical invariant yang dapat diverifikasi reviewer independent tanpa prose judgement."
     }
   ],
   "contextScopes": [
@@ -1834,15 +1856,16 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "postPinObservations": {
     "role": "informational-only-non-normative",
-    "note": "post-pin observations pada pin 9180503: owner decisions 1b/2a/3a dieksekusi — merge ke main selesai di d3b002e sebagai draft non-authoritative (BUKAN production GO, BUKAN implementation authorization; conveyor remediation berlanjut). Window movement 9fcfeab..a41f1fc: empat review additions (artifact-cas-round6, trust-custody-round13, ws03-r10, ws04-remediation-r7) + ledger; nol dependency documents berganti digest dalam window ini. Koreksi window note round-10 (R10-01): pergerakan 7 dependency documents pada window sebelumnya dibedakan exact — 4 documents whitespace-only trailing-space cleanup; 3 documents sanitasi absolute path lokal (federated-bridge-amendments-r3, migration-test-contract-coverage, signing-trust-custody-r1, owner decision 1b cleanup 8cac673); point-fixture updates berada pada file ops/ di luar manifest. Semua moving lanes tetap fail-closed; tidak ada fake-normalize.",
+    "note": "post-pin observations pada pin 2224b50: semua moving lanes tetap fail-closed per doctrine point-in-time-semantics.v1. trust: round-13 review integrated NEEDS-CHANGES, correction berlanjut. WS-04: round-8 review integrated at pin NEEDS-CHANGES — rows tetap explicitly blocked. artifact-CAS: round-6 review integrated NEEDS-CHANGES — family tetap deferred-out-of-scope. owner: round-4 READY-INTEGRATE, rows tetap conditional-deferred. Tidak ada fake-normalize; states adalah fakta at-pin, bukan klaim masa depan.",
     "documents": [],
     "movingLanePostPinStatesAtRefresh": [
-      "trust-custody: round-13 independent review integrated at pin with verdict NEEDS-CHANGES (Ed25519 milestone independently acknowledged; residual hard defects open); trust correction continuing per keeper ledger at pin; rows remain conditional-deferred fail-closed",
-      "ws04-rehearsal: round-7 independent review integrated at pin with verdict NEEDS-CHANGES; round-8 correction in flight per keeper ledger at pin; rows remain explicitly blocked",
-      "artifact-cas: round-6 independent review integrated at pin with verdict NEEDS-CHANGES (6 mechanical blockers); round-7 correction in flight per keeper ledger at pin; family remains deferred-out-of-scope",
-      "owner-packet: round-4 review integrated at pin READY-INTEGRATE; no newer integrated review at pin; rows remain conditional-deferred fail-closed"
+      "trust-custody: round-13 independent review integrated at pin with verdict NEEDS-CHANGES (Ed25519 milestone acknowledged; residual hard defects open); correction continuing per keeper ledger at pin; rows remain conditional-deferred fail-closed",
+      "ws04-rehearsal: round-8 independent review integrated at pin with verdict NEEDS-CHANGES; rows remain explicitly blocked",
+      "artifact-cas: round-6 independent review integrated at pin with verdict NEEDS-CHANGES; family remains deferred-out-of-scope",
+      "owner-packet: round-4 review integrated at pin READY-INTEGRATE; rows remain conditional-deferred fail-closed"
     ],
-    "observationAt": "bac54d8b03d761f3858cb5842ad52af2242c9b29"
+    "observationAt": "2224b502615fcd0ffb0bc0af94dad98ff78bb79a",
+    "pointInTimeSemantics": "point-in-time-semantics.v1 DECLARED DOCTRINE: seluruh moving-lane states dalam currency block adalah fakta exact AT-PIN integrationCommit — validity scope-nya byte-bound pada pin itu, bukan klaim tentang keeper masa depan. Staleness terhadap keeper post-pin BUKAN contradiction maupun defect; ia konsekuensi desain pin-based provenance. Yang merupakan defect hanya: (1) fakta salah AT-PIN itu sendiri (misal menyatakan review in-flight padahal integrated pada pin yang sama), atau (2) internal inconsistency dalam satu block pada observationAt yang sama. Freshness selalu diverifikasi reviewer terhadap pin exact; final-refresh gate meminimalkan lag tetapi tidak pernah menjamin post-pin immutability. Doctrine ini eksplisit menggantikan pembacaan implicit apapun."
   },
   "dependencyManifestDigestSemantics": {
     "semanticsVersion": "dependency-digest-semantics.v1",

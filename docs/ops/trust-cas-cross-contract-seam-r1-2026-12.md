@@ -790,7 +790,7 @@ Validation exact:
 
 1. Resolve dan validate `casReplicationEvidenceRef` sebagai `artifact-cas-replication-evidence.v1`; `artifactRef.contentId` object itu harus equal `artifactIdentity.casArtifactContentId`. Untuk Lane-25 signed root object, field itu wajib storage digest, bukan trust root digest.
 2. Resolve `trustVerificationReportRef` melalui SEAM-1 dual-index resolution. Report harus valid menurut trust verification proper; binding tidak menggantikan signature/epoch/catalog validation.
-3. Report harus memiliki exactly one applicable `replicationQuorums[]` entry untuk `artifactIdentity.trustArtifactContentId`. Zero entry => `XCSEAM2_REPLICATION_COVERAGE_ABSENT`; duplicate applicable entry => hard invalid.
+3. Report harus memiliki exactly one applicable `replicationQuorums[]` entry untuk `artifactIdentity.trustArtifactContentId`. **Applicable-selection rule machine-exact (ROUND-10):** candidate set adalah semua entry `q` dengan `q.artifactContentId` byte-equal exact terhadap `artifactIdentity.trustArtifactContentId`; validator memilih satu-satunya candidate hanya bila cardinality set tepat `1`. Zero entry => `XCSEAM2_REPLICATION_COVERAGE_ABSENT`; cardinality `>1` => hard invalid. Tidak ada first-entry selection, lexicographic tie-break, newest/oldest selection, atau preference berdasarkan state/time.
 4. Scalar equality wajib setelah integer conversion: `casReplicationSummary.requiredQuorum == trustReplicationQuorum.requiredIndependentCopies` dan `casReplicationSummary.bytesAvailable == trustReplicationQuorum.verifiedIndependentCopyCount`. Mismatch => `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH`.
 5. Underlying evidence copy-list validity: duplicate `(replicaDomain,copyId)` pair dalam satu evidence object, atau copy-list underlying evidence melanggar invariant kontraknya sendiri, => `XCSEAM2_UNDERLYING_EVIDENCE_INVALID`. Multiple copies per domain dengan copyId berbeda adalah legal dan masing-masing mendapat row sendiri.
 6. Copy-set construction total union exact: `copyCorrespondence` wajib memuat exactly one row per distinct pair `(replicaDomain,copyId)` yang muncul pada **union** `copyStates[]` CAS evidence dan `copies[]` trust quorum — tidak boleh kurang, tidak boleh lebih, tidak boleh duplicate. Rows disortir by `(replicaDomainId,copyId)` ascending lexicographic byte order. Field-name mapping exact: `copyCorrespondence.replicaDomainId` harus equal string `copyStates[].replicaDomainId` pada CAS evidence **dan** equal string `copies[].replicaDomain` pada trust `replicationQuorum` (kedua kontrak memakai nama field berbeda untuk domain locator yang sama); `copyId` identical spelling pada kedua sisi. Tidak ada konsep "copy yang digunakan untuk quorum" sebagai subset pilihan — quantification selalu union total. Missing/extra/duplicate/unsorted row atau domain-string mismatch => `XCSEAM2_REPLICATION_COPY_MISMATCH`.
@@ -799,12 +799,14 @@ Validation exact:
 9. Both-positive rows: `correspondenceClass="POSITIVE_COUNTED"` wajib berpasangan dengan exact state pair `(AVAILABLE_COPY, AVAILABLE)`; state pair lain dengan both-positive flags adalah shape inconsistency `XCSEAM2_BINDING_SCHEMA_INVALID`. `casContentSha256` harus equal `artifactIdentity.casStorageObjectDigest`; `trustRecomputedContentDigest` harus equal `artifactIdentity.trustArtifactDigest`. Untuk `BYTE_IDENTICAL` kedua nilai equal; untuk `DUAL_LANE25_ROOT` perbedaan harus cocok dengan identity binding. Mismatch => `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH`.
 10. Non-positive state mapping total: untuk rows `NON_POSITIVE`, **setiap** kombinasi state non-positive kedua sisi adalah representable dan tidak dengan sendirinya menginvalidasi binding; states dicatat sebagai evidence apa adanya tanpa equivalence claim. Positive-countability adalah satu-satunya dimension yang dikomparasikan binding — freshness/independence/stale proofs tetap divalidasi trust-proper/CAS-proper. Hard contradiction input (misalnya CAS `staleMarker=FORKED`) sudah membuat aggregate CAS `FAIL_CLOSED` dan ditangani rule 13 non-claimable di bawah, bukan dengan silent tolerance pada copy level.
 11. Deterministic scalar recomputation authority exact (**ROUND-8 supersession**): `casDomainCount` dan `trustDomainCount` dihitung langsung dari **underlying evidence copies** memakai positive predicates exact — CAS dari `casEvidence.copyStates[]`, trust dari applicable quorum `copies[]` — dengan domain dedupe exact, bukan copy count. Rows `copyCorrespondence` adalah derived claims dan **tidak pernah menjadi source** untuk scalar truth; row-derived counts tidak boleh mendefinisikan/mengoverride recompute. Scalar authoritative recompute harus equal satu sama lain, equal `casReplicationSummary.bytesAvailable`, dan equal `trustReplicationQuorum.verifiedIndependentCopyCount`; mismatch => `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` sesuai first-match precedence section 3.3A. Row-derived count invariants hanya boleh dicek sebagai diagnostic consistency setelah underlying scalar validation dan setelah rows sendiri divalidasi pada copy-comparison rules; diagnostic itu tidak memindahkan outcome lebih awal dan tidak mengubah first-match authority. Rule ini mensupersede seluruh wording lama yang menghitung positive scalar dari rows.
+**ROUND-10 summary fidelity invariant exact.** Binding summaries bukan independent observations dan tidak boleh menjadi sumber truth baru. Setelah resolution, `binding.casReplicationSummary` adalah total mirrored projection dari resolved `casEvidence`: `artifactContentId == casEvidence.artifactRef.contentId`; `requiredQuorum`, `bytesAvailable`, `availabilityUnitState`, `trustInputAvailable`, `anchorAvailable`, dan `evaluatedAtUtcMicros` byte-equal exact; `compositeBlockers` deep-equal exact sebagai ordered array (tidak hanya set equality). `binding.trustReplicationQuorum` adalah total mirrored projection dari exactly-one applicable quorum entry hasil selection rule di atas: `artifactContentId` byte-equal exact; `requiredIndependentCopies`, `writeQuorum`, `verifiedIndependentCopyCount`, dan `evaluatedAtUtcMicros` equal sebagai integer u64 setelah canonical decimal conversion pada binding decimal strings; `quorumState` dan `availabilityBoundary` byte-equal exact. Pelanggaran salah satu conjunct => `XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH`. Scalar/artifact conjunct yang sudah tercakup rules 2/5 machine precedence tetap fire lebih awal dengan token spesifiknya; inclusion di sini mendefinisikan projection total, bukan outcome alternatif.
+
 12. Positive aggregate mapping exact: CAS `AVAILABLE` ↔ trust `AVAILABLE` dengan `availabilityBoundary="availability-valid"`; CAS `DEGRADED` ↔ trust `DEGRADED` dengan `availabilityBoundary="content-valid-degraded"`; CAS `UNAVAILABLE` ↔ trust `UNAVAILABLE` dengan `availabilityBoundary="unavailable"`; CAS `UNVERIFIED` tidak pernah menjadi trust availability positive. Pelanggaran mapping ini => `XCSEAM2_REPLICATION_STATE_MISMATCH`. Catatan semantic exact: CAS `DEGRADED` dapat timbul dari composite dependency blocker meskipun dua copy bytes ada; dalam case divergen seperti itu tidak ada binding positive valid — consumer fail-closed. Binding adalah evidence of exact correspondence, bukan mandate bahwa correspondence selalu ada.
 13. CAS `BLOCKED_UPSTREAM` atau `FAIL_CLOSED` adalah non-claimable state. Verification report tidak boleh memakai evidence itu untuk outcome `pass` availability/quorum; bila trust quorum entry tetap `AVAILABLE` atau positive `DEGRADED` berdasarkan evidence itu, outcome binding `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE`.
 14. `observationRelation` ordering exact: `CAS_INPUT_TO_TRUST` requires `cas.evaluatedAtUtcMicros <= trustQuorum.evaluatedAtUtcMicros`; `TRUST_INPUT_TO_CAS` requires reverse ordering; `INDEPENDENT_PARALLEL` membuat binding hanya corroboration, bukan causal proof input. Ordering violation => `XCSEAM2_REPLICATION_TIME_ORDER_INVALID`.
 15. Binding valid tidak berarti production availability/GO. Ia hanya membuktikan bahwa dua evidence streams menunjuk artifact/quorum/copy yang sama pada scope dan waktu yang dinyatakan.
 
-#### 3.3A Executable machine-byte golden vectors (v5, fixture-local replication-correspondence oracle dengan signature kriptografis nyata)
+#### 3.3A Executable machine-byte golden vectors (v6, fixture-local replication-correspondence oracle dengan signature kriptografis nyata)
 
 ROUND-8 scope correction exact: fixtures adalah **fixture-local replication-correspondence oracle**, bukan Lane-25 end-to-end validation evidence, upstream proof validity, production-shaped assurance, atau integration closure. Yang divalidasi exact hanya replication-binding correspondence, digest/ref byte-correspondence dalam fixture bundle, internal scalar consistency, first-match precedence, dan **signature Ed25519 nyata yang diverifikasi secara kriptografis** sebagai primitive oracle. Schema fixture `kasir-sendiri.trust-cas-replication-binding-fixture.v3` dengan top-level exact keys `schema`,`fixtureId`,`binding`,`casEvidence`,`trustVerificationReport`,`evidenceBundle`,`maxVerificationAgeMicros`,`expectedVerdict`,`resolutionScopeNote`.
 
@@ -817,16 +819,19 @@ ROUND-8 scope correction exact: fixtures adalah **fixture-local replication-corr
 **Validation precedence total first-match exact** — validator mengevaluasi dalam order ini dan berhenti pada failure pertama:
 1. `XCSEAM2_BINDING_SCHEMA_INVALID` — shape/schema binding object: unknown/missing/wrong-type fields; row dengan both-positive flags tetapi state pair selain `(AVAILABLE_COPY,AVAILABLE)`; array bound violations; **absent-side invariant exact (round-7)**: untuk setiap row, side dengan presence `ABSENT` wajib coherent — copyState exactly `"ABSENT"`, digest object exactly `{"present":false}` tanpa property `value`, positive flag exactly `"NO"`, `correspondenceClass` exactly `"ONE_SIDED"`; pelanggaran salah satu conjunct = schema invalid pada rule ini sebelum semantic comparison manapun.
 2. `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH` — contentId != `sha256:`+digest pada identity; relasi BYTE_IDENTICAL digest/byteSize diverge; summary artifactContentId diverge dari identity.
-3. `XCSEAM2_UNDERLYING_EVIDENCE_INVALID` — ref resolution failure/digest mismatch dalam scope; **signature posture failure (round-7)**: domainLabel tidak exact, signatureBase64 bukan 88-char/64-byte, protectedMetadataDigest tidak recompute-exact, canonicalPayloadHash != reportDigest recompute, signingTranscriptRef null/malformed, atau Ed25519 verify FAIL atas preimage exact dengan fixture public key; **trust-report internal consistency exact (round-7)**: `verifiedIndependentCopyCount` (integer) harus equal count distinct `replicaDomain` yang memiliki minimal satu copy dengan `copyState=="AVAILABLE"` AND `verification.result=="pass"` AND `recomputedContentDigest==`artifact digest AND `independenceProofRef` present AND freshness `0 <= evaluatedAtUtcMicros-verifiedAtUtcMicros <= maxVerificationAgeMicros` — count domain-deduped karena independence semantics trust adalah per independence class/domain (dua copy dalam satu domain tidak independent satu sama lain); CAS evidence internal inconsistency: `bytesAvailable` != count distinct positive domains recompute, `copiesVerified` != count copies state `VERIFIED`/`AVAILABLE_COPY` dengan verification leaf PASS, duplicate `(replicaDomainId,copyId)`, deterministic aggregation inconsistency (FORKED hard-contradiction ⇒ wajib `FAIL_CLOSED`+blocker `COPY_STALE_OR_FORKED`; zero positive ⇒ `UNAVAILABLE`+`NO_VERIFIED_COPY`; positive >= requiredQuorum tanpa fork ⇒ `AVAILABLE`); report digest/self-consistency failure; applicable quorum entry != exactly one.
+3. `XCSEAM2_UNDERLYING_EVIDENCE_INVALID` — ref resolution failure/digest mismatch dalam scope; **signature posture failure (round-7)**: domainLabel tidak exact, signatureBase64 bukan 88-char/64-byte, protectedMetadataDigest tidak recompute-exact, canonicalPayloadHash != reportDigest recompute, signingTranscriptRef null/malformed, atau Ed25519 verify FAIL atas preimage exact dengan fixture public key; **trust-report internal consistency exact (round-7)**: `verifiedIndependentCopyCount` (integer) harus equal count distinct `replicaDomain` yang memiliki minimal satu copy dengan `copyState=="AVAILABLE"` AND `verification.result=="pass"` AND `recomputedContentDigest==`artifact digest AND `independenceProofRef` present AND freshness `0 <= evaluatedAtUtcMicros-verifiedAtUtcMicros <= maxVerificationAgeMicros` — count domain-deduped karena independence semantics trust adalah per independence class/domain (dua copy dalam satu domain tidak independent satu sama lain); CAS evidence internal inconsistency: `bytesAvailable` != count distinct positive domains recompute, `copiesVerified` != count copies state `VERIFIED`/`AVAILABLE_COPY` dengan verification leaf PASS, duplicate `(replicaDomainId,copyId)`, deterministic aggregation inconsistency (FORKED hard-contradiction ⇒ wajib `FAIL_CLOSED`+blocker `COPY_STALE_OR_FORKED`; zero positive ⇒ `UNAVAILABLE`+`NO_VERIFIED_COPY`; positive >= requiredQuorum tanpa fork ⇒ `AVAILABLE`); report digest/self-consistency failure; applicable quorum entry != exactly one. **Applicable-selection machine-exact (ROUND-10):** candidate set exactly `{q in trustVerificationReport.replicationQuorums[] | q.artifactContentId == binding.artifactIdentity.trustArtifactContentId}` byte equality exact; exactly-one candidate is the selected entry, zero/multiple candidates invalid at this rule, and no first/lexicographic/state/time tie-break exists.
 4. `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE` — input `FAIL_CLOSED`/`BLOCKED_UPSTREAM` consistent yang diklaim `AVAILABLE` sisi lain.
 5. `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` — summary scalars diverge dari underlying evidence/report, cross-side scalar inequality, atau positive domain-dedupe recompute != scalars. **Recompute source exact (round-7)**: positive-count recompute pada rule ini murni atas **underlying evidence copies** (CAS `copyStates` dan trust `copies`); rows TIDAK pernah dikonsultasikan sebelum rule 7 — rows adalah derived claims, bukan evidence, sehingga row removal/corruption tidak dapat menghasilkan quorum-semantics mismatch; ia menghasilkan copy mismatch pada rule 7.
 6. `XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED` — union cardinality underlying copy pairs > 256 (dievaluasi dari underlying evidence sebelum row comparison; binding dengan rows overflow shape-invalid di rule 1).
 7. `XCSEAM2_REPLICATION_COPY_MISMATCH` — rows != exact union, **strict-union violation**: setiap pair union yang one-sided (present hanya di satu side underlying) adalah copy mismatch bahkan bila row merepresentasikannya secara coherent — binding valid mensyaratkan union == intersection; state/digest row divergence dari underlying, positive asymmetry, fabricated positive flags.
+7A. `XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH` — summary-to-underlying fidelity exact (**ROUND-10 insertion; precedence label ordered exactly after rule 7 and before rule 8**): evaluasi deterministic CAS-side conjuncts terlebih dahulu kemudian trust-side conjuncts; karena failure token sama, internal order ini hanya menentukan diagnosis implementation, bukan outcome. CAS mirror exact: `binding.casReplicationSummary.artifactContentId == casEvidence.artifactRef.contentId`; `requiredQuorum`, `bytesAvailable`, `availabilityUnitState`, `trustInputAvailable`, `anchorAvailable`, dan `evaluatedAtUtcMicros` byte-equal exact; `compositeBlockers` ordered-array deep-equal exact. Trust mirror exact terhadap exactly-one applicable quorum entry selected at rule 3: `binding.trustReplicationQuorum.artifactContentId` byte-equal exact; `requiredIndependentCopies`, `writeQuorum`, `verifiedIndependentCopyCount`, dan `evaluatedAtUtcMicros` integer-u64 equal setelah canonical decimal conversion pada binding strings; `quorumState` dan `availabilityBoundary` byte-equal exact. Summary fields bukan independent observations dan tidak boleh diverge meskipun divergence itu konsisten lintas dua summary objects. Scalar/artifact mismatches masih fire pada earlier rules 2/5 bila applicable; token ini distinct karena defectnya adalah summary yang tidak faithful terhadap evidence yang direferensikan, bukan mismatch aggregate lintas-CAS/trust (rule 8) atau ordering (rule 9).
 8. `XCSEAM2_REPLICATION_STATE_MISMATCH` — positive aggregate state/boundary mapping exact (**ROUND-9 insertion**): evaluasi tuple exact `(binding.casReplicationSummary.availabilityUnitState,binding.trustReplicationQuorum.quorumState,binding.trustReplicationQuorum.availabilityBoundary)` hanya sesudah copy-level correspondence. Binding-valid mengenali exactly three terminal exact correspondences: `("AVAILABLE","AVAILABLE","availability-valid")`, `("DEGRADED","DEGRADED","content-valid-degraded")`, dan `("UNAVAILABLE","UNAVAILABLE","unavailable")`. Setiap state/boundary combination lain failure token ini. CAS `UNVERIFIED`/`FAIL_CLOSED`/`BLOCKED_UPSTREAM` dan trust `UNVERIFIED`/`VERIFYING` tidak mempunyai exact positive replication-correspondence mapping lintas kontrak; validator tidak boleh menginfer mapping baru. Untuk `FAIL_CLOSED`/`BLOCKED_UPSTREAM` yang diklaim positive sisi trust, rule 4 tetap fire lebih dahulu; token ini bukan collapse/alias dari non-claimable.
 9. `XCSEAM2_REPLICATION_TIME_ORDER_INVALID` — `observationRelation` time ordering exact (**ROUND-9 insertion**): konversi decimal canonical `binding.casReplicationSummary.evaluatedAtUtcMicros` dan `binding.trustReplicationQuorum.evaluatedAtUtcMicros` sebagai integer u64. `CAS_INPUT_TO_TRUST` valid hanya bila `casTime <= trustTime`; `TRUST_INPUT_TO_CAS` valid hanya bila `trustTime <= casTime`; `INDEPENDENT_PARALLEL` tidak mempunyai ordering precondition tetapi juga bukan causal proof input. Ordering violation atau decimal conversion failure pada rule ini => token ini.
 10. else `XCSEAM2_REPLICATION_BINDING_VALID`.
 
 **ROUND-9 precedence placement justification exact.** Rules baru ditempatkan sesudah old rules 1-7 dan sebelum terminal success rule lama. Rules 1-3 terlebih dahulu menetapkan shape, artifact identity, dan validity underlying evidence/signature/refs; rule 4 menutup non-claimable input; rule 5 scalar semantics; rule 6 cardinality bound; rule 7 copy-level union/state/positive correspondence. Aggregate state adalah rollup dari copy/scalar correspondence, sehingga mengevaluasinya lebih awal dapat memasker failure evidence/copy yang lebih specific. Time ordering adalah provenance/causal interpretation atas binding yang content-corresponding, sehingga dievaluasi sesudah aggregate mapping dan immediately before success. State mendahului time karena state adalah content correspondence sedangkan time tidak mendefinisikan ulang content. Penempatan ini mempertahankan nomor/outcome old rules 1-7 tanpa perubahan; terminal success lama rule 8 menjadi rule 10. Karena itu seluruh vector ROUND-8 tetap pada first-match rule lama, tidak ada outcome collapse, dan dua failure class baru tetap distinct.
+
+**ROUND-10 precedence placement justification exact.** Rule `7A` adalah label precedence exact yang dievaluasi setelah rule 7 dan sebelum rule 8; labels 8/9/10 ROUND-9 tidak berubah. Penempatan setelah copy-level correspondence mempertahankan failure row/copy yang lebih specific; penempatan sebelum aggregate cross-mapping dan time ordering menutup hole di mana dua summary objects konsisten satu sama lain tetapi keduanya false terhadap underlying evidence. Token `XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH` sengaja distinct: ia menyatakan summary tidak anchored pada resolved evidence, sedangkan `XCSEAM2_REPLICATION_STATE_MISMATCH` menyatakan dua anchored aggregate states/boundary tidak membentuk exact cross-contract tuple, dan `XCSEAM2_REPLICATION_TIME_ORDER_INVALID` menyatakan ordering causal pada times yang sudah anchored. Necessary reclassification exact: mutation fields lama NEG-016 tidak berubah, tetapi descriptor expected outcome/rule/digest berubah karena binding-only state falsification sekarang fail pada rule 7A sebelum rule 8; NEG-021 ditambahkan sebagai replacement byte-exact yang menjaga coverage rule 8 dengan underlying/binding aggregate fidelity coherent. Ini bukan penghapusan rules 8/9 dan bukan regression: positive fixtures, positive controls, dan semua negative classes lama tetap fail/valid closed pada precedence baru.
 
 **Mutation semantics exact.** Path grammar `a.b.c` dengan array selector `[key=value]`/`[key=value,key2=value2]` exactly-one match (zero/multi = mutation invalid). Ops tertutup `setField`/`removeArrayElement`/`appendArrayElement` (`DUPLICATE_OF:<domain>:<copyId>` deep-copy element dinamai)/`synthesizeUnionPairs`. Setelah semua field ops, **digest normalization wajib lengkap (round-7, 5-step exact order)**: (1) recompute `reportDigest` atas stripForRootDigest; (2) rebuild protected metadata object exact dengan `canonicalPayloadHash` baru dan recompute `protectedMetadataDigest`; (3) re-sign preimage exact dengan fixture key — `signatureBase64` baru 88-char valid; (4) update `binding.trustVerificationReportRef` contentId/digest/byteSize (byteSize = stripped canonical byte length); (5) update `binding.casReplicationEvidenceRef.sha256`. Setiap mutation object memuat text normalization ini verbatim dalam field `digestNormalization` — normalized mutation tetap cryptographically valid signed evidence, sehingga outcomes merefleksikan semantics replication, bukan artifact signature-invalid.
 
@@ -2756,7 +2761,7 @@ Positive fixtures embedded (canonical re-canonicalize digests): POS-001 `9f91f7a
 }
 ```
 
-Negative machine mutations (17 vectors, expected verdicts konsisten dengan precedence exact di atas):
+Negative machine mutations (21 vectors, expected verdicts konsisten dengan precedence exact di atas):
 
 ```json
 [
@@ -3038,8 +3043,8 @@ Negative machine mutations (17 vectors, expected verdicts konsisten dengan prece
  {
   "baseFixture": "XCSEAM2-REP-POS-001",
   "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))); (2) rebuild protected metadata object exact (ten fields per Lane-25 5.2C.4) with canonicalPayloadHash = new reportDigest, recompute signature.protectedMetadataDigest = sha256hex(canonicalObjectBytes(protectedMetadata)); (3) re-sign: signatureBase64 = base64-88(Ed25519_sign(fixtureSecretKey, utf8(domainLabel) || 0x00 || raw32(reportDigest) || raw32(protectedMetadataDigest))); (4) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (5) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (leaf objects immutable)",
-  "exactReason": "positive aggregate mapping violated: binding CAS UNAVAILABLE while trust AVAILABLE with availability-valid boundary",
-  "expectedVerdict": "XCSEAM2_REPLICATION_STATE_MISMATCH",
+  "exactReason": "binding CAS aggregate availabilityUnitState diverges from resolved casEvidence aggregate; fidelity failure fires before cross-side aggregate mapping",
+  "expectedVerdict": "XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH",
   "mutations": [
    {
     "op": "setField",
@@ -3062,6 +3067,231 @@ Negative machine mutations (17 vectors, expected verdicts konsisten dengan prece
    }
   ],
   "vectorId": "XCSEAM2-REP-NEG-017"
+ },
+ {
+  "baseFixture": "XCSEAM2-REP-POS-002",
+  "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))); (2) rebuild protected metadata object exact (ten fields per Lane-25 5.2C.4) with canonicalPayloadHash = new reportDigest, recompute signature.protectedMetadataDigest = sha256hex(canonicalObjectBytes(protectedMetadata)); (3) re-sign: signatureBase64 = base64-88(Ed25519_sign(fixtureSecretKey, utf8(domainLabel) || 0x00 || raw32(reportDigest) || raw32(protectedMetadataDigest))); (4) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (5) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (leaf objects immutable)",
+  "exactReason": "consistent overclaim probe: underlying CAS/trust remain UNAVAILABLE with zero positive domains while both binding summaries falsely claim AVAILABLE/availability-valid",
+  "expectedVerdict": "XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH",
+  "mutations": [
+   {
+    "op": "setField",
+    "path": "binding.casReplicationSummary.availabilityUnitState",
+    "value": "AVAILABLE"
+   },
+   {
+    "op": "setField",
+    "path": "binding.trustReplicationQuorum.quorumState",
+    "value": "AVAILABLE"
+   },
+   {
+    "op": "setField",
+    "path": "binding.trustReplicationQuorum.availabilityBoundary",
+    "value": "availability-valid"
+   }
+  ],
+  "vectorId": "XCSEAM2-REP-NEG-018"
+ },
+ {
+  "baseFixture": "XCSEAM2-REP-POS-001",
+  "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))); (2) rebuild protected metadata object exact (ten fields per Lane-25 5.2C.4) with canonicalPayloadHash = new reportDigest, recompute signature.protectedMetadataDigest = sha256hex(canonicalObjectBytes(protectedMetadata)); (3) re-sign: signatureBase64 = base64-88(Ed25519_sign(fixtureSecretKey, utf8(domainLabel) || 0x00 || raw32(reportDigest) || raw32(protectedMetadataDigest))); (4) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (5) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (leaf objects immutable)",
+  "exactReason": "consistent downgrade probe: underlying CAS/trust remain AVAILABLE while both binding summaries consistently but falsely claim UNAVAILABLE/unavailable",
+  "expectedVerdict": "XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH",
+  "mutations": [
+   {
+    "op": "setField",
+    "path": "binding.casReplicationSummary.availabilityUnitState",
+    "value": "UNAVAILABLE"
+   },
+   {
+    "op": "setField",
+    "path": "binding.trustReplicationQuorum.quorumState",
+    "value": "UNAVAILABLE"
+   },
+   {
+    "op": "setField",
+    "path": "binding.trustReplicationQuorum.availabilityBoundary",
+    "value": "unavailable"
+   }
+  ],
+  "vectorId": "XCSEAM2-REP-NEG-019"
+ },
+ {
+  "baseFixture": "XCSEAM2-REP-POS-001",
+  "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))); (2) rebuild protected metadata object exact (ten fields per Lane-25 5.2C.4) with canonicalPayloadHash = new reportDigest, recompute signature.protectedMetadataDigest = sha256hex(canonicalObjectBytes(protectedMetadata)); (3) re-sign: signatureBase64 = base64-88(Ed25519_sign(fixtureSecretKey, utf8(domainLabel) || 0x00 || raw32(reportDigest) || raw32(protectedMetadataDigest))); (4) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (5) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (leaf objects immutable)",
+  "exactReason": "falsified time probe: binding-only CAS evaluatedAtUtcMicros is advanced to satisfy TRUST_INPUT_TO_CAS while resolved casEvidence remains at 2000",
+  "expectedVerdict": "XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH",
+  "mutations": [
+   {
+    "op": "setField",
+    "path": "binding.observationRelation",
+    "value": "TRUST_INPUT_TO_CAS"
+   },
+   {
+    "op": "setField",
+    "path": "binding.casReplicationSummary.evaluatedAtUtcMicros",
+    "value": "2200"
+   }
+  ],
+  "vectorId": "XCSEAM2-REP-NEG-020"
+ },
+ {
+  "baseFixture": "XCSEAM2-REP-POS-001",
+  "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))); (2) rebuild protected metadata object exact (ten fields per Lane-25 5.2C.4) with canonicalPayloadHash = new reportDigest, recompute signature.protectedMetadataDigest = sha256hex(canonicalObjectBytes(protectedMetadata)); (3) re-sign: signatureBase64 = base64-88(Ed25519_sign(fixtureSecretKey, utf8(domainLabel) || 0x00 || raw32(reportDigest) || raw32(protectedMetadataDigest))); (4) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (5) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (leaf objects immutable)",
+  "exactReason": "fidelity-coherent aggregate cross-mapping failure: underlying/binding degraded states mirror exactly, but mirrored trust boundary is availability-valid instead of content-valid-degraded",
+  "expectedVerdict": "XCSEAM2_REPLICATION_STATE_MISMATCH",
+  "mutations": [
+   {
+    "op": "setField",
+    "path": "casEvidence.copyStates[replicaDomainId=offsite-b,copyId=copy-1].copyState",
+    "value": "UNAVAILABLE_COPY"
+   },
+   {
+    "op": "setField",
+    "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].copies[replicaDomain=offsite-b,copyId=copy-1].copyState",
+    "value": "UNAVAILABLE"
+   },
+   {
+    "op": "setField",
+    "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].copies[replicaDomain=offsite-b,copyId=copy-1].verification.result",
+    "value": "fail"
+   },
+   {
+    "op": "setField",
+    "path": "casEvidence.copyStates[replicaDomainId=offsite-a,copyId=copy-2].copyState",
+    "value": "UNAVAILABLE_COPY"
+   },
+   {
+    "op": "setField",
+    "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].copies[replicaDomain=offsite-a,copyId=copy-2].copyState",
+    "value": "UNAVAILABLE"
+   },
+   {
+    "op": "setField",
+    "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].copies[replicaDomain=offsite-a,copyId=copy-2].verification.result",
+    "value": "fail"
+   },
+   {
+    "op": "setField",
+    "path": "binding.copyCorrespondence[replicaDomainId=offsite-a,copyId=copy-2].casCopyState",
+    "value": "UNAVAILABLE_COPY"
+   },
+   {
+    "op": "setField",
+    "path": "binding.copyCorrespondence[replicaDomainId=offsite-a,copyId=copy-2].trustCopyState",
+    "value": "UNAVAILABLE"
+   },
+   {
+    "op": "setField",
+    "path": "binding.copyCorrespondence[replicaDomainId=offsite-a,copyId=copy-2].casPositiveCounted",
+    "value": "NO"
+   },
+   {
+    "op": "setField",
+    "path": "binding.copyCorrespondence[replicaDomainId=offsite-a,copyId=copy-2].trustPositiveCounted",
+    "value": "NO"
+   },
+   {
+    "op": "setField",
+    "path": "binding.copyCorrespondence[replicaDomainId=offsite-a,copyId=copy-2].correspondenceClass",
+    "value": "NON_POSITIVE"
+   },
+   {
+    "op": "setField",
+    "path": "casEvidence.bytesAvailable",
+    "value": "1"
+   },
+   {
+    "op": "setField",
+    "path": "casEvidence.copiesVerified",
+    "value": "1"
+   },
+   {
+    "op": "setField",
+    "path": "casEvidence.availabilityUnitState",
+    "value": "DEGRADED"
+   },
+   {
+    "op": "setField",
+    "path": "casEvidence.compositeBlockers",
+    "value": [
+     "INSUFFICIENT_COPY_QUORUM"
+    ]
+   },
+   {
+    "op": "setField",
+    "path": "binding.casReplicationSummary.bytesAvailable",
+    "value": "1"
+   },
+   {
+    "op": "setField",
+    "path": "binding.casReplicationSummary.availabilityUnitState",
+    "value": "DEGRADED"
+   },
+   {
+    "op": "setField",
+    "path": "binding.casReplicationSummary.compositeBlockers",
+    "value": [
+     "INSUFFICIENT_COPY_QUORUM"
+    ]
+   },
+   {
+    "op": "setField",
+    "path": "binding.trustReplicationQuorum.verifiedIndependentCopyCount",
+    "value": "1"
+   },
+   {
+    "op": "setField",
+    "path": "binding.trustReplicationQuorum.quorumState",
+    "value": "DEGRADED"
+   },
+   {
+    "op": "setField",
+    "path": "binding.trustReplicationQuorum.availabilityBoundary",
+    "value": "availability-valid"
+   },
+   {
+    "op": "setField",
+    "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].verifiedIndependentCopyCount",
+    "value": 1
+   },
+   {
+    "op": "setField",
+    "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].quorumState",
+    "value": "DEGRADED"
+   },
+   {
+    "op": "setField",
+    "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].availabilityBoundary",
+    "value": "availability-valid"
+   },
+   {
+    "op": "setField",
+    "path": "binding.copyCorrespondence[replicaDomainId=offsite-b,copyId=copy-1].casCopyState",
+    "value": "UNAVAILABLE_COPY"
+   },
+   {
+    "op": "setField",
+    "path": "binding.copyCorrespondence[replicaDomainId=offsite-b,copyId=copy-1].trustCopyState",
+    "value": "UNAVAILABLE"
+   },
+   {
+    "op": "setField",
+    "path": "binding.copyCorrespondence[replicaDomainId=offsite-b,copyId=copy-1].casPositiveCounted",
+    "value": "NO"
+   },
+   {
+    "op": "setField",
+    "path": "binding.copyCorrespondence[replicaDomainId=offsite-b,copyId=copy-1].trustPositiveCounted",
+    "value": "NO"
+   },
+   {
+    "op": "setField",
+    "path": "binding.copyCorrespondence[replicaDomainId=offsite-b,copyId=copy-1].correspondenceClass",
+    "value": "NON_POSITIVE"
+   }
+  ],
+  "vectorId": "XCSEAM2-REP-NEG-021"
  }
 ]
 ```
@@ -3083,8 +3313,12 @@ Negative machine mutations (17 vectors, expected verdicts konsisten dengan prece
 | `XCSEAM2-REP-NEG-013` | `2336841d69213a1dcb80c58862f66a3eeb78b287e49507e2afb53bc874bf0444` | 1177 | 3 |
 | `XCSEAM2-REP-NEG-014` | `0d4b62cc8d8076a6c1dbecf161dec34acf0f06e4a45a97bf0fba34e5da08c668` | 1242 | 6 |
 | `XCSEAM2-REP-NEG-015` | `bd5033b0d965c5ae7ba79ed8e54cb0ec232bf93a5b715bf4af99a14de3ac2c7d` | 1283 | 7 |
-| `XCSEAM2-REP-NEG-016` | `65ed5015bd069c950f6d9e2779efb072ff8610576b9465790a6045564ef01408` | 1198 | 8 |
+| `XCSEAM2-REP-NEG-016` | `bbb6608c869e820904e6c6d5a7419c4efaf6f0d7ef64f8aec8d5eb1996a44e0d` | 1242 | 7A |
 | `XCSEAM2-REP-NEG-017` | `4f2698e11d6776666d1ccb7e001f3882bfb4264f6c4371328846b8a43ea40e2d` | 1165 | 9 |
+| `XCSEAM2-REP-NEG-018` | `c9c47e480a42934fff0b0b969c9b9decb4d79caca2e1467a35cf377ca6790431` | 1456 | 7A |
+| `XCSEAM2-REP-NEG-019` | `677f6c5abc7691174f2d3d92fccb2086b78e7037ac13b6a0eee92c8e48df2ad8` | 1436 | 7A |
+| `XCSEAM2-REP-NEG-020` | `17119b3756dcebcf5efc89b9808cb3d4638c60b38db9103143ccf2c0ccf91939` | 1314 | 7A |
+| `XCSEAM2-REP-NEG-021` | `182c2256c3e6cb8543fa41efac51d5721d26aeaceb0e8b0bcb3b4319f7f9525e` | 5206 | 8 |
 
 **Per-vector precedence derivation trace exact** (rule number = first-match rule yang fire; rows tidak pernah dikonsultasikan sebelum rule 7):
 
@@ -3105,8 +3339,12 @@ Negative machine mutations (17 vectors, expected verdicts konsisten dengan prece
 | NEG-013 | rule 3: UNKNOWN staleMarker membuat offsite-b tidak countable; positive CAS domain recompute = 1 (`offsite-a`), sedangkan stored `bytesAvailable` tetap 2 — stored aggregate inconsistent |
 | NEG-014 | rule 6: synth cas-only 257-pair union cardinality overflow dievaluasi dari underlying sebelum row comparison |
 | NEG-015 | rule 7: freshness violation (2100-900=1200 > 1000) pada satu copy — internal consistency tetap PASS via copy-2 positive domain-deduped; positive asymmetry pada row comparison |
-| NEG-016 | rule 8: tuple `(UNAVAILABLE,AVAILABLE,availability-valid)` bukan salah satu exact terminal correspondence — state mapping gagal setelah seluruh evidence/scalar/copy checks pass |
+| NEG-016 | rule 7A: mutation fields ROUND-9 tidak berubah, tetapi binding CAS `UNAVAILABLE` diverge dari resolved casEvidence `AVAILABLE`; summary fidelity failure mendahului aggregate cross-mapping — descriptor digest/expected verdict direklasifikasi exact pada ROUND-10 |
 | NEG-017 | rule 9: `TRUST_INPUT_TO_CAS` mensyaratkan `trustTime <= casTime`; fixture `2100 <= 2000` false — time ordering gagal setelah state mapping pass |
+| NEG-018 | rule 7A: overclaim konsisten — underlying POS-002 tetap `UNAVAILABLE` zero positive domains sedangkan binding summaries mengklaim `AVAILABLE`/`availability-valid`; CAS mirror conjunct gagal lebih dahulu |
+| NEG-019 | rule 7A: downgrade konsisten — underlying POS-001 tetap `AVAILABLE` sedangkan kedua binding summaries mengklaim `UNAVAILABLE`/`unavailable`; CAS mirror conjunct gagal lebih dahulu |
+| NEG-020 | rule 7A: falsified time — binding CAS time `2200` diverge dari resolved casEvidence time `2000`, sehingga fidelity gagal sebelum rule 9 dapat mengevaluasi relation |
+| NEG-021 | rule 8: underlying dan binding mirrors coherent pada aggregate `DEGRADED`, tetapi mirrored trust boundary `availability-valid` sehingga tuple `(DEGRADED,DEGRADED,availability-valid)` bukan exact terminal correspondence |
 
 **ROUND-8 oracle metadata determination.** `exactReason` fields di fenced machine mutation JSON adalah machine-readable oracle metadata. NEG-009 di metadata itu sudah menyatakan duplicate underlying copy pair dan NEG-013 sudah menyatakan stored aggregate inconsistent with recompute; keduanya agree dengan mutation bytes. Karena itu tidak ada mutation descriptor bytes yang berubah, dan canonical descriptor digest/byte-length table tetap authoritative tanpa regeneration. Koreksi ROUND-8 di atas adalah prose derivation-trace correction, bukan perubahan machine mutation oracle.
 
@@ -3319,11 +3557,11 @@ Positive control machine mutations (3 vectors, expected `XCSEAM2_REPLICATION_BIN
 | `XCSEAM2-REP-POS-CTRL-002` | `360940be10e8ddf356a0f04addfb097a393ae96b5aa76bf6b8a009da06a963e9` | 1327 | 10 |
 | `XCSEAM2-REP-POS-CTRL-003` | `e2ceceff8dbba8b4f20e0467b40be2d1609b44099ac118aacc702d5d24af5363` | 5170 | 10 |
 
-**Positive-control derivation exact.** CTRL-001 membuktikan forward relation `CAS_INPUT_TO_TRUST` diterima pada `2000 <= 2100`; CTRL-002 membuktikan reverse relation `TRUST_INPUT_TO_CAS` diterima setelah CAS time menjadi `2200`, sehingga `2100 <= 2200`; CTRL-003 membuktikan exact degraded tuple `(DEGRADED,DEGRADED,content-valid-degraded)` diterima ketika underlying copy/scalar/row correspondence konsisten pada satu positive independent copy/domain. Ketiganya mencapai terminal rule 10 dan menjaga POS-001/POS-002 canonical digests tidak berubah.
+**Positive-control derivation exact.** CTRL-001 membuktikan forward relation `CAS_INPUT_TO_TRUST` diterima pada `2000 <= 2100`; CTRL-002 membuktikan reverse relation `TRUST_INPUT_TO_CAS` diterima setelah CAS time menjadi `2200`, sehingga `2100 <= 2200`; CTRL-003 membuktikan exact degraded tuple `(DEGRADED,DEGRADED,content-valid-degraded)` diterima ketika underlying copy/scalar/row correspondence konsisten pada satu positive independent copy/domain. Ketiganya mencapai terminal rule 10 dan menjaga POS-001/POS-002 canonical digests tidak berubah; CTRL-002/CTRL-003 juga mempertahankan summary fidelity dengan memutasi underlying dan binding fields secara berpasangan.
 
-**Legacy supersession exact (round-7, satu authority).** Tabel prose construction di section 3.6 adalah dokumentasi kelas serangan historis. Untuk setiap vector ID yang memiliki machine-byte mutation v3/v4/v5 di section ini, **machine mutation + precedence + expected verdict di section 3.3A adalah satu-satunya authoritative outcome**; prose rows dengan ID sama di section 3.6 yang menyatakan expected class berbeda (contoh NEG-004/005/007/010/013 legacy) **disupersede total** — bukan narrowing, bukan alternatif. Prose rows tanpa machine counterpart tetap deskriptif kelas, bukan executable oracle.
+**Legacy supersession exact (round-7, satu authority).** Tabel prose construction di section 3.6 adalah dokumentasi kelas serangan historis. Untuk setiap vector ID yang memiliki machine-byte mutation v3/v4/v5/v6 di section ini, **machine mutation + precedence + expected verdict di section 3.3A adalah satu-satunya authoritative outcome**; prose rows dengan ID sama di section 3.6 yang menyatakan expected class berbeda (contoh NEG-004/005/007/010/013 legacy) **disupersede total** — bukan narrowing, bukan alternatif. Prose rows tanpa machine counterpart tetap deskriptif kelas, bukan executable oracle.
 
-Sweep ROUND-9 acceptance oracle: validator lane ini dengan precedence exact + ref resolution total tanpa forgiveness + **Ed25519 cryptographic verify** + trust-report internal consistency + absent-side invariant harus mereproduce **17/17 negative mutations + 2/2 positive fixtures + 3/3 positive control mutations exact** dari canonical bytes (extraction: parse fenced json, re-canonicalize, compare digest, apply mutations + 5-step normalization, first-match validate). Validator independen wajib reproduce ulang tanpa memakai oracle prose ini dan tanpa forgiveness apa pun.
+Sweep ROUND-10 acceptance oracle: validator lane ini dengan precedence exact + ref resolution total tanpa forgiveness + **Ed25519 cryptographic verify** + trust-report internal consistency + absent-side invariant + summary-fidelity rule 7A harus mereproduce **21/21 negative mutations + 2/2 positive fixtures + 3/3 positive control mutations exact** dari canonical bytes (extraction: parse fenced json, re-canonicalize, compare digest, apply mutations + 5-step normalization, first-match validate). Validator independen wajib reproduce ulang tanpa memakai oracle prose ini dan tanpa forgiveness apa pun.
 
 ### 3.4 Destruction binding schema strict
 
@@ -3412,6 +3650,7 @@ Closed outcome tokens untuk evaluasi binding:
 | `XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED` | union distinct copy pairs underlying evidence melebihi binding max 256; construction impossible, fail-closed tanpa truncation |
 | `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` | required quorum atau verified/available count tidak equal |
 | `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE` | CAS blocked/fail-closed evidence dipakai untuk positive trust availability claim |
+| `XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH` | binding CAS/trust summary tidak exact mirrored projection dari resolved underlying evidence / exactly-one applicable quorum entry; machine first-match rule 7A dilanggar |
 | `XCSEAM2_REPLICATION_STATE_MISMATCH` | positive aggregate state/boundary mapping semantic rule 12 / machine first-match rule 8 dilanggar |
 | `XCSEAM2_REPLICATION_TIME_ORDER_INVALID` | ordering melanggar `observationRelation` declared |
 | `XCSEAM2_TRUST_ACTION_INVALID` | trust custody event bukan action `destroy` final |
@@ -3443,7 +3682,11 @@ Negative vectors berikut adalah contract-level mutation vectors yang wajib direp
 | `XCSEAM2-REP-NEG-009` | duplicate `(replicaDomainId,copyId)` pair dua kali dalam `copyStates[]` CAS evidence yang sama | `XCSEAM2_UNDERLYING_EVIDENCE_INVALID` |
 | `XCSEAM2-REP-NEG-010` | `copyCorrespondence` memuat row `POSITIVE_COUNTED` dengan state pair `(VERIFIED, AVAILABLE)` atau selain `(AVAILABLE_COPY, AVAILABLE)` | `XCSEAM2_BINDING_SCHEMA_INVALID` |
 | `XCSEAM2-REP-NEG-011` | dua copy same-domain `(offsite-a,copy-1)`/`(offsite-a,copy-2)` positive dihitung scalar `"2"` alih-alih domain-dedupe `"1"` pada salah satu/both evidence scalars | `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` |
-| `XCSEAM2-REP-NEG-016` | binding CAS aggregate `UNAVAILABLE` sementara trust aggregate `AVAILABLE`/`availability-valid` | `XCSEAM2_REPLICATION_STATE_MISMATCH` |
+| `XCSEAM2-REP-NEG-016` | binding CAS aggregate `UNAVAILABLE` diverge dari resolved CAS evidence `AVAILABLE` (mutation fields sama; ROUND-10 reclassification) | `XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH` |
+| `XCSEAM2-REP-NEG-018` | underlying POS-002 `UNAVAILABLE` zero positive domains, tetapi kedua binding summaries overclaim `AVAILABLE`/`availability-valid` | `XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH` |
+| `XCSEAM2-REP-NEG-019` | underlying POS-001 `AVAILABLE`, tetapi kedua binding summaries consistently downgrade `UNAVAILABLE`/`unavailable` | `XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH` |
+| `XCSEAM2-REP-NEG-020` | `observationRelation=TRUST_INPUT_TO_CAS` dan binding-only CAS time difalsifikasi `2200` sementara resolved CAS evidence tetap `2000` | `XCSEAM2_REPLICATION_SUMMARY_FIDELITY_MISMATCH` |
+| `XCSEAM2-REP-NEG-021` | mirrored underlying/binding aggregate `DEGRADED` tetapi mirrored trust boundary `availability-valid`, sehingga cross tuple invalid meskipun fidelity pass | `XCSEAM2_REPLICATION_STATE_MISMATCH` |
 | `XCSEAM2-REP-NEG-017` | `observationRelation=TRUST_INPUT_TO_CAS` tetapi trust evaluation time lebih besar dari CAS evaluation time | `XCSEAM2_REPLICATION_TIME_ORDER_INVALID` |
 
 Positive golden vectors wajib (binding construction valid; validator harus menerima keduanya sebagai valid-structure correspondence evidence):

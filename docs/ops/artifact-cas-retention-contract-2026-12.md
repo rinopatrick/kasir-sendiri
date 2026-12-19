@@ -98,12 +98,12 @@ Status schema authority exact:
 | 37 | consumption marker/binding final migration transaction | F-DB / upstream exact-money | database-durable single-use consumption marker + final migration transaction binding | **absent-pending-amendment** — exact schema/transaction binding adalah upstream EM7+/runbook dependency | storage tidak dapat membuktikan activation sah; artifact-specific acceptance STOP sampai amendment |
 | 38 | `movement_cost_owner_corrections` owner-correction artifact | F-XM input | canonical artifact hash + precondition evidence hash + custody signature/anchor packaging | proposal-pending-ratification (WS-01 streaming contract candidate) | byte/canonical/hash/binding validation sesuai WS-01; single-use window/backup binding |
 | 39 | `movement-cost-reconstruction-proof.v1` / baseline cost derivation proof | F-XM/F-BND interface | proof digest chain + boundary commitment | **absent-pending-amendment** — central registry R5 memakai spelling ini sebagai candidate, tetapi WS-01 round-3/4 masih moving dan interface WS-01→WS-03 belum authoritative | tidak ada verification duty storage; rehearsal/production phase yang membutuhkan proof STOP; spelling lama `ws01-cost-reconstruction-proof.v1` ditarik dan bukan alias sah |
-| 40 | signing key custody catalog current+historical sequences | F-TRC | catalog digest chain + externally controlled current head | **blocked-upstream-amendment** — R2-B01/B02/B05 currentness/identity unresolved | bytes dapat diretain/direplikasi; verification production tidak sah sampai Lane-25 amendment |
-| 41 | key ceremony witness transcripts | F-TRC | transcript digest + participant/attestation chain | blocked-upstream-amendment — R2-B03/B04/B06/B09 | sama dengan row 40; private key material apa pun membuat artifact incident/quarantine |
-| 42 | externally captured fingerprint records | F-TRC | external custody source binding + fingerprint recompute | blocked-upstream-amendment | fingerprint tidak valid sebagai trust root bila dibaca dari artifact root/database under verify |
-| 43 | artifact custody event ledger | F-TRC | event sequence + previous event digest/chain head | blocked-upstream-amendment — R2-B05/B08 | preserve append-only; replication/quorum evidence harus dibedakan dari custody event |
-| 44 | signing verification reports | F-TRC | report digest + check/failure registry outcome | blocked-upstream-amendment — R2-B09/B10 | `pass` tidak pernah production GO; absence/not-pass STOP untuk trust-dependent use |
-| 45 | owner decision refs/digests, rotation/compromise/destruction evidence, drill reports | F-TRC | owner/custody evidence binding sesuai XG-25 final | blocked-upstream-amendment — R2-B04/B06 | public metadata retained; destruction tidak menghapus historical verification metadata |
+| 40 | signing key custody catalog current+historical sequences | F-TRC | catalog digest chain + externally controlled current head + dual-identity binding untuk Lane-25 signed root bytes | **round15-docs-contract-integrated** — R2-B01/B02/B05 satisfied pada docs-contract trust round-15 READY-INTEGRATE; R2-B10 executable hard gate + owner/implementation gates tetap open | bytes dapat diretain/direplikasi dengan identity binding exact; verification production tetap tidak sah sampai executable hard gate, owner decision, implementation, dan acceptance gates |
+| 41 | key ceremony witness transcripts | F-TRC | transcript digest + participant/attestation chain + dual-identity binding untuk signed transcript bytes | round15-docs-contract-integrated — R2-B03/B04/B06/B09 satisfied pada docs-contract; residual sama dengan row 40 | sama dengan row 40; private key material apa pun membuat artifact incident/quarantine |
+| 42 | externally captured fingerprint records | F-TRC | external custody source binding + fingerprint recompute | round15-docs-contract-integrated — schema/binding docs-contract final pada trust round-15; residual R2-B10/owner/implementation gates sama | fingerprint tidak valid sebagai trust root bila dibaca dari artifact root/database under verify |
+| 43 | artifact custody event ledger | F-TRC | event sequence + previous event digest/chain head + dual-identity binding untuk signed event bytes | round15-docs-contract-integrated — R2-B05/B08 satisfied pada docs-contract; residual sama dengan row 40 | preserve append-only; replication/quorum evidence harus dibedakan dari custody event dan diikat lewat seam replication binding |
+| 44 | signing verification reports | F-TRC | report digest + check/failure registry outcome + dual-identity binding untuk signed report bytes | round15-docs-contract-integrated — R2-B09 satisfied pada docs-contract; R2-B10 executable hard gate tetap open | `pass` tidak pernah production GO; absence/not-pass STOP untuk trust-dependent use |
+| 45 | owner decision refs/digests, rotation/compromise/destruction evidence, drill reports | F-TRC | owner/custody evidence binding sesuai XG-25 final + destruction binding lintas kontrak bila applicable | round15-docs-contract-integrated — evidence shapes R2-B04/B06 satisfied pada docs-contract; production owner decisions tetap owner-gate-open | public metadata retained; destruction tidak menghapus historical verification metadata |
 | 46 | `ws04-rehearsal-run-manifest.v1` | F-OPS | content digest + signature/witness binding schema final | **absent-pending-amendment** — WS-04 B8/R4 registry | inventory placeholder; evidence tidak machine-verifiable final sampai schema/golden vectors |
 | 47 | WS-04 measurement register | F-OPS | content digest + run binding | absent-pending-amendment | numeric evidence tidak mengisi owner threshold tanpa measurement/admission upstream |
 | 48 | WS-04 failure/quarantine register | F-OPS | content digest + failure taxonomy binding | absent-pending-amendment | unresolved blocker correctness/governance/security membuat evidence-incomplete |
@@ -195,7 +195,17 @@ Public custody evidence adalah dependency verifiability, bukan metadata optional
 3. Catalog loss, rollback, fork, missing current head, atau chain gap adalah fail-closed/quarantine condition. Tidak ada auto-pick newest timestamp. Recovery hanya melalui owner/incident disposition dan externally controlled chain-head evidence.
 4. Rotation tidak menghapus public key/fingerprint lama. Compromise tidak menghapus evidence lama; ia mengubah eligibility dan memicu quarantine/disposition. Private-key copy destruction tidak menghapus public metadata atau artifact verification history.
 5. Storage implementation drill matrix section 9 wajib memetakan signing negative drills ND-01..ND-30 yang relevan sebagai upstream oracle refs, terutama fingerprint mismatch/source invalid, retired/compromised epoch, catalog rollback/fork, environment mismatch, artifact tamper, relocation tanpa custody event, destruction incomplete, owner decision missing/invalid, dan re-sign setelah compromise tanpa semantic verification.
-6. **Batas honest:** adversarial R2 Lane-25 menetapkan R2-B01..R2-B10 unresolved — digest identity/canonical bytes, stripped signature metadata, owner decision authority, rollback/currentness, key-copy state machine, secret scan, replication quorum import, failure precedence, dan executable hard-gating. Kontrak storage ini **tidak menutup** blocker itu. Ia hanya mewajibkan object custody evidence diretain/direplikasi dan memperlakukan kehilangannya fail-closed. Semantic verification production tetap `BLOCKED_UPSTREAM` sampai amendment Lane-25/XG-25 dan executable verifier ada.
+6. **Batas honest round-15:** trust round-15 independent review ber-verdict READY-INTEGRATE pada docs-contract level dan menutup pemodelan R2-B01..R2-B09 sebagai blocker docs-contract. Itu **bukan** executable verification, owner decision, production approval, atau production GO. `R2-B10` tetap open karena executable XG-25 machine hard gate belum ada; owner custody decision/packet, implementation validator, golden-vector runtime acceptance, dan independent implementation acceptance juga tetap gate terpisah. Kontrak storage ini tidak menutup blocker itu. Ia mewajibkan object custody evidence diretain/direplikasi dengan seam identity/evidence binding exact dan memperlakukan kehilangannya fail-closed. Semantic verification production tetap `BLOCKED_UPSTREAM` untuk artifact-specific/rehearsal/production use sampai gate tersebut closed machine-exact.
+
+### 1.5A Trust↔CAS cross-contract seam profile R1
+
+CAS mengadopsi `docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md` sebagai profile lintas kontrak exact untuk F-TRC/Lane-25. Adoption ini sengaja sempit dan tidak mengubah invariant CAS lain:
+
+1. Untuk Lane-25 signed root objects rows 40, 41, 43, dan 44, CAS object id tetap SHA-256 atas final immutable stored bytes. Trust semantic identity tetap root digest hasil `stripForRootDigest`. Tidak ada substitusi namespace; machine inventory row yang menyimpan object tersebut wajib membawa `kasir-sendiri.trust-cas-identity-binding.v1` dalam `digestBindingRefs[]` setelah publication. Absent/conflicting binding membuat artifact incomplete/fail-closed, bukan silent alias. Row 42 fingerprint record bukan Lane-25 signed root object; bila disimpan sebagai artifact terpisah ia memakai byte-identical identity biasa, bukan dual-root binding.
+2. `artifact-cas-replication-evidence.v1` untuk Lane-25 signed root objects wajib memakai `artifactRef.contentId` = CAS storage object digest. Trust `replicationQuorum.artifactContentId` tetap trust semantic content id. Cross-contract availability/quorum claim hanya machine-comparable bila `kasir-sendiri.trust-cas-replication-binding.v1` valid ada pada `evidenceRefs[]` atau dependency evidence chain; wrong-namespace lookup fail-closed sesuai seam profile.
+3. Destruction/cleanup completion untuk content-bearing artifact yang juga tercakup trust custody wajib membawa `kasir-sendiri.trust-cas-destruction-binding.v1` valid. CAS pair-destruction evidence, legal-hold propagation evidence, cleanup evidence, trust destroy event, atau verification report sendiri-sendiri tidak cukup untuk closure lintas kontrak. Private-key copy tetap di luar artifact-custody binding sesuai trust contract.
+4. Canonicalization `kasir-sendiri-canonical-json-sha256-xg25-v1` dan `kasir-sendiri-canonical-json-sha256-v1` adalah intentionally separated. CAS tidak canonicalize ulang Lane-25 signed root bytes; binding artifacts CAS/cross-contract memakai canonicalization v1.
+5. Binding tidak pernah menjadi trust anchor, owner decision, production authorization, atau production GO. Ia hanya membuat dua evidence streams machine-comparable. R2-B10/owner/implementation gates tetap memblokir sesuai section 15/15.1.
 
 ### 1.6 Migration artifact-pair lifecycle exact
 
@@ -5493,7 +5503,7 @@ Matrix ini adalah fail-closed dispatch/acceptance boundary. Ia membedakan pekerj
 | DEP-ADV15-01 / ADV-15 | canonical `exactGenesisDigest` / `migrationArtifactSha256` registry invariant and exact-lineage binding | yes untuk lineage/genesis artifact enforcement | yes untuk first-write continuity oracle | yes (R7) | yes | yes | local WS-04 correction exists but merged registry invariant absent | synthetic lineage fixtures only | `STOP_ADV15_GENESIS_DIGEST_BINDING_ABSENT` |
 | DEP-ADV17-01 / ADV-17 | route-constraint proof artifact/validator | yes untuk route-constraint artifact storage enforcement | yes untuk bridge/router oracle drill | yes (R7) | yes | yes | open | generic evidence fixture only | `STOP_ADV17_ROUTE_CONSTRAINT_PROOF_ABSENT` |
 | DEP-ADV19-01 / ADV-19 | canonical movement ordering/ordinal family amendment + proof artifacts | yes untuk ordering artifact enforcement | yes untuk baseline/copy/reconcile oracle | yes (R3/R5) | yes | yes | open | synthetic ordering fixtures only | `STOP_ADV19_MOVEMENT_ORDERING_UNRESOLVED` |
-| DEP-XG25-01 | XG-25 owner custody decisions/packet + Lane-25 R2-B01..B10 amendment + executable verifier/vectors | yes untuk trust-custody semantic enforcement | yes untuk custody negative oracle | yes | yes | yes | owner gate open and Lane-25 NEEDS-CHANGES/not machine-hard-gated | retain/replicate public custody fixture bytes only | `STOP_XG25_CUSTODY_CONTRACT_OR_DECISION_ABSENT` |
+| DEP-XG25-01 | XG-25 owner custody decisions/packet + Lane-25 R2-B10 executable hard-gate/verifier/vectors; R2-B01..R2-B09 satisfied hanya pada docs-contract trust round-15 READY-INTEGRATE | yes untuk trust-custody semantic enforcement | yes untuk custody negative oracle | yes | yes | yes | owner gate open; trust round-15 docs-contract READY-INTEGRATE; R2-B10 executable machine hard gate tetap open | retain/replicate public custody fixture bytes dengan dual-identity seam binding; no production verification claim | `STOP_XG25_CUSTODY_CONTRACT_OR_DECISION_ABSENT` |
 | DEP-EM7P-01 | EM7+ proposal ratification untuk rows `proposal-pending-ratification` (stage workspace/scale measurement/audit chain artifacts) | yes untuk proposal artifact classes | yes | yes bila phase memakai class itu | yes | yes | proposal-pending-ratification | existing EM6 fixture classes only | `STOP_EM7PLUS_PROPOSAL_UNRATIFIED` |
 | DEP-XM-ANCHOR-01 | authoritative schema/validator for `xm-anchor-binding-manifest` required by section 1.4 | yes untuk F-XM composite enforcement | yes untuk composite loss drill pass/fail final | yes untuk composite readiness evidence | yes | yes | design floor chosen here, exact schema upstream absent | report `bytesAvailable` on synthetic package only | `STOP_XM_ANCHOR_BINDING_SCHEMA_ABSENT` |
 | DEP-CONSUME-01 | exact consumption marker/binding schema + final migration transaction atomicity amendment | yes untuk artifact-pair consumption enforcement | yes untuk activation/consumption oracle | yes | yes | yes | absent-pending-amendment row 37 | seal/no-consume fixture lifecycle only | `STOP_CONSUMPTION_BINDING_SCHEMA_ABSENT` |
@@ -6793,7 +6803,11 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "XG-25"
       ],
       "requiredArtifactKinds": [
-        "AMENDMENT_OR_RATIFIED_SCHEMA"
+        "AMENDMENT_OR_RATIFIED_SCHEMA",
+        "GOLDEN_VECTOR_ARTIFACT",
+        "INDEPENDENT_REVIEW_ACCEPTANCE",
+        "OWNER_DECISION_RECORD",
+        "VALIDATOR_ARTIFACT"
       ],
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
@@ -6823,8 +6837,152 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofKinds": [
         "NONE"
       ],
-      "upstreamRequirementIds": [],
-      "upstreamProofCoverage": []
+      "upstreamRequirementIds": [
+        "LANE25-R2-B01",
+        "LANE25-R2-B02",
+        "LANE25-R2-B03",
+        "LANE25-R2-B04",
+        "LANE25-R2-B05",
+        "LANE25-R2-B06",
+        "LANE25-R2-B07",
+        "LANE25-R2-B08",
+        "LANE25-R2-B09",
+        "LANE25-R2-B10",
+        "XG-25"
+      ],
+      "upstreamProofCoverage": [
+        {
+          "requirementId": "LANE25-R2-B01",
+          "coverageStatus": "SATISFIED",
+          "proofArtifactRef": {
+            "present": true,
+            "value": {
+              "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
+              "schemaVersion": "1",
+              "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
+              "sha256": "603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f"
+            }
+          }
+        },
+        {
+          "requirementId": "LANE25-R2-B02",
+          "coverageStatus": "SATISFIED",
+          "proofArtifactRef": {
+            "present": true,
+            "value": {
+              "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
+              "schemaVersion": "1",
+              "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
+              "sha256": "603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f"
+            }
+          }
+        },
+        {
+          "requirementId": "LANE25-R2-B03",
+          "coverageStatus": "SATISFIED",
+          "proofArtifactRef": {
+            "present": true,
+            "value": {
+              "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
+              "schemaVersion": "1",
+              "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
+              "sha256": "603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f"
+            }
+          }
+        },
+        {
+          "requirementId": "LANE25-R2-B04",
+          "coverageStatus": "SATISFIED",
+          "proofArtifactRef": {
+            "present": true,
+            "value": {
+              "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
+              "schemaVersion": "1",
+              "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
+              "sha256": "603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f"
+            }
+          }
+        },
+        {
+          "requirementId": "LANE25-R2-B05",
+          "coverageStatus": "SATISFIED",
+          "proofArtifactRef": {
+            "present": true,
+            "value": {
+              "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
+              "schemaVersion": "1",
+              "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
+              "sha256": "603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f"
+            }
+          }
+        },
+        {
+          "requirementId": "LANE25-R2-B06",
+          "coverageStatus": "SATISFIED",
+          "proofArtifactRef": {
+            "present": true,
+            "value": {
+              "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
+              "schemaVersion": "1",
+              "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
+              "sha256": "603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f"
+            }
+          }
+        },
+        {
+          "requirementId": "LANE25-R2-B07",
+          "coverageStatus": "SATISFIED",
+          "proofArtifactRef": {
+            "present": true,
+            "value": {
+              "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
+              "schemaVersion": "1",
+              "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
+              "sha256": "603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f"
+            }
+          }
+        },
+        {
+          "requirementId": "LANE25-R2-B08",
+          "coverageStatus": "SATISFIED",
+          "proofArtifactRef": {
+            "present": true,
+            "value": {
+              "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
+              "schemaVersion": "1",
+              "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
+              "sha256": "603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f"
+            }
+          }
+        },
+        {
+          "requirementId": "LANE25-R2-B09",
+          "coverageStatus": "SATISFIED",
+          "proofArtifactRef": {
+            "present": true,
+            "value": {
+              "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
+              "schemaVersion": "1",
+              "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
+              "sha256": "603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f"
+            }
+          }
+        },
+        {
+          "requirementId": "LANE25-R2-B10",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "XG-25",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        }
+      ]
     },
     {
       "dependencyId": "DEP-XM-ANCHOR-01",
@@ -6913,6 +7071,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
 }
 ```
 
+DEP-XG25-01 proof coverage resolution exact (XCSEAM-R1-03 remediation): `LANE25-R2-B01..B09` coverage entries menunjuk typed coverage artifact `kasir-sendiri.lane25-r2-docs-contract-coverage.v1` (canonical digest `603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f`, embedded machine object di `docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md` section 3.6A). Artifact itu memetakan setiap exact requirement id ke digest-pinned trust runbook evidence tokens + round-15 review ref, sehingga coverage machine-resolvable per requirement — bukan prose verdict. Status artifact `SATISFIED_DOCS_CONTRACT` adalah docs-contract coverage saja dengan non-claims eksplisit (`NOT_EXECUTABLE_VERIFICATION`/`NOT_PRODUCTION_GO`/`NOT_REGISTRY_RATIFIED`); ia tidak mengubah `OWNER_DECISION_ABSENT`/`STILL_BLOCKED` status dependency ini, dan `LANE25-R2-B10`/`XG-25` tetap `BLOCKED` tanpa proof ref.
+
 DEP-REG current precondition R4 exact: registry R5 candidate reference boleh dicatat dengan `authorityState=AMENDMENT_CANDIDATE_NON_AUTHORITATIVE`; finalReportStatus wajib `STILL_BLOCKED`. Digest artifact-CAS lama yang dipin registry tidak lagi current setelah amendment ini; refresh registry/revalidation artifact adalah prerequisite proof, bukan optional note.
 
 ## 16. Gate traceability matrix
@@ -6941,7 +7101,7 @@ DEP-REG current precondition R4 exact: registry R5 candidate reference boleh dic
 3. **Bukan production GO** dan tidak menurunkan/menaikkan gate mana pun pada XG-01..XG-28.
 4. Tidak merancang ulang backup encryption/key custody architecture; interaction dengan `docs/runbooks/backup-key-custody.md` dicatat sebagai consequence, bukan perubahan.
 5. Tidak mengubah EM6/boundary/federated/copy-forward artifact schemas. Opsi yang menyiratkan perubahan schema (O-CAS1/2 untuk EM6, O-REL1) dinyatakan explicit memerlukan amendment/versioning lane tersendiri.
-6. Tidak menutup upstream blocker ADV-05/06/11/12/13/14/15/17/19, Lane-25 R2-B01..B10, WS-04 B1–B10, central artifact registry, detached envelope transport, schema `xm-anchor-binding-manifest`, atau consumption binding. Dependency itu dinyatakan exact pada section 15 sebagai STOP/fail-closed, bukan closure palsu.
+6. Tidak menutup upstream blocker ADV-05/06/11/12/13/14/15/17/19, Lane-25 R2-B10 executable hard gate/owner/implementation gates, WS-04 B1–B10, central artifact registry, detached envelope transport, schema `xm-anchor-binding-manifest`, atau consumption binding. Lane-25 R2-B01..B09 hanya diakui satisfied sebagai docs-contract proof trust round-15, bukan executable closure; dependency itu dinyatakan exact pada section 15/15.1 sebagai STOP/fail-closed, bukan closure palsu.
 7. Tidak memutuskan owner gate lain (XG-06 workspace retention detail EM6, XG-18 freeze budget, XG-25 signing custody) walau berinteraksi; interaction dicatat, ownership tidak diambil.
 
 ## 18. Verifikasi lane docs-only

@@ -442,11 +442,40 @@ trustCasReplicationBinding = {
 copyCorrespondence = {
   replicaDomainId:str(120),
   copyId:str(120),
-  casCopyState:"UNVERIFIED"|"VERIFYING"|"VERIFIED"|"CORRUPT"|"QUARANTINED"|"REPAIRING"|"AVAILABLE_COPY"|"UNAVAILABLE_COPY"|"RETIRED_COPY",
-  trustCopyState:"UNVERIFIED"|"VERIFYING"|"AVAILABLE"|"QUARANTINED"|"REPAIRING"|"UNAVAILABLE",
-  casContentSha256:hex64,
-  trustRecomputedContentDigest:hex64
+  casPresence:"PRESENT"|"ABSENT",
+  trustPresence:"PRESENT"|"ABSENT",
+  casCopyState:"UNVERIFIED"|"VERIFYING"|"VERIFIED"|"CORRUPT"|"QUARANTINED"|"REPAIRING"|"AVAILABLE_COPY"|"UNAVAILABLE_COPY"|"RETIRED_COPY"|"ABSENT",
+  trustCopyState:"UNVERIFIED"|"VERIFYING"|"AVAILABLE"|"QUARANTINED"|"REPAIRING"|"UNAVAILABLE"|"ABSENT",
+  casContentSha256:taggedHex,
+  trustRecomputedContentDigest:taggedHex,
+  casPositiveCounted:"YES"|"NO",
+  trustPositiveCounted:"YES"|"NO",
+  correspondenceClass:"POSITIVE_COUNTED"|"NON_POSITIVE"|"POSITIVE_ASYMMETRY"|"ONE_SIDED"
 }
+```
+
+Presence/shape invariants exact (violation => `XCSEAM2_BINDING_SCHEMA_INVALID`):
+
+1. `casPresence="PRESENT"` berpasangan exact dengan `casCopyState` bukan `ABSENT`, `casContentSha256.present=true`; `casPresence="ABSENT"` berpasangan exact dengan `casCopyState="ABSENT"`, `casContentSha256.present=false`, `casPositiveCounted="NO"`. Symmetric untuk trust side.
+2. `correspondenceClass` adalah derived field exact: `ONE_SIDED` bila exactly one presence `PRESENT`; `POSITIVE_ASYMMETRY` bila both present dan exactly one positive-counted `YES`; `POSITIVE_COUNTED` bila both present dan both `YES`; `NON_POSITIVE` bila both present dan both `NO`. Tidak ada nilai lain dan tidak ada kebebasan assignment.
+
+Positive predicate exact (total function atas evidence fields; proof artifact content validation tetap milik validation proper masing-masing kontrak dan tidak diulang di sini):
+
+```text
+casPositive(copy) = true iff semua exact:
+  copyState = AVAILABLE_COPY
+  AND staleMarker = NONE
+  AND contentSha256 = artifactIdentity.casStorageObjectDigest
+  AND verificationEvidenceRefs/publishEvidenceRefs/independenceEvidenceRefs nonempty
+
+trustPositive(copy) = true iff semua exact:
+  copyState = AVAILABLE
+  AND verification.result = pass
+  AND verification.recomputedContentDigest = artifactIdentity.trustArtifactDigest
+  AND independenceProofRef present (typed evidenceRef)
+  AND freshness integer exact: evaluatedAtUtcMicros(quorum) - verification.verifiedAtUtcMicros
+      <= maxVerificationAgeMicros, unsigned arithmetic setelah decimal conversion;
+      negative difference (verifiedAt di masa depan) membuat predicate false
 ```
 
 Validation exact:
@@ -455,13 +484,17 @@ Validation exact:
 2. Resolve `trustVerificationReportRef` melalui SEAM-1 dual-index resolution. Report harus valid menurut trust verification proper; binding tidak menggantikan signature/epoch/catalog validation.
 3. Report harus memiliki exactly one applicable `replicationQuorums[]` entry untuk `artifactIdentity.trustArtifactContentId`. Zero entry => `XCSEAM2_REPLICATION_COVERAGE_ABSENT`; duplicate applicable entry => hard invalid.
 4. Scalar equality wajib setelah integer conversion: `casReplicationSummary.requiredQuorum == trustReplicationQuorum.requiredIndependentCopies` dan `casReplicationSummary.bytesAvailable == trustReplicationQuorum.verifiedIndependentCopyCount`. Mismatch => `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH`.
-5. `copyCorrespondence` disortir by `(replicaDomainId,copyId)`, unique pair, dan harus exactly match copy pairs yang digunakan untuk quorum pada kedua evidence objects. Field-name mapping exact: `copyCorrespondence.replicaDomainId` harus equal string `copyStates[].replicaDomainId` pada CAS evidence **dan** equal string `copies[].replicaDomain` pada trust `replicationQuorum` (kedua kontrak memakai nama field berbeda untuk domain locator yang sama); `copyId` identical spelling pada kedua sisi. Missing/extra pair atau domain-string mismatch => `XCSEAM2_REPLICATION_COPY_MISMATCH`.
-6. Untuk setiap correspondence: `casContentSha256` harus equal `artifactIdentity.casStorageObjectDigest`; `trustRecomputedContentDigest` harus equal `artifactIdentity.trustArtifactDigest`. Untuk `BYTE_IDENTICAL` kedua nilai equal; untuk `DUAL_LANE25_ROOT` perbedaan harus cocok dengan identity binding. Mismatch => `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH`.
-7. Copy state positive correspondence exact: CAS `AVAILABLE_COPY` hanya boleh berkorespondensi dengan trust `AVAILABLE` plus verification pass/fresh/independent. CAS `QUARANTINED` tidak boleh dihitung positive trust copy. `staleMarker=FORKED/UNKNOWN` pada CAS copy membuat copy tidak countable; bila trust tetap menghitungnya, outcome `XCSEAM2_REPLICATION_COPY_MISMATCH`.
-8. Positive aggregate mapping exact: CAS `AVAILABLE` ↔ trust `AVAILABLE` dengan `availabilityBoundary="availability-valid"`; CAS `DEGRADED` ↔ trust `DEGRADED` dengan `availabilityBoundary="content-valid-degraded"`; CAS `UNAVAILABLE` ↔ trust `UNAVAILABLE` dengan `availabilityBoundary="unavailable"`; CAS `UNVERIFIED` tidak pernah menjadi trust availability positive. Pelanggaran mapping ini => `XCSEAM2_REPLICATION_STATE_MISMATCH`. Catatan semantic exact: CAS `DEGRADED` dapat timbul dari composite dependency blocker meskipun dua copy bytes ada; dalam case divergen seperti itu tidak ada binding positive valid — consumer fail-closed. Binding adalah evidence of exact correspondence, bukan mandate bahwa correspondence selalu ada.
-9. CAS `BLOCKED_UPSTREAM` atau `FAIL_CLOSED` adalah non-claimable state. Verification report tidak boleh memakai evidence itu untuk outcome `pass` availability/quorum; bila trust quorum entry tetap `AVAILABLE` atau positive `DEGRADED` berdasarkan evidence itu, outcome binding `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE`.
-10. `observationRelation` ordering exact: `CAS_INPUT_TO_TRUST` requires `cas.evaluatedAtUtcMicros <= trustQuorum.evaluatedAtUtcMicros`; `TRUST_INPUT_TO_CAS` requires reverse ordering; `INDEPENDENT_PARALLEL` membuat binding hanya corroboration, bukan causal proof input. Ordering violation => `XCSEAM2_REPLICATION_TIME_ORDER_INVALID`.
-11. Binding valid tidak berarti production availability/GO. Ia hanya membuktikan bahwa dua evidence streams menunjuk artifact/quorum/copy yang sama pada scope dan waktu yang dinyatakan.
+5. Underlying evidence copy-list validity: duplicate `(replicaDomain,copyId)` pair dalam satu evidence object, atau copy-list underlying evidence melanggar invariant kontraknya sendiri, => `XCSEAM2_UNDERLYING_EVIDENCE_INVALID`. Multiple copies per domain dengan copyId berbeda adalah legal dan masing-masing mendapat row sendiri.
+6. Copy-set construction total union exact: `copyCorrespondence` wajib memuat exactly one row per distinct pair `(replicaDomain,copyId)` yang muncul pada **union** `copyStates[]` CAS evidence dan `copies[]` trust quorum — tidak boleh kurang, tidak boleh lebih, tidak boleh duplicate. Rows disortir by `(replicaDomainId,copyId)` ascending lexicographic byte order. Field-name mapping exact: `copyCorrespondence.replicaDomainId` harus equal string `copyStates[].replicaDomainId` pada CAS evidence **dan** equal string `copies[].replicaDomain` pada trust `replicationQuorum` (kedua kontrak memakai nama field berbeda untuk domain locator yang sama); `copyId` identical spelling pada kedua sisi. Tidak ada konsep "copy yang digunakan untuk quorum" sebagai subset pilihan — quantification selalu union total. Missing/extra/duplicate/unsorted row atau domain-string mismatch => `XCSEAM2_REPLICATION_COPY_MISMATCH`.
+7. Strict union=intersection validity: setiap row `correspondenceClass="ONE_SIDED"` (copy ada hanya pada satu evidence stream) membuat binding invalid `XCSEAM2_REPLICATION_COPY_MISMATCH`. Evidence streams yang genuine divergen tidak dapat menghasilkan binding valid; remediation satu-satunya adalah menyamakan coverage verification lalu rebuild binding. One-sided copy tidak pernah silently dropped.
+8. Positive asymmetry exact: row both-present dengan exactly one positive predicate true (`correspondenceClass="POSITIVE_ASYMMETRY"`) membuat binding invalid `XCSEAM2_REPLICATION_COPY_MISMATCH` — termasuk case CAS copy `staleMarker=FORKED/UNKNOWN` atau non-`AVAILABLE_COPY` sedangkan trust copy positive, dan sebaliknya.
+9. Both-positive rows: `correspondenceClass="POSITIVE_COUNTED"` wajib berpasangan dengan exact state pair `(AVAILABLE_COPY, AVAILABLE)`; state pair lain dengan both-positive flags adalah shape inconsistency `XCSEAM2_BINDING_SCHEMA_INVALID`. `casContentSha256` harus equal `artifactIdentity.casStorageObjectDigest`; `trustRecomputedContentDigest` harus equal `artifactIdentity.trustArtifactDigest`. Untuk `BYTE_IDENTICAL` kedua nilai equal; untuk `DUAL_LANE25_ROOT` perbedaan harus cocok dengan identity binding. Mismatch => `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH`.
+10. Non-positive state mapping total: untuk rows `NON_POSITIVE`, **setiap** kombinasi state non-positive kedua sisi adalah representable dan tidak dengan sendirinya menginvalidasi binding; states dicatat sebagai evidence apa adanya tanpa equivalence claim. Positive-countability adalah satu-satunya dimension yang dikomparasikan binding — freshness/independence/stale proofs tetap divalidasi trust-proper/CAS-proper. Hard contradiction input (misalnya CAS `staleMarker=FORKED`) sudah membuat aggregate CAS `FAIL_CLOSED` dan ditangani rule 13 non-claimable di bawah, bukan dengan silent tolerance pada copy level.
+11. Deterministic scalar recomputation wajib: validator menghitung `casDomainCount` = jumlah distinct `replicaDomainId` pada rows `casPositiveCounted="YES"` dan `trustDomainCount` = jumlah distinct `replicaDomainId` pada rows `trustPositiveCounted="YES"` (domain dedupe exact, bukan copy count). Keduanya harus equal satu sama lain, equal `casReplicationSummary.bytesAvailable`, dan equal `trustReplicationQuorum.verifiedIndependentCopyCount`. Karena rules 7-9 memaksa positive rows berkorespondensi exact, ketidakcocokan apa pun pada check ini adalah internal inconsistency => `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH`.
+12. Positive aggregate mapping exact: CAS `AVAILABLE` ↔ trust `AVAILABLE` dengan `availabilityBoundary="availability-valid"`; CAS `DEGRADED` ↔ trust `DEGRADED` dengan `availabilityBoundary="content-valid-degraded"`; CAS `UNAVAILABLE` ↔ trust `UNAVAILABLE` dengan `availabilityBoundary="unavailable"`; CAS `UNVERIFIED` tidak pernah menjadi trust availability positive. Pelanggaran mapping ini => `XCSEAM2_REPLICATION_STATE_MISMATCH`. Catatan semantic exact: CAS `DEGRADED` dapat timbul dari composite dependency blocker meskipun dua copy bytes ada; dalam case divergen seperti itu tidak ada binding positive valid — consumer fail-closed. Binding adalah evidence of exact correspondence, bukan mandate bahwa correspondence selalu ada.
+13. CAS `BLOCKED_UPSTREAM` atau `FAIL_CLOSED` adalah non-claimable state. Verification report tidak boleh memakai evidence itu untuk outcome `pass` availability/quorum; bila trust quorum entry tetap `AVAILABLE` atau positive `DEGRADED` berdasarkan evidence itu, outcome binding `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE`.
+14. `observationRelation` ordering exact: `CAS_INPUT_TO_TRUST` requires `cas.evaluatedAtUtcMicros <= trustQuorum.evaluatedAtUtcMicros`; `TRUST_INPUT_TO_CAS` requires reverse ordering; `INDEPENDENT_PARALLEL` membuat binding hanya corroboration, bukan causal proof input. Ordering violation => `XCSEAM2_REPLICATION_TIME_ORDER_INVALID`.
+15. Binding valid tidak berarti production availability/GO. Ia hanya membuktikan bahwa dua evidence streams menunjuk artifact/quorum/copy yang sama pada scope dan waktu yang dinyatakan.
 
 ### 3.4 Destruction binding schema strict
 
@@ -544,6 +577,7 @@ Closed outcome tokens untuk evaluasi binding:
 | `XCSEAM2_SUBJECT_CLASS_INVALID` | private-key copy/secret-bearing subject atau subject class tidak applicable |
 | `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH` | trust digest/byte size dan CAS digest/byte size tidak cocok dengan identity relation/binding |
 | `XCSEAM2_REPLICATION_COVERAGE_ABSENT` | verification report tidak memiliki applicable quorum entry |
+| `XCSEAM2_UNDERLYING_EVIDENCE_INVALID` | underlying replication evidence object invalid pada kontraknya sendiri, termasuk duplicate `(replicaDomain,copyId)` pair dalam satu copy list; binding validator tidak melanjutkan correspondence evaluation |
 | `XCSEAM2_REPLICATION_COPY_MISMATCH` | copy pair/state/countability tidak bijective atau inconsistent |
 | `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` | required quorum atau verified/available count tidak equal |
 | `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE` | CAS blocked/fail-closed evidence dipakai untuk positive trust availability claim |
@@ -571,6 +605,18 @@ Negative vectors berikut adalah contract-level mutation vectors yang wajib direp
 | `XCSEAM2-REP-NEG-004` | hapus satu `(replicaDomainId,copyId)` dari `copyCorrespondence` tetapi biarkan kedua evidence objects tetap memuat copy itu | `XCSEAM2_REPLICATION_COPY_MISMATCH` |
 | `XCSEAM2-REP-NEG-005` | CAS copy `staleMarker=FORKED`/`UNKNOWN` tetap dihitung sebagai trust `AVAILABLE` copy | `XCSEAM2_REPLICATION_COPY_MISMATCH` |
 | `XCSEAM2-REP-NEG-006` | CAS aggregate `FAIL_CLOSED` atau `BLOCKED_UPSTREAM`, tetapi trust quorum entry mengklaim `AVAILABLE` dan report memakainya sebagai pass evidence | `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE` |
+| `XCSEAM2-REP-NEG-007` | copy `(offsite-a,copy-2)` ada pada CAS evidence tetapi absent dari trust quorum copies (one-sided CAS) | `XCSEAM2_REPLICATION_COPY_MISMATCH`; one-sided copy tidak silently dropped |
+| `XCSEAM2-REP-NEG-008` | copy both-present, CAS `AVAILABLE_COPY` positive tetapi trust copy `VERIFYING`/`UNVERIFIED` (positive asymmetry) | `XCSEAM2_REPLICATION_COPY_MISMATCH` |
+| `XCSEAM2-REP-NEG-009` | duplicate `(replicaDomainId,copyId)` pair dua kali dalam `copyStates[]` CAS evidence yang sama | `XCSEAM2_UNDERLYING_EVIDENCE_INVALID` |
+| `XCSEAM2-REP-NEG-010` | `copyCorrespondence` memuat row `POSITIVE_COUNTED` dengan state pair `(VERIFIED, AVAILABLE)` atau selain `(AVAILABLE_COPY, AVAILABLE)` | `XCSEAM2_BINDING_SCHEMA_INVALID` |
+| `XCSEAM2-REP-NEG-011` | dua copy same-domain `(offsite-a,copy-1)`/`(offsite-a,copy-2)` positive dihitung scalar `"2"` alih-alih domain-dedupe `"1"` pada salah satu/both evidence scalars | `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` |
+
+Positive golden vectors wajib (binding construction valid; validator harus menerima keduanya sebagai valid-structure correspondence evidence):
+
+| vector | exact construction | expected outcome |
+|---|---|---|
+| `XCSEAM2-REP-POS-001` | duplicate-domain fixture: `(offsite-a,copy-1)` dan `(offsite-a,copy-2)` both `AVAILABLE_COPY`/`AVAILABLE` positive both sides plus `(offsite-b,copy-1)` positive; scalars `bytesAvailable=verifiedIndependentCopyCount="2"` (domain dedupe), `requiredQuorum=requiredIndependentCopies="2"`; rows sorted, semua `POSITIVE_COUNTED` | binding valid-structure; scalar `"2"` bukan `"3"` |
+| `XCSEAM2-REP-POS-002` | mixed non-positive fixture zero positive copies: rows `(offsite-a,copy-1)` pair `(VERIFYING, VERIFYING)`, `(offsite-b,copy-1)` pair `(UNAVAILABLE_COPY, UNAVAILABLE)`, `(offsite-c,copy-1)` pair `(VERIFIED, UNVERIFIED)` — semua `NON_POSITIVE`; scalars zero/zero; aggregate CAS `UNAVAILABLE` ↔ trust `UNAVAILABLE` boundary `unavailable` | binding valid-structure; non-positive states tercatat apa adanya tanpa invalidation copy-level |
 | `XCSEAM2-DEST-NEG-001` | gunakan trust custody event valid dengan `action="approve-destruction"` sebagai destruction completion | `XCSEAM2_TRUST_ACTION_INVALID` |
 | `XCSEAM2-DEST-NEG-002` | trust event menunjuk artifact trust digest A, sedangkan semua `targetCopyRefs` menunjuk storage object artifact B | `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH` |
 | `XCSEAM2-DEST-NEG-003` | witness transcript `destroy-artifact` tidak memuat pass `residue-scan-pass` atau `inventory-pass` | `XCSEAM2_TRUST_DESTRUCTION_PROOF_INCOMPLETE` |

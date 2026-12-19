@@ -289,3 +289,19 @@ Self-validation mechanical docs-level menghasilkan **42/42 checks pass**, mencak
 Tidak ada klaim bahwa blocker round-6 tertutup final. Semua disposition di atas hanya kandidat sampai independent re-review merecompute byte vectors, parse/replay machines, validate constructor semantics row-by-row, dan menilai apakah docs-level canonical artifacts cukup independently constructible. XG-16/XG-17/XG-23/XG-25 tetap blocked; tidak ada implementation, owner decision, registry ratification, production readiness, atau production GO.
 
 Independent reviewer berikut wajib membaca final commit range round-7, bukan hanya record ini; recompute semua digest/length; parse registry/vector JSON; memeriksa constructor artifacts dan state/event matrices; serta memutuskan apakah documentation-vector doctrine round-6 terpenuhi substantif.
+
+## 13. Round-8 honesty record dan re-review preparation
+
+Input round-8: independent review canonical blob `41a9a1926561597fba6ddda7ff99259e3e3b9e7a` pada path `docs/reviews/artifact-cas-round7-independent-review-2026-12.md`, verdict **NEEDS-CHANGES** dengan dua blocker residual replication/deadline machine-vector foundation dan legal-hold lifecycle normalization. Record ini bukan pembatalan verdict.
+
+### 13.1 Disposition jujur round-8
+
+| Area | Round-8 disposition kandidat |
+|---|---|
+| Replication/deadline machine + negative-vector union | **CORRECTED-DOCUMENTATION-CANDIDATE**. Deadline machine sekarang memakai closed event enum dan concrete expanded rows tanpa multi-state selector; count-vector copy entries sekarang lengkap dengan evidence refs yang resolve ke embedded canonical proof artifacts; union menambah scalar too-low, missing publish proof, verified-count mismatch, dan omitted-copy-key schema rejection di samping scalar too-high/duplicate domain/transition/deadline vectors. `NV-REP-007` memakai scalar derived-count konsisten agar mengisolasi missing publish proof. Belum runtime validator execution. |
+| Legal-hold lifecycle normalization | **CORRECTED-DOCUMENTATION-CANDIDATE**. Lifecycle table sekarang enum-only concrete rows dengan closed event enum; comma/slash expansion dan dynamic `recorded priorBlockingState` target dihapus; precedence state-memory-over-release-proof ditulis exact; negative vectors untuk missing/corrupt/unknown state memory embedded. Belum runtime lifecycle engine execution. |
+| Residual exactness note `GV-DEP-BAD-001` | **CLEANED-DOCUMENTATION-CANDIDATE**. Embedded digest diregenerate ke recompute reviewer/self `8e9535e5db8d736667a376142a0ea4eab9c0d59d1e86dc5c5ffe92eea9d61a32`, sehingga vector mengisolasi invalid transitive namespace/schema tanpa undocumented digest mismatch tambahan. |
+
+Semua regression wins round-7 yang diakui reviewer harus tetap dipertahankan: canonical digest vectors, dependency proof/applicability, 31/31 drill digest reproduction, CAS-DR-004/005 byte execution, replication utama, scan machine, legal canonical vectors, dan schema-filename coherence tidak boleh diregresikan. XG-16/XG-17/XG-23/XG-25 tetap blocked. Tidak ada implementation, owner decision, registry ratification, production readiness, atau production GO.
+
+Independent re-review ulang wajib membaca final commit range round-8, reconstruct deadline/legal machines, parse semua negative vectors, validate evidence-ref resolution, recompute digests, dan memastikan tidak ada regression pada wins round-7. Disposition di atas hanya kandidat sampai review itu selesai.

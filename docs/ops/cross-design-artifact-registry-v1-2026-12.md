@@ -2173,55 +2173,55 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "registryFamily": "lane ini sendiri — correction-input evidence chain, tidak ada rows posture terpisah",
         "integratedReviewsAtPin": [
           {
-            "path": "docs/reviews/ws03-r10-independent-review-2026-12.md",
-            "verdict": "NEEDS-CHANGES",
-            "round": 0
-          },
-          {
-            "path": "docs/reviews/ws03-r11-independent-review-2026-12.md",
-            "verdict": "NEEDS-CHANGES",
-            "round": 0
-          },
-          {
-            "path": "docs/reviews/ws03-r12-independent-review-2026-12.md",
-            "verdict": "NEEDS-CHANGES",
-            "round": 0
-          },
-          {
-            "path": "docs/reviews/ws03-r13-independent-review-2026-12.md",
-            "verdict": "NEEDS-CHANGES",
-            "round": 0
-          },
-          {
-            "path": "docs/reviews/ws03-r14-independent-review-2026-12.md",
-            "verdict": "NEEDS-CHANGES",
-            "round": 0
-          },
-          {
             "path": "docs/reviews/ws03-r4-independent-review-2026-12.md",
             "verdict": "NEEDS-CHANGES",
-            "round": 0
+            "round": 4
           },
           {
             "path": "docs/reviews/ws03-r5-independent-review-2026-12.md",
             "verdict": "NEEDS-CHANGES",
-            "round": 0
+            "round": 5
           },
           {
             "path": "docs/reviews/ws03-r6-independent-review-2026-12.md",
             "verdict": "NEEDS-CHANGES",
-            "round": 0
+            "round": 6
           },
           {
             "path": "docs/reviews/ws03-r9-independent-review-2026-12.md",
             "verdict": "NEEDS-CHANGES",
-            "round": 0
+            "round": 9
+          },
+          {
+            "path": "docs/reviews/ws03-r10-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 10
+          },
+          {
+            "path": "docs/reviews/ws03-r11-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 11
+          },
+          {
+            "path": "docs/reviews/ws03-r12-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 12
+          },
+          {
+            "path": "docs/reviews/ws03-r13-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 13
+          },
+          {
+            "path": "docs/reviews/ws03-r14-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 14
           }
         ],
         "latestIntegratedReviewAtPin": {
-          "path": "docs/reviews/ws03-r9-independent-review-2026-12.md",
+          "path": "docs/reviews/ws03-r14-independent-review-2026-12.md",
           "verdict": "NEEDS-CHANGES",
-          "round": 0
+          "round": 14
         },
         "rowsPostureAtPin": "n/a-self-lane"
       },

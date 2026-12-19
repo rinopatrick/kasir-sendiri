@@ -97,11 +97,11 @@ Evidence exact:
 
 1. `stateManifestConsistencyRule` dan `pointInTimeSemanticsContract` hanya string prose di root currency block (`R14REG:L1893-L1894`). Tidak ada structured schema object, enum machine state, review-ref type, lane mapping table, atau closed validation algorithm.
 2. `0B.7` validation order (`R14REG:L1968-L1970`) tidak menyebut `stateManifestConsistencyRule`, `pointInTimeSemanticsContract`, `postPinObservations`, atau family state consistency sama sekali. Trigger enum section 0A juga tidak memiliki trigger `state-inconsistent-with-manifest`.
-3. Rule memakai target imaginary `dependencyManifest` lagi. Literal mechanical check “manifest review wajib direferensikan stateEvidenceRefs” gagal pada current bytes:
-   - `ws01-owner-correction-wire`: manifest memuat `docs/reviews/ws01-streaming-round4-independent-review-2026-12.md`, tetapi exact `stateEvidenceRefs` match count 0/1 karena ref berbentuk kalimat `... verdict READY-INTEGRATE integrated at pin`, bukan exact path;
-   - `owner-packet-machine-artifacts`: exact match count 0/4 karena refs menambahkan suffix ` pinned digest-exact...`;
+3. Rule memakai target imaginary `dependencyManifest` lagi. Mechanical check “manifest review wajib direferensikan stateEvidenceRefs” gagal pada current bytes bahkan sebelum mempersoalkan matching mode:
+   - `owner-packet-machine-artifacts` manifest memuat `docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md`, tetapi path itu absent entirely dari family `stateEvidenceRefs` (`R14REG:L165-L168`); ini failure bahkan under lenient substring matching;
+   - under literal exact-array-element matching, owner match count 0/4 karena refs menambahkan suffix ` pinned digest-exact...`, dan WS-01 match count 0/1 karena ref berbentuk kalimat `... verdict READY-INTEGRATE integrated at pin`, bukan exact path;
    - trust exact match 4/4, WS-04 8/8, CAS 6/6.
-   Jika lane bermaksud substring/annotated-path matching, itu harus dinyatakan machine-exact; sekarang tidak.
+   Jika lane bermaksud substring/annotated-path matching, itu harus dinyatakan machine-exact; sekarang tidak. Dan lenient matching pun tidak menyelamatkan owner remediation-r1 omission.
 4. Informational vs lagging-state split juga tidak schema-level. `postPinObservations.role` tetap `informational-only-non-normative` (`R14REG:L1871`), sementara doctrine baru menyatakan seluruh moving-lane states dalam currency block adalah normative machine contract. Tidak ada machine boundary yang menentukan field mana informational dan field mana validation input.
 
 Impact: klaim “derived-state doctrine machine-exact” tidak benar. Consumer strict tidak dapat mengeksekusi consistency contract tanpa improvisasi parsing prose. Bahkan literal execution terhadap bytes current sudah invalid untuk owner/WS-01 atau tidak executable sama sekali.

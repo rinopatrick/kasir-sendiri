@@ -19,6 +19,8 @@ R9 micro-correction (sangat sempit, tanpa substansi): (1) state CAS/WS-04 dikore
 
 R10 substantive correction: (1) R9-01 artifactRole machine model direkonsiliasi ke satu authority — canonical wire role kebab-case tanpa annotations, annotations machine-only closed-enum, matrixRoleText provenance byte-exact; positive wires XV-P1/DV kini validatable end-to-end. (2) R9-02 identity/provenance prose disamakan machine truth — revision r9, revisionPolicy exact, bf9a3f62 dilabel historis/superseded di semua dokumen. (3) pin loop ke 9fcfeaba194b640b7ba9d50cb0fe19378d7f4a17 dengan 65+2=67 dokumen (2 review evidence baru); semantic movement window berupa whitespace normalization sweep keeper-wide — 7 dependency documents digest berubah byte-level tanpa perubahan substansi kontrak, recomputed byte-exact; classification metadata-only untuk sweep tersebut, point-fixture updates pada file ops/ di luar manifest docs. Tidak ada bagian R10 yang membuka Lane 28 atau production GO.
 
+R11 correction (empat blocker medium review round-10): (1) R10-01 — blockingDependencies/stateEvidenceRefs/movingLanePostPinStatesAtRefresh direkonsiliasi byte-consisten dengan integrated reviews at-pin (CAS r2..r6, WS-04 r2..r7, trust r13); window-movement note dikoreksi exact membedakan whitespace cleanup vs absolute-path sanitization vs point-fixture updates; recurrence kelas R6-06 ditutup struktural, posture fail-closed dipertahankan. (2) R10-02 — canonical review ws03-r9 + ws03-r10 masuk evidence manifest dengan correctionInputCompletenessRule explicit (manifest 72 dokumen). (3) R10-03 — residual example r8 pada revalidation schema dikoreksi current-exact. (4) R10-04 — companion addendum ada di reconciliation/self-review docs. Tidak ada bagian R11 yang membuka Lane 28 atau production GO.
+
 ## 0A. Provenance pin, dependency manifest, dan invalidation machine contract
 
 Registry R5 memisahkan tiga hal yang pada R4 tercampur:
@@ -38,7 +40,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "9fcfeaba194b640b7ba9d50cb0fe19378d7f4a17",
+    "integrationCommit": "9180503cb23b74ef1e3c044b76cc688479e9a930",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes",
     "refreshNote": "r9 micro-refresh: pin advanced f0c7d9c -> 7f7e1c8 (keeper tip re-read at execution with loop gate). Window contains only conveyor-status.md ledger movement — zero dependency document modification or addition — so all pre-existing blobSha256 values remain byte-exact valid; re-verified mechanically in this revision. Prior note: r8 refresh advanced 3f24ddd -> f0c7d9c with owner-surface semantic movement recomputed."
@@ -110,14 +112,17 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "ws04 remediation R3 independent review integrated at pin with verdict NEEDS-CHANGES (4 blockers R3-01..R3-04)",
         "ws04 remediation round-4 independent review integrated at pin with verdict NEEDS-CHANGES (R3-03 CLOSED-CONTRACT; R4-01/02/03 open)",
         "ws04 remediation round-5 independent review integrated at pin with verdict NEEDS-CHANGES (substantive improvement; R4-01/02/03 not machine-exactly closed)",
-        "ws04 round-6 correction completed at 82643f96 per keeper ledger at pin (R5-01/02/03 closed contract-level); independent re-review round-6 dispatched but NOT yet integrated at pin; WS-04 remains NOT_DISPATCHABLE",
-        "upstream taxonomy unsettled: registry does not standardize any transitional enum; rows explicitly blocked per section 2.7"
+        "ws04 remediation round-6 independent review integrated at pin with verdict NEEDS-CHANGES (R5-01 PARTIAL/NOT-CLOSED A0 profile compatibility vacuous/non-constructible; R6-01 null edge ledgerEntryRefs)",
+        "ws04 remediation round-7 independent review integrated at pin with verdict NEEDS-CHANGES; round-8 correction in flight per keeper ledger at pin",
+        "rows remain explicitly blocked — identity inventory only, fail-closed consumption"
       ],
       "stateEvidenceRefs": [
-        "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md pinned digest-exact",
-        "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md pinned digest-exact",
-        "docs/reviews/ws04-remediation-r4-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence",
-        "docs/reviews/ws04-remediation-r5-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence"
+        "docs/reviews/ws04-remediation-independent-review-r2-2026-12.md",
+        "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
+        "docs/reviews/ws04-remediation-r4-independent-review-2026-12.md",
+        "docs/reviews/ws04-remediation-r5-independent-review-2026-12.md",
+        "docs/reviews/ws04-remediation-r6-independent-review-2026-12.md",
+        "docs/reviews/ws04-remediation-r7-independent-review-2026-12.md"
       ]
     },
     {
@@ -125,15 +130,18 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "normalizationState": "deferred-out-of-scope",
       "blockingDependencies": [
         "artifact-cas remediation R2 independent review integrated at pin with verdict NEEDS-CHANGES (7 blockers)",
-        "artifact-cas round-3 independent review integrated at pin with verdict NEEDS-CHANGES; round-4 correction dispatched",
+        "artifact-cas round-3 independent review integrated at pin with verdict NEEDS-CHANGES",
         "artifact-cas round-4 independent review integrated at pin with verdict NEEDS-CHANGES (round-4 correction 00a59e4 substantive but not final)",
-        "artifact-cas round-5 correction completed post-pin-review-window at 14019bc per keeper ledger at pin; independent re-review round-5 dispatched but NOT yet integrated at pin",
+        "artifact-cas round-5 independent review integrated at pin with verdict NEEDS-CHANGES (3 blockers R5-B1..B3, review 72820ca)",
+        "artifact-cas round-6 independent review integrated at pin with verdict NEEDS-CHANGES (6 mechanical blockers); round-7 correction in flight per keeper ledger at pin",
         "retention/dependency-order registry gate R4-REG-RETENTION-DEPENDENCY-ORDER-GATE unresolved"
       ],
       "stateEvidenceRefs": [
-        "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md pinned digest-exact",
-        "docs/reviews/artifact-cas-round3-independent-review-2026-12.md pinned digest-exact in moving-lane-integrated-review-evidence",
-        "docs/reviews/artifact-cas-round4-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence"
+        "docs/reviews/artifact-cas-independent-review-r2-2026-12.md",
+        "docs/reviews/artifact-cas-round3-independent-review-2026-12.md",
+        "docs/reviews/artifact-cas-round4-independent-review-2026-12.md",
+        "docs/reviews/artifact-cas-round5-independent-review-2026-12.md",
+        "docs/reviews/artifact-cas-round6-independent-review-2026-12.md"
       ]
     },
     {
@@ -752,9 +760,35 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
           "path": "docs/reviews/ws04-remediation-r6-independent-review-2026-12.md",
           "blobSha256": "b411142fff8b062f89640075ab0e7acaca34eefb57eb8d5f512b3484957a9907",
           "role": "integrated independent review WS-04 round-6 — verdict NEEDS-CHANGES: R5-01 tetap PARTIAL/NOT-CLOSED (A0 profile compatibility vacuous/non-constructible), R5-02/R5-03 open, plus R6-01 null edge ledgerEntryRefs; rows ws04-rehearsal-exact-artifacts tetap explicitly blocked"
+        },
+        {
+          "path": "docs/reviews/ws03-r9-independent-review-2026-12.md",
+          "blobSha256": "570d55fcd9c65b57f60426f794ab2b01675cbf08a0048c1200d1fcf9817248f8",
+          "role": "integrated independent review WS-03 registry round-9 — correction input exact untuk revision r9/R10 (blockers R9-01 artifactRole contradiction, R9-02 identity/provenance); verdict NEEDS-CHANGES"
+        },
+        {
+          "path": "docs/reviews/ws03-r10-independent-review-2026-12.md",
+          "blobSha256": "3cdc9542e3ded81e0128f732a0a2ef98d3538dcc2b86706a26399216f59e155e",
+          "role": "integrated independent review WS-03 registry round-10 — correction input exact untuk revision round-11 ini (blockers R10-01..R10-04); verdict NEEDS-CHANGES"
+        },
+        {
+          "path": "docs/reviews/artifact-cas-round6-independent-review-2026-12.md",
+          "blobSha256": "357bb4802b05c0c660973e1f93c17f172aa753df03581816efec02b12880d956",
+          "role": "integrated independent review artifact-CAS round-6 — verdict NEEDS-CHANGES (6 mechanical blockers); family artifact-cas-retention tetap deferred-out-of-scope"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r7-independent-review-2026-12.md",
+          "blobSha256": "76c5738832b9fe7156c4195aaaa020ed7182f071dc2642b1e3cd7bdc6fb5dd8b",
+          "role": "integrated independent review WS-04 round-7 — verdict NEEDS-CHANGES; rows ws04-rehearsal-exact-artifacts tetap explicitly blocked"
+        },
+        {
+          "path": "docs/reviews/trust-custody-round13-independent-review-2026-12.md",
+          "blobSha256": "89fe8045c5258ead3beea1474b12af998512e1fb0b6deb4c43dd5929decd6574",
+          "role": "integrated independent review trust-custody round-13 — verdict NEEDS-CHANGES (Ed25519 milestone acknowledged, residual defects open); rows XG-25 tetap conditional-deferred fail-closed"
         }
       ],
-      "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored"
+      "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored",
+      "correctionInputCompletenessRule": "correction-input-completeness.v1: setiap independent review terintegrasi atas lane registry ini yang menjadi correction input suatu revision WAJIB masuk dependency group ini dengan role correction-input exact; self-exemption hanya berlaku untuk review atas exact candidate revision yang sama (belum ada saat authoring), tidak untuk review atas candidate sebelumnya yang mendrive correction. Rule ini menutup kelas defect R10-02 secara struktural: completeness pola ini berlaku uniform untuk R5/R6/R9/R10 dan seterusnya."
     }
   ],
   "contextScopes": [
@@ -1785,15 +1819,15 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "postPinObservations": {
     "role": "informational-only-non-normative",
-    "note": "post-pin observations pada pin 9fcfeab: ledger keeper mencatat merge-draft decision owner (kontrak in-flux boleh masuk main sebagai draft non-authoritative; conveyor remediation BERLANJUT di keeper setelah merge — ini bukan production GO bukan implementation authorization). trust: round-11 e5fe432 (key-copy closed shape fixed, residual hard defects coverage closure recipe + backup-copied null), round-12/13 berjalan — rows XG-25 tetap conditional-deferred fail-closed. WS-04: round-6 review terintegrasi NEEDS-CHANGES (R5-01 PARTIAL/NOT-CLOSED, R6-01 null edge) — rows tetap explicitly blocked. artifact-CAS: round-5 review terintegrasi NEEDS-CHANGES (R5-B1..B3) — family tetap deferred-out-of-scope. owner: round-4 READY-INTEGRATE (R8), round-5+ correction belum terintegrasi at pin — rows tetap conditional-deferred. semantic movement window: whitespace/hard-break normalization sweep keeper-wide plus perbaikan point-fixtures; 7 dependency documents berganti digest (recomputed byte-exact), nol deletion dalam manifest.",
+    "note": "post-pin observations pada pin 9180503: owner decisions 1b/2a/3a dieksekusi — merge ke main selesai di d3b002e sebagai draft non-authoritative (BUKAN production GO, BUKAN implementation authorization; conveyor remediation berlanjut). Window movement 9fcfeab..a41f1fc: empat review additions (artifact-cas-round6, trust-custody-round13, ws03-r10, ws04-remediation-r7) + ledger; nol dependency documents berganti digest dalam window ini. Koreksi window note round-10 (R10-01): pergerakan 7 dependency documents pada window sebelumnya dibedakan exact — 4 documents whitespace-only trailing-space cleanup; 3 documents sanitasi absolute path lokal (federated-bridge-amendments-r3, migration-test-contract-coverage, signing-trust-custody-r1, owner decision 1b cleanup 8cac673); point-fixture updates berada pada file ops/ di luar manifest. Semua moving lanes tetap fail-closed; tidak ada fake-normalize.",
     "documents": [],
     "movingLanePostPinStatesAtRefresh": [
-      "trust-custody: round-9 verified at e1edb1f (protected-metadata defect confirmed fixed, quorum 6/6); 5/8 priorities open fail-closed; round-10 in flight per keeper ledger at pin; rows remain conditional-deferred fail-closed",
-      "ws04-rehearsal: round-5 review integrated at pin NEEDS-CHANGES; round-6 correction completed at 82643f96 per keeper ledger at pin with re-review round-6 dispatched but not yet integrated; rows remain explicitly blocked",
-      "owner-packet: round-4 review integrated at pin READY-INTEGRATE with owner-surface semantic movement landed in keeper (digests recomputed); machine closure artifact normalization not reassessed in refresh-only round; rows remain conditional-deferred fail-closed",
-      "artifact-cas: round-4 review integrated at pin NEEDS-CHANGES; round-5 correction completed at 14019bc per keeper ledger at pin with re-review round-5 dispatched but not yet integrated; family remains deferred-out-of-scope fail-closed"
+      "trust-custody: round-13 independent review integrated at pin with verdict NEEDS-CHANGES (Ed25519 milestone independently acknowledged; residual hard defects open); trust correction continuing per keeper ledger at pin; rows remain conditional-deferred fail-closed",
+      "ws04-rehearsal: round-7 independent review integrated at pin with verdict NEEDS-CHANGES; round-8 correction in flight per keeper ledger at pin; rows remain explicitly blocked",
+      "artifact-cas: round-6 independent review integrated at pin with verdict NEEDS-CHANGES (6 mechanical blockers); round-7 correction in flight per keeper ledger at pin; family remains deferred-out-of-scope",
+      "owner-packet: round-4 review integrated at pin READY-INTEGRATE; no newer integrated review at pin; rows remain conditional-deferred fail-closed"
     ],
-    "observationAt": "9fcfeaba194b640b7ba9d50cb0fe19378d7f4a17"
+    "observationAt": "9180503cb23b74ef1e3c044b76cc688479e9a930"
   },
   "dependencyManifestDigestSemantics": {
     "semanticsVersion": "dependency-digest-semantics.v1",
@@ -1835,7 +1869,7 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 | `schema` | string | byte-equal constant `cross-design-artifact-registry-revalidation.v1` |
 | `revalidationId` | string(1..160) | unique per artifact; reuse invalid |
 | `registryCandidateId` | string | byte-equal `registryCandidateId` pada currency block yang dievaluasi |
-| `registryRevision` | string | byte-equal `registryCandidateRevision` yang dievaluasi (misal `r8`) |
+| `registryRevision` | string | byte-equal `registryCandidateRevision` yang dievaluasi (current-exact untuk revision berlaku, misal `r9`) |
 | `registryContentDigest` | string | `sha256:` + 64 lowercase hex sha256 atas **exact bytes file markdown registry** yang dievaluasi; mismatch berarti artifact tidak terikat candidate ini |
 | `evaluatedIntegrationBranch` | string | branch yang dievaluasi, misal `integrate/keeper` |
 | `evaluatedIntegrationCommit` | string | 40 lowercase hex commit yang dievaluasi |

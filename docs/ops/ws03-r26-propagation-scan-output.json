@@ -1,0 +1,139 @@
+{
+  "scanVersion": "ws03-propagation-scan.v3",
+  "countUnit": "non-overlapping exact UTF-8 string occurrences per decoded file; title check is byte-exact first line equality after UTF-8 decode; exactCounts require exact equality while requiredCounts are presence checks for registry and exact-one checks for companions",
+  "regex": "not used \u2014 all patterns are exact literal strings; forbidden literals are scanned with str.count",
+  "exemptions": [
+    "historical round labels R4..R13 in addenda/ledger prose are allowed; this scan does not count generic round labels",
+    "no exemption permits the exact false claim, stale transcript phrase, stale CLI shape, stale executor digest, presence-rejection wording, or misal r11 literal"
+  ],
+  "inputs": [
+    {
+      "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
+      "bytes": 336725,
+      "sha256": "dbd2ed94fc2432619822c3f2f4ae5496a9504a25494aa7e754f2f077b7cb5433"
+    },
+    {
+      "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
+      "bytes": 74197,
+      "sha256": "463b5d0392d147b3ffb9b58915b80db0807be194dcac58ef277f77482651e4b3"
+    },
+    {
+      "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
+      "bytes": 40145,
+      "sha256": "c7c91f74952098e2991fbf8a95b534d81d56cd7d5516cecf158372fbd6cd96ae"
+    }
+  ],
+  "files": [
+    {
+      "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
+      "bytes": 336725,
+      "sha256": "dbd2ed94fc2432619822c3f2f4ae5496a9504a25494aa7e754f2f077b7cb5433",
+      "title": "# Registry artifact lintas-desain v1 \u2014 amendment candidate R4, koreksi R14",
+      "titleExpected": "# Registry artifact lintas-desain v1 \u2014 amendment candidate R4, koreksi R14",
+      "titlePass": true,
+      "forbiddenCounts": {
+        "misal r11": 0,
+        "`misal r11`": 0,
+        "Sweep R22 sungguhan executable embedded-executor verified": 0,
+        "transcript committed-blob": 0,
+        "presence-rejected": 0,
+        "presence rejected": 0,
+        "tidak legitimate": 0,
+        "verify-registry <pin>": 0,
+        "<pin> <regpath>": 0,
+        "grammarVersion\": \"v5.2\"": 0,
+        "proofSignature": 0,
+        "586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b": 0,
+        "20348e82519ea56a5b828cd03335be69589d07f3b7904257bf1064e3c1394883": 0,
+        "0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd": 0
+      },
+      "forbiddenPass": true,
+      "requiredCounts": {
+        "c37f07ea7ab6657504b3cbddeaf559651cbfff903939892f8c9ef7db079ee1ed": 6,
+        "evaluatedAt-missing": 1,
+        "schema-violation: root-addedPaths-binding-mismatch": 6,
+        "authority-ref: revalidationRootSchemaExtension.truthTable2x2": 4,
+        "exactlyOneValidCombination": 2,
+        "referenceResolutionDomain": 5,
+        "schema-violation: ownerDecisionRef-contentId-unresolvable: <index>": 1,
+        "schema-violation: witnessRef-evidenceRef-digest-mismatch: <index>": 1,
+        "CORRECTION ATTEMPTED NOT_CONFIRMED": 2
+      },
+      "requiredPass": true,
+      "exactCounts": {
+        "Lane 28 tetap hard-blocked": 4
+      },
+      "exactPass": true,
+      "pass": true
+    },
+    {
+      "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
+      "bytes": 74197,
+      "sha256": "463b5d0392d147b3ffb9b58915b80db0807be194dcac58ef277f77482651e4b3",
+      "title": "# Rekonsiliasi lintas-desain WS-03 \u2014 koreksi R14",
+      "titleExpected": "# Rekonsiliasi lintas-desain WS-03 \u2014 koreksi R14",
+      "titlePass": true,
+      "forbiddenCounts": {
+        "misal r11": 0,
+        "`misal r11`": 0,
+        "Sweep R22 sungguhan executable embedded-executor verified": 0,
+        "transcript committed-blob": 0,
+        "presence-rejected": 0,
+        "presence rejected": 0,
+        "tidak legitimate": 0,
+        "verify-registry <pin>": 0,
+        "<pin> <regpath>": 0,
+        "grammarVersion\": \"v5.2\"": 0,
+        "proofSignature": 0,
+        "586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b": 0,
+        "20348e82519ea56a5b828cd03335be69589d07f3b7904257bf1064e3c1394883": 0,
+        "0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd": 0
+      },
+      "forbiddenPass": true,
+      "requiredCounts": {
+        "## Addendum propagation R26": 1,
+        "## Addendum propagation R27": 1,
+        "## Addendum propagation R28": 1
+      },
+      "requiredPass": true,
+      "exactCounts": {},
+      "exactPass": true,
+      "pass": true
+    },
+    {
+      "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
+      "bytes": 40145,
+      "sha256": "c7c91f74952098e2991fbf8a95b534d81d56cd7d5516cecf158372fbd6cd96ae",
+      "title": "# Review/self-audit amendment candidate koreksi R14 \u2014 2026-12",
+      "titleExpected": "# Review/self-audit amendment candidate koreksi R14 \u2014 2026-12",
+      "titlePass": true,
+      "forbiddenCounts": {
+        "misal r11": 0,
+        "`misal r11`": 0,
+        "Sweep R22 sungguhan executable embedded-executor verified": 0,
+        "transcript committed-blob": 0,
+        "presence-rejected": 0,
+        "presence rejected": 0,
+        "tidak legitimate": 0,
+        "verify-registry <pin>": 0,
+        "<pin> <regpath>": 0,
+        "grammarVersion\": \"v5.2\"": 0,
+        "proofSignature": 0,
+        "586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b": 0,
+        "20348e82519ea56a5b828cd03335be69589d07f3b7904257bf1064e3c1394883": 0,
+        "0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd": 0
+      },
+      "forbiddenPass": true,
+      "requiredCounts": {
+        "## Addendum propagation R26": 1,
+        "## Addendum propagation R27": 1,
+        "## Addendum propagation R28": 1
+      },
+      "requiredPass": true,
+      "exactCounts": {},
+      "exactPass": true,
+      "pass": true
+    }
+  ],
+  "allPass": true
+}

@@ -1,0 +1,118 @@
+{
+  "evidenceVersion": "ws03-propagation-scan-evidence.v3",
+  "commandExact": "python docs/ops/ws03-r26-propagation-scan.py",
+  "captureCommandExact": "python docs/ops/ws03-r26-propagation-scan.py (subprocess capture_output raw bytes; stdout bytes written to docs/ops/ws03-r26-propagation-scan-output.json)",
+  "cwd": "repository worktree root x/plan-ws03-reconciliation-r5",
+  "capture": {
+    "mode": "subprocess.run capture_output=True raw bytes",
+    "newlineConvention": "scan script writes explicit LF bytes via sys.stdout.buffer; no newline normalization applied",
+    "normalizationApplied": false,
+    "platform": "win32",
+    "pythonVersion": "3.14.2",
+    "perStreamDigestAlgorithm": "sha256 over exact raw captured stream bytes"
+  },
+  "exit": 0,
+  "stderr": "",
+  "stderrBytes": 0,
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdoutBytes": 5869,
+  "stdoutSha256": "ea4fc39c15fa34162b4d043c64f19e3951c4f8e6e89df3f22a89ae7d787126a2",
+  "stdoutCrlfCount": 0,
+  "stderrCrlfCount": 0,
+  "script": {
+    "path": "docs/ops/ws03-r26-propagation-scan.py",
+    "bytes": 4924,
+    "sha256": "ea3cf300f8cda71f5b75ef7018b8aa1c6818d27e279c716e05773b461ef08fc8"
+  },
+  "outputArtifact": {
+    "path": "docs/ops/ws03-r26-propagation-scan-output.json",
+    "bytes": 5869,
+    "sha256": "ea4fc39c15fa34162b4d043c64f19e3951c4f8e6e89df3f22a89ae7d787126a2"
+  },
+  "outputDigest": "ea4fc39c15fa34162b4d043c64f19e3951c4f8e6e89df3f22a89ae7d787126a2",
+  "regex": "not used — all patterns are exact literal strings; forbidden literals are scanned with str.count",
+  "countUnit": "non-overlapping exact UTF-8 string occurrences per decoded file; title check is byte-exact first line equality after UTF-8 decode; exactCounts require exact equality while requiredCounts are presence checks for registry and exact-one checks for companions",
+  "exemptions": [
+    "historical round labels R4..R13 in addenda/ledger prose are allowed; this scan does not count generic round labels",
+    "no exemption permits the exact false claim, stale transcript phrase, stale CLI shape, stale executor digest, presence-rejection wording, or misal r11 literal"
+  ],
+  "inputFiles": [
+    {
+      "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
+      "bytes": 336725,
+      "sha256": "dbd2ed94fc2432619822c3f2f4ae5496a9504a25494aa7e754f2f077b7cb5433"
+    },
+    {
+      "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
+      "bytes": 74197,
+      "sha256": "463b5d0392d147b3ffb9b58915b80db0807be194dcac58ef277f77482651e4b3"
+    },
+    {
+      "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
+      "bytes": 40145,
+      "sha256": "c7c91f74952098e2991fbf8a95b534d81d56cd7d5516cecf158372fbd6cd96ae"
+    }
+  ],
+  "allPass": true,
+  "perFileResults": [
+    {
+      "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
+      "bytes": 336725,
+      "sha256": "dbd2ed94fc2432619822c3f2f4ae5496a9504a25494aa7e754f2f077b7cb5433",
+      "titlePass": true,
+      "forbiddenPass": true,
+      "requiredPass": true,
+      "exactPass": true,
+      "pass": true,
+      "nonzeroForbiddenCounts": {},
+      "requiredCounts": {
+        "c37f07ea7ab6657504b3cbddeaf559651cbfff903939892f8c9ef7db079ee1ed": 6,
+        "evaluatedAt-missing": 1,
+        "schema-violation: root-addedPaths-binding-mismatch": 6,
+        "authority-ref: revalidationRootSchemaExtension.truthTable2x2": 4,
+        "exactlyOneValidCombination": 2,
+        "referenceResolutionDomain": 5,
+        "schema-violation: ownerDecisionRef-contentId-unresolvable: <index>": 1,
+        "schema-violation: witnessRef-evidenceRef-digest-mismatch: <index>": 1,
+        "CORRECTION ATTEMPTED NOT_CONFIRMED": 2
+      },
+      "exactCounts": {
+        "Lane 28 tetap hard-blocked": 4
+      }
+    },
+    {
+      "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
+      "bytes": 74197,
+      "sha256": "463b5d0392d147b3ffb9b58915b80db0807be194dcac58ef277f77482651e4b3",
+      "titlePass": true,
+      "forbiddenPass": true,
+      "requiredPass": true,
+      "exactPass": true,
+      "pass": true,
+      "nonzeroForbiddenCounts": {},
+      "requiredCounts": {
+        "## Addendum propagation R26": 1,
+        "## Addendum propagation R27": 1,
+        "## Addendum propagation R28": 1
+      },
+      "exactCounts": {}
+    },
+    {
+      "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
+      "bytes": 40145,
+      "sha256": "c7c91f74952098e2991fbf8a95b534d81d56cd7d5516cecf158372fbd6cd96ae",
+      "titlePass": true,
+      "forbiddenPass": true,
+      "requiredPass": true,
+      "exactPass": true,
+      "pass": true,
+      "nonzeroForbiddenCounts": {},
+      "requiredCounts": {
+        "## Addendum propagation R26": 1,
+        "## Addendum propagation R27": 1,
+        "## Addendum propagation R28": 1
+      },
+      "exactCounts": {}
+    }
+  ]
+}

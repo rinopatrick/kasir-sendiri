@@ -1072,3 +1072,10 @@ R4 r22 correction substantif (2 commit): executor program nyata entrypoint+3 CLI
 
 - WS-04 r18 correction selesai di canonical branch tip f1d885c (47 metric rows/10 atomic units, machine sweep pass, npm verify pass 1941/0). Independent review r18 mcp:f91656d2 thread x/review-ws04-r18-independent.
 - Running: seam r6 correction mcp:0f8bdb06, r4 r22 review mcp:0241605c.
+
+---
+
+## 2026-12-19T15:17:26Z — integrasi r4-r22 review, dispatch r23
+
+- R4 r22 NEEDS-CHANGES 4 blocker: executor committed invalid Python (149lines/7972bytes vs klaim 100/5597, line 101 shell fragment SyntaxError), addedPaths unsatisfiable round kelima, propagation incomplete + false claim baru, disclosure trivial empty. Positif diakui: universe 51 byte-exact, 100/100 dep digests, extraction 51/51 via prefix executor. Correction r23 dengan protokol execute-committed-bytes wajib dispatched mcp:9e5bd5c8. Verify PASS.
+- Running: ws04 r18 review mcp:f91656d2, seam r6 correction mcp:0f8bdb06.

@@ -17,6 +17,8 @@ R8 refresh-only update: final-refresh gate R7 invalid karena pin `3f24ddd` bukan
 
 R9 micro-correction (sangat sempit, tanpa substansi): (1) state CAS/WS-04 dikoreksi ke fakta pin exact — ledger pada pin yang sama menyatakan CAS round-5 selesai di `14019bc` dan WS-04 round-6 selesai di `82643f96`, keduanya dengan re-review dispatched tetapi belum terintegrasi; klaim "in flight" sebelumnya stale-at-pin; (2) identity prose disamakan dengan machine (koreksi R8); (3) `dependencyManifestVersion` diputus eksplisit format-version revision-independent `dependency-manifest-format.v1` — literal `r6-pin-2026-12-v1` adalah stale misnomer; (4) pin loop gate ulang. Tidak ada bagian R9 yang membuka Lane 28 atau production GO.
 
+R10 substantive correction: (1) R9-01 artifactRole machine model direkonsiliasi ke satu authority — canonical wire role kebab-case tanpa annotations, annotations machine-only closed-enum, matrixRoleText provenance byte-exact; positive wires XV-P1/DV kini validatable end-to-end. (2) R9-02 identity/provenance prose disamakan machine truth — revision r9, revisionPolicy exact, bf9a3f62 dilabel historis/superseded di semua dokumen. (3) pin loop ke 9fcfeaba194b640b7ba9d50cb0fe19378d7f4a17 dengan 65+2=67 dokumen (2 review evidence baru); semantic movement window berupa whitespace normalization sweep keeper-wide — 7 dependency documents digest berubah byte-level tanpa perubahan substansi kontrak, recomputed byte-exact; classification metadata-only untuk sweep tersebut, point-fixture updates pada file ops/ di luar manifest docs. Tidak ada bagian R10 yang membuka Lane 28 atau production GO.
+
 ## 0A. Provenance pin, dependency manifest, dan invalidation machine contract
 
 Registry R5 memisahkan tiga hal yang pada R4 tercampur:
@@ -36,7 +38,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "7f7e1c8ca580767106ad8a12800e4d6be62242a1",
+    "integrationCommit": "9fcfeaba194b640b7ba9d50cb0fe19378d7f4a17",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes",
     "refreshNote": "r9 micro-refresh: pin advanced f0c7d9c -> 7f7e1c8 (keeper tip re-read at execution with loop gate). Window contains only conveyor-status.md ledger movement — zero dependency document modification or addition — so all pre-existing blobSha256 values remain byte-exact valid; re-verified mechanically in this revision. Prior note: r8 refresh advanced 3f24ddd -> f0c7d9c with owner-surface semantic movement recomputed."
@@ -256,7 +258,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         },
         {
           "path": "docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md",
-          "blobSha256": "ce333c220f59a4db805c9fe4b233c3f58384e7c9fb5a4b3c21faa56c72e47b83"
+          "blobSha256": "fcbf82848218d44f86925f4c7c251e8bc2d908649ec7b957b9bcb284b0b1f4d3"
         },
         {
           "path": "docs/ops/copy-forward-engine-design-2026-12.md",
@@ -340,7 +342,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/signing-trust-custody-r1-2026-12.md",
-          "blobSha256": "1106d138cc5a163a36b8006c9d78fe091664660ac440045727c0392cd14fd2ea"
+          "blobSha256": "7b4ea9ddd188f97f477129f9bcd883027519353c7fee0b57616a0db79fdd0589"
         }
       ]
     },
@@ -516,7 +518,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         },
         {
           "path": "docs/ops/production-copy-owner-checklist-2026-12.md",
-          "blobSha256": "d64897b3ba69326e3788bbe4da0fd61f6f18da5a82a59844d2154d3cb65adc60"
+          "blobSha256": "4b4d63ea019cf06efae030e265b82aa3185521bd3277ad85b989327cf2ea2940"
         }
       ]
     },
@@ -613,7 +615,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         },
         {
           "path": "docs/reviews/copy-forward-amendments-r2-2026-12.md",
-          "blobSha256": "330306672b95ab13083106ca79778df95fec9f9b5bdc9f066536084c9c320db7"
+          "blobSha256": "a8894fc863a0b0b51fd79150fd76e65b38b3813707804fbb041f478b26f9308d"
         },
         {
           "path": "docs/reviews/copy-forward-amendments-r3-2026-12.md",
@@ -621,11 +623,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         },
         {
           "path": "docs/reviews/federated-bridge-amendments-r2-2026-12.md",
-          "blobSha256": "71cdbeef5e6266d9a692d8f802b761f7937cb9068443c56616f7d53354e9c563"
+          "blobSha256": "d4e4ebd7a424a8aeedae8955d033b43c81d4eca092229891439a49979e131f62"
         },
         {
           "path": "docs/reviews/federated-bridge-amendments-r3-2026-12.md",
-          "blobSha256": "1c7ad016a38ec06e4cc9274c3ccfbe27f882d77fa5fd88d8dbccd29cf8491325"
+          "blobSha256": "711c836f9e2fcfabe9fea333fca78afaf997662a234da9e16d32329a6b87eae5"
         },
         {
           "path": "docs/reviews/em6-design-amendments-r2-2026-12.md",
@@ -645,7 +647,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/migration-test-contract-coverage-2026-12.md",
-          "blobSha256": "7f302bd1660d72b9c136b8b0c029a14ab2a75c5628ba71602259c7aac8a1e055"
+          "blobSha256": "fd551dd592bda55b1986b993166ab8a53b364c2dd7ba4af846032ee9c428a081"
         }
       ],
       "groupRole": "context-scope-no-artifact-family-effect"
@@ -740,6 +742,16 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
           "path": "docs/reviews/ws04-remediation-r5-independent-review-2026-12.md",
           "blobSha256": "fb3a368b2c2e923d0575413a04e520e7280ddd663ded7a03f63b495929fa7b2e",
           "role": "ws04 remediation round-5 independent review NEEDS-CHANGES integrated at pin; substantive improvement but R4-01/02/03 not machine-exactly closed"
+        },
+        {
+          "path": "docs/reviews/artifact-cas-round5-independent-review-2026-12.md",
+          "blobSha256": "870ff3a68aa900ce44da4be409c8f2d7f8d6b71acd00753f3828de9b9fe42dbd",
+          "role": "integrated independent review artifact-CAS round-5 — verdict NEEDS-CHANGES dengan 3 blocker R5-B1..B3 (review commit 72820ca terintegrasi); CAS round-5 correction 14019bc tidak menutup lane; family artifact-cas-retention tetap deferred-out-of-scope"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r6-independent-review-2026-12.md",
+          "blobSha256": "b411142fff8b062f89640075ab0e7acaca34eefb57eb8d5f512b3484957a9907",
+          "role": "integrated independent review WS-04 round-6 — verdict NEEDS-CHANGES: R5-01 tetap PARTIAL/NOT-CLOSED (A0 profile compatibility vacuous/non-constructible), R5-02/R5-03 open, plus R6-01 null edge ledgerEntryRefs; rows ws04-rehearsal-exact-artifacts tetap explicitly blocked"
         }
       ],
       "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored"
@@ -1773,14 +1785,15 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "postPinObservations": {
     "role": "informational-only-non-normative",
-    "note": "the provenance pin is refreshed to the keeper tip re-read at execution time in this r8 refresh-only candidate; documents integrated or modified after this pin are handled exclusively by the revalidation artifact of section 0B, not by this array",
+    "note": "post-pin observations pada pin 9fcfeab: ledger keeper mencatat merge-draft decision owner (kontrak in-flux boleh masuk main sebagai draft non-authoritative; conveyor remediation BERLANJUT di keeper setelah merge — ini bukan production GO bukan implementation authorization). trust: round-11 e5fe432 (key-copy closed shape fixed, residual hard defects coverage closure recipe + backup-copied null), round-12/13 berjalan — rows XG-25 tetap conditional-deferred fail-closed. WS-04: round-6 review terintegrasi NEEDS-CHANGES (R5-01 PARTIAL/NOT-CLOSED, R6-01 null edge) — rows tetap explicitly blocked. artifact-CAS: round-5 review terintegrasi NEEDS-CHANGES (R5-B1..B3) — family tetap deferred-out-of-scope. owner: round-4 READY-INTEGRATE (R8), round-5+ correction belum terintegrasi at pin — rows tetap conditional-deferred. semantic movement window: whitespace/hard-break normalization sweep keeper-wide plus perbaikan point-fixtures; 7 dependency documents berganti digest (recomputed byte-exact), nol deletion dalam manifest.",
     "documents": [],
     "movingLanePostPinStatesAtRefresh": [
       "trust-custody: round-9 verified at e1edb1f (protected-metadata defect confirmed fixed, quorum 6/6); 5/8 priorities open fail-closed; round-10 in flight per keeper ledger at pin; rows remain conditional-deferred fail-closed",
       "ws04-rehearsal: round-5 review integrated at pin NEEDS-CHANGES; round-6 correction completed at 82643f96 per keeper ledger at pin with re-review round-6 dispatched but not yet integrated; rows remain explicitly blocked",
       "owner-packet: round-4 review integrated at pin READY-INTEGRATE with owner-surface semantic movement landed in keeper (digests recomputed); machine closure artifact normalization not reassessed in refresh-only round; rows remain conditional-deferred fail-closed",
       "artifact-cas: round-4 review integrated at pin NEEDS-CHANGES; round-5 correction completed at 14019bc per keeper ledger at pin with re-review round-5 dispatched but not yet integrated; family remains deferred-out-of-scope fail-closed"
-    ]
+    ],
+    "observationAt": "9fcfeaba194b640b7ba9d50cb0fe19378d7f4a17"
   },
   "dependencyManifestDigestSemantics": {
     "semanticsVersion": "dependency-digest-semantics.v1",

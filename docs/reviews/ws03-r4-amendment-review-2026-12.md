@@ -1,7 +1,7 @@
-# Review/self-audit amendment candidate R4/R5/R6/R7 — 2026-12
+# Review/self-audit amendment candidate R4/R5/R6/R7/R8/R9 — 2026-12
 
 Tanggal: 2026-12
-Status: **self-review lane koreksi R7; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
+Status: **self-review lane koreksi R9; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
 
 Dokumen ini menilai dua artifact candidate yang ditulis lane yang sama:
 
@@ -173,7 +173,7 @@ Sebelum R4 boleh menjadi authoritative, reviewer/owner minimal harus menjawab/me
 13. Apakah custody catalog/transcript/event/report schema spellings dan signature domain labels diterima tanpa normalisasi.
 14. Apakah out-of-scope owner packet machine artifact, artifact CAS/retention schemas, EM7+ proposal formats, WS-04 non-exact artifact roles, WS-01 round-3 eligibility/exact-existing precedence correction, negative drill schema, future trust-domain amendments, dan partition `tableBindings[]` disetujui sebagai deferred surfaces dengan gate eksplisit.
 15. Apakah `exact-federation-first-write-proof.v1` satu schema dengan closed `proofPhase` diterima, atau owner menolak dan meminta split role/version rehearsal-vs-production.
-16. Apakah currency/invalidation v2 diterima: provenance pin `bf9a3f62a2c5d0dba1013c8f339547a642cd7f30`, expanded dependency manifest, trigger enum, self-exemption, movement classification, normalization states, dan mandatory revalidation artifact.
+16. Apakah currency/invalidation v2 diterima: provenance pin (R5-era historis `bf9a3f62a2c5d0dba1013c8f339547a642cd7f30`, sejak itu superseded — pin aktual selalu machine field `provenancePin`), expanded dependency manifest, trigger enum, self-exemption, movement classification, normalization states, dan mandatory revalidation artifact.
 17. Apakah tiga WS-04 exact rehearsal artifact schemas tetap conditional-deferred sampai remediation upstream selesai; bila ya, taxonomy mana yang diratifikasi dan apakah deviation log object-with-rows candidate diterima atau diganti versioned JSONL/row-stream.
 18. Apakah WS-04 refs cukup menjadi authorization/XG closure evidence atau harus masuk `exact-federation-migration-input` profile/versioned schema.
 19. Apakah independent adversarial review menemukan circularity atau semantic erasure yang masih tersisa.

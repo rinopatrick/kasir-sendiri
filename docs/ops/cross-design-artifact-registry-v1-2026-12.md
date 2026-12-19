@@ -1,7 +1,7 @@
-# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R8
+# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R9
 
 Tanggal: 2026-12
-Status: **amendment candidate koreksi R8; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
+Status: **amendment candidate koreksi R9; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
 
 Registry ini adalah kandidat single source untuk identitas artifact lintas WS-01/WS-02/WS-03b/c/d/e, chain EM6–EM10, exact federation lineage migration XG-22, dan signing/trust custody XG-25. Ia tidak menggantikan semantic authority domain masing-masing: partition/closure tetap `archive-cutoff-partition-closure-registry.v1`; selection executable tetap `copyforward-selection-matrix.v1`; report semantics tetap kontrak WS-03e; lineage/installer semantics tetap kontrak XG-22; custody/witness semantics tetap runbook XG-25. Registry ini hanya mengikat identitas, role, producer/consumer, binding, dan failure behavior artifact.
 
@@ -21,7 +21,7 @@ R9 micro-correction (sangat sempit, tanpa substansi): (1) state CAS/WS-04 dikore
 
 Registry R5 memisahkan tiga hal yang pada R4 tercampur:
 
-1. **provenance pin** — commit `bf9a3f62a2c5d0dba1013c8f339547a642cd7f30` hanya menyatakan titik inspeksi historis tempat dependency manifest dihitung;
+1. **provenance pin** — pin aktual selalu machine field `provenancePin` pada currency block (satu-satunya authoritative). Commit `bf9a3f62a2c5d0dba1013c8f339547a642cd7f30` adalah pin R5-era **historis/superseded** — pin telah di-refresh berkali-kali mengikuti keeper tip; pin manapun hanya menyatakan titik inspeksi historis tempat dependency manifest dihitung;
 2. **machine currency** — digest dependency manifest plus revalidation artifact versioned yang harus ada sebelum ratification/implementation use;
 3. **normalization state** — status exact/conditional/deferred per artifact family, sehingga upstream yang masih moving tidak dipalsukan menjadi settled.
 
@@ -32,7 +32,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "schema": "cross-design-artifact-registry-currency.v3",
   "registryCandidateId": "ws03-r5-cross-design-artifact-registry-v1",
   "registryDocumentPath": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
-  "registryCandidateRevision": "r8",
+  "registryCandidateRevision": "r9",
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
@@ -42,8 +42,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "refreshNote": "r9 micro-refresh: pin advanced f0c7d9c -> 7f7e1c8 (keeper tip re-read at execution with loop gate). Window contains only conveyor-status.md ledger movement — zero dependency document modification or addition — so all pre-existing blobSha256 values remain byte-exact valid; re-verified mechanically in this revision. Prior note: r8 refresh advanced 3f24ddd -> f0c7d9c with owner-surface semantic movement recomputed."
   },
   "selfIdentity": {
-    "candidateRevision": "r8",
-    "supersedesCandidateRevision": "r7",
+    "candidateRevision": "r9",
+    "supersedesCandidateRevision": "r8",
     "selfExemption": "integration, review, status movement, or ratification of this exact candidate revision is not dependency movement and never invalidates this candidate; only owner rejection or a newer ratified/superseding amendment triggers REGISTRY_SUPERSEDED_OR_REJECTED",
     "identityCorrectionNote": "r8 identity correction: the round-7 correction chain (commits cc48aa8..c6ce19c) was published with stale identity r6/supersedes-r5; this r8 refresh corrects the lineage exact: r6 (4cca7ad) -> r7 (c6ce19c) -> r8 (this refresh). r8 is a freshness/identity-only refresh of r7 and changes no closure substance."
   },
@@ -1791,7 +1791,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "precedenceRule": "blobSha256 is the sole authoritative pinned digest for revalidation; revalidation entries[].pinnedSha256 must be filled byte-equal from documents[].blobSha256 for the same path; any consumer that substitutes path-content hashes, tree hashes, or commit ids fails closed",
     "legacyNote": "revisions r5/r6 carried a duplicate field sha256 on 49 original documents. r7 verification against pin blob bytes proved it byte-identical for 46 documents but STALE/WRONG for 3 documents (docs/ops/ws01-scale-cost-fix-design-2026-12.md, docs/reviews/ws01-streaming-contract-r1-2026-12.md, docs/ops/em6-streaming-redesign-2026-12.md — the legacy field was not updated when WS-01 round-4 integration changed those blobs; blobSha256 was correct for all 57). The field is withdrawn in r7 as redundant and demonstrably dangerous: dual digest fields can silently disagree. The 8 review-evidence documents never carried it. Producers must not emit the legacy field; consumers encountering it in pre-r7 revisions must treat blobSha256 as authoritative and the legacy field as non-authoritative annotation"
   },
-  "dependencyManifestVersionNote": "explicit decision r9: this field is a FORMAT version of the dependency manifest shape (groups/documents/digest semantics), NOT a pin stamp and NOT a candidate-revision stamp; pin provenance lives in provenancePin.integrationCommit and revision identity in registryCandidateRevision. The prior value r6-pin-2026-12-v1 was a stale misnomer surviving from r6; it is corrected here. Format unchanged since r5 — value remains v1."
+  "dependencyManifestVersionNote": "explicit decision r9: this field is a FORMAT version of the dependency manifest shape (groups/documents/digest semantics), NOT a pin stamp and NOT a candidate-revision stamp; pin provenance lives in provenancePin.integrationCommit and revision identity in registryCandidateRevision. The prior value r6-pin-2026-12-v1 was a stale misnomer surviving from r6; it is corrected here. Format unchanged since r5 — value remains v1.",
+  "revisionPolicy": "revision-policy.v1 exact: substantive corrections yang mengubah machine model, wire schema, validation rule, atau digest semantics WAJIB increment registryCandidateRevision (r9 adalah substantive increment karena R9-01 mengubah artifactRole machine model); non-substantive errata murni pin-facts/title-label yang tidak mengubah machine semantics boleh mempertahankan revision dengan note eksplisit. Setiap increment wajib menyelaraskan machine revision, document title, status line, dan companion documents dalam satu kesatuan."
 }
 ```
 

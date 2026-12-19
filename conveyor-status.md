@@ -951,3 +951,11 @@ WS-04 round-12 tip b035b8a (3 checkpoint: unified signature payload tuple 13-fie
 ## 2026-12-19T07:49:03Z — Cross-contract integration audit lane r1 di-dispatch
 
 Lane audit baru: seam audit lintas kontrak atas state terintegrasi keeper (trust<->CAS identity/storage seam, registry seam, WS-04 upstream U1/U2 mapping, digest cross-reference sweep). Thread mcp:7d5ce150-79f9-4996-8971-daaec0580de5, branch x/audit-cross-contract-r1, read-only docs-only. Lane aktif sekarang: WS-04 r12 review, R4 r15 review, xaudit r1.
+
+---
+
+## 2026-12-19T08:01:55Z — Merge main kedua + cleanup storage besar (mandat owner)
+
+MAIN FAST-FORWARD KEDUA: d3b002e..ed41802 -- trust custody + artifact CAS integrated lanes + semua review evidence kini public di main. Gate lengkap exact candidate ed41802: fresh verify PASS (VERIFY_RC=0), sanitasi 0 hit pada 25 file delta, whitespace diffcheck bersih, freeze implementation 0.
+
+CLEANUP STORAGE (mandat owner eksplisit): (1) 91 worktree t3 finished lanes dihapus, 0 gagal -- direktori worktrees turun ke 0.32 GB; 8 disimpan (3 lane aktif ws04-r2/ws03-r5/xaudit-r1, 2 review running, 3 non-t3 worktree owner). (2) 364 branch lokal fully-merged dihapus (zero-loss: setiap commit reachable dari keeper); 3 skip benar karena checked-out di worktree aktif. (3) 61 branch remote fully-merged ke main dihapus, 0 gagal -- remote kini 10 refs: main, integrate/keeper, 4 backup/scraps, 3 unmerged heritage (docs/operations-readiness-final, feat/identity-recovery-complete, feat/identity-recovery-task14) yang TIDAK disentuh karena punya unique content. Local main ref di worktree kasir-riset tetap stale, tidak dipaksa. gc/prune object store ditunda sampai lane aktif selesai (hindari race dengan lane commits). Review branch cherry-picked sengaja dipertahankan sebagai refs walaupun content-nya terintegrasi -- biaya refs nol, nilai arkeologi ada.

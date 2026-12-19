@@ -7,15 +7,15 @@
   "stderr": "",
   "script": {
     "path": "docs/ops/ws03-r26-propagation-scan.py",
-    "bytes": 3970,
-    "sha256": "60ed2f49cf3f52e44fe7a10a3dad9684296360b89f720dd881b355e467d19297"
+    "bytes": 3946,
+    "sha256": "e5ec779eaaf8e66056862599813b227b979da2fb42b7a11a94d4640c5121274f"
   },
   "outputArtifact": {
     "path": "docs/ops/ws03-r26-propagation-scan-output.json",
-    "bytes": 4615,
-    "sha256": "19d1263abc1cc712e63ca0d6606b215a62ff723202a16e581887e8129813de19"
+    "bytes": 4567,
+    "sha256": "5032042b52c0bbe54c730c041c4d9915c4cb157222a6cd6a3a3bb7dcb9dc944a"
   },
-  "outputDigest": "19d1263abc1cc712e63ca0d6606b215a62ff723202a16e581887e8129813de19",
+  "outputDigest": "5032042b52c0bbe54c730c041c4d9915c4cb157222a6cd6a3a3bb7dcb9dc944a",
   "regex": "not used \u2014 all patterns are exact literal strings; forbidden literals are scanned with str.count",
   "countUnit": "non-overlapping exact UTF-8 string occurrences per decoded file; title check is byte-exact first line equality after UTF-8 decode",
   "exemptions": [
@@ -30,13 +30,13 @@
     },
     {
       "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
-      "bytes": 71920,
-      "sha256": "9ce14c2eb0d666230786636c55d8b29b120eb3ba2dee184356fc87cb7dc76a92"
+      "bytes": 71932,
+      "sha256": "23ba58a888bd1791860144a43d6fff263cdcbaebf4c32ab199bf35ed13bf16c9"
     },
     {
       "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
-      "bytes": 37844,
-      "sha256": "382f8d99454aec95a6b7eeaf8d21bc5a74331c67d8bad68875c7a0a27c7d50c6"
+      "bytes": 37880,
+      "sha256": "79276fe23c549cbeecb68c67397fd6bb912bc3e3c788ef992fb63b4b47613854"
     }
   ],
   "allPass": true,
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
-      "bytes": 71920,
-      "sha256": "9ce14c2eb0d666230786636c55d8b29b120eb3ba2dee184356fc87cb7dc76a92",
+      "bytes": 71932,
+      "sha256": "23ba58a888bd1791860144a43d6fff263cdcbaebf4c32ab199bf35ed13bf16c9",
       "titlePass": true,
       "forbiddenPass": true,
       "requiredPass": true,
@@ -73,8 +73,8 @@
     },
     {
       "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
-      "bytes": 37844,
-      "sha256": "382f8d99454aec95a6b7eeaf8d21bc5a74331c67d8bad68875c7a0a27c7d50c6",
+      "bytes": 37880,
+      "sha256": "79276fe23c549cbeecb68c67397fd6bb912bc3e3c788ef992fb63b4b47613854",
       "titlePass": true,
       "forbiddenPass": true,
       "requiredPass": true,

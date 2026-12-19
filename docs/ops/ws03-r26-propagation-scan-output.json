@@ -14,13 +14,13 @@
     },
     {
       "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
-      "bytes": 71920,
-      "sha256": "9ce14c2eb0d666230786636c55d8b29b120eb3ba2dee184356fc87cb7dc76a92"
+      "bytes": 71932,
+      "sha256": "23ba58a888bd1791860144a43d6fff263cdcbaebf4c32ab199bf35ed13bf16c9"
     },
     {
       "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
-      "bytes": 37844,
-      "sha256": "382f8d99454aec95a6b7eeaf8d21bc5a74331c67d8bad68875c7a0a27c7d50c6"
+      "bytes": 37880,
+      "sha256": "79276fe23c549cbeecb68c67397fd6bb912bc3e3c788ef992fb63b4b47613854"
     }
   ],
   "files": [
@@ -57,10 +57,10 @@
     },
     {
       "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
-      "bytes": 71920,
-      "sha256": "9ce14c2eb0d666230786636c55d8b29b120eb3ba2dee184356fc87cb7dc76a92",
-      "title": "# Rekonsiliasi lintas-desain WS-03 \u2014 amendment candidate R4, koreksi R13",
-      "titleExpected": "# Rekonsiliasi lintas-desain WS-03 \u2014 amendment candidate R4, koreksi R13",
+      "bytes": 71932,
+      "sha256": "23ba58a888bd1791860144a43d6fff263cdcbaebf4c32ab199bf35ed13bf16c9",
+      "title": "# Rekonsiliasi lintas-desain WS-03 \u2014 koreksi R13",
+      "titleExpected": "# Rekonsiliasi lintas-desain WS-03 \u2014 koreksi R13",
       "titlePass": true,
       "forbiddenCounts": {
         "misal r11": 0,
@@ -84,8 +84,8 @@
     },
     {
       "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
-      "bytes": 37844,
-      "sha256": "382f8d99454aec95a6b7eeaf8d21bc5a74331c67d8bad68875c7a0a27c7d50c6",
+      "bytes": 37880,
+      "sha256": "79276fe23c549cbeecb68c67397fd6bb912bc3e3c788ef992fb63b4b47613854",
       "title": "# Review/self-audit amendment candidate koreksi R13 \u2014 2026-12",
       "titleExpected": "# Review/self-audit amendment candidate koreksi R13 \u2014 2026-12",
       "titlePass": true,

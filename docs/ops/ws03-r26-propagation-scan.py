@@ -10,7 +10,7 @@ TARGETS = [
 ]
 EXPECTED_TITLES = {
     'docs/ops/cross-design-artifact-registry-v1-2026-12.md': '# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R13',
-    'docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md': '# Rekonsiliasi lintas-desain WS-03 — amendment candidate R4, koreksi R13',
+    'docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md': '# Rekonsiliasi lintas-desain WS-03 — koreksi R13',
     'docs/reviews/ws03-r4-amendment-review-2026-12.md': '# Review/self-audit amendment candidate koreksi R13 — 2026-12',
 }
 FORBIDDEN = [

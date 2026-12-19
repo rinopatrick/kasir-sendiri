@@ -758,7 +758,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     }
   ],
   "artifactRowModel": {
-    "rowModelVersion": "registry-row-model.v2",
+    "rowModelVersion": "registry-row-model.v3",
     "rowKeyRule": "artifactSchema is the unique machine key identifying exactly one matrix row; rowId is a stable uppercase alias that never changes across registry revisions; consumers must key on artifactSchema, never on rowId casing variants or filenames",
     "rowCount": 72,
     "familyAssignmentRuleVersion": "registry-row-family-assignment.v1",
@@ -770,7 +770,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "semantic-registry"
+        "artifactRole": "semantic-registry",
+        "matrixRoleText": "semantic-registry",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOFF-SCHEMA-DESCRIPTOR-V1",
@@ -779,7 +781,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "schema-descriptor"
+        "artifactRole": "schema-descriptor",
+        "matrixRoleText": "schema-descriptor",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOFF-CANONICALIZATION-SUITE-V1",
@@ -788,7 +792,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "canonicalization-suite"
+        "artifactRole": "canonicalization-suite",
+        "matrixRoleText": "canonicalization-suite",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOFF-TIMEZONE-COMPILATION-V1",
@@ -797,7 +803,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "temporal-compilation"
+        "artifactRole": "temporal-compilation",
+        "matrixRoleText": "temporal-compilation",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOFF-FREEZE-RECONCILIATION-V1",
@@ -806,7 +814,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "freeze-reconciliation"
+        "artifactRole": "freeze-reconciliation",
+        "matrixRoleText": "freeze-reconciliation",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOFF-KEY-IDEMPOTENCY-REGISTRY-V1",
@@ -815,7 +825,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "key-idempotency-registry"
+        "artifactRole": "key-idempotency-registry",
+        "matrixRoleText": "key-idempotency-registry",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOFF-FRAUD-CLOSURE-REGISTRY-V1",
@@ -824,7 +836,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "fraud-closure-registry"
+        "artifactRole": "fraud-closure-registry",
+        "matrixRoleText": "fraud-closure-registry",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOFF-TAIL-MEASUREMENT-V1",
@@ -833,7 +847,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "closure-tail-measurement"
+        "artifactRole": "closure-tail-measurement",
+        "matrixRoleText": "closure-tail-measurement",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOFF-ARCHIVE-SEAL-V1",
@@ -842,7 +858,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "archive-seal"
+        "artifactRole": "archive-seal",
+        "matrixRoleText": "archive-seal",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOFF-BOUNDARY-MANIFEST-V1",
@@ -851,7 +869,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "boundary-manifest"
+        "artifactRole": "boundary-manifest",
+        "matrixRoleText": "boundary-manifest",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOVER-CLOSURE-ATTESTATION-V1",
@@ -860,7 +880,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "closure-attestation"
+        "artifactRole": "closure-attestation",
+        "matrixRoleText": "closure-attestation",
+        "roleAnnotations": []
       },
       {
         "rowId": "ARCHIVE-CUTOFF-TRUST-BUNDLE-V1",
@@ -869,7 +891,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.1",
         "custodyFamily": "archive-boundary",
-        "artifactRole": "trust-bundle external input"
+        "artifactRole": "trust-bundle",
+        "matrixRoleText": "trust-bundle external input",
+        "roleAnnotations": [
+          "external-input"
+        ]
       },
       {
         "rowId": "COPYFORWARD-BASELINE-ARTIFACT-V1",
@@ -878,7 +904,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.2",
         "custodyFamily": "copyforward",
-        "artifactRole": "baseline-artifact HOUT"
+        "artifactRole": "baseline-artifact",
+        "matrixRoleText": "baseline-artifact HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-BASELINE-INPUT-BOUNDARY-PROOF-V1",
@@ -887,7 +917,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.2",
         "custodyFamily": "copyforward",
-        "artifactRole": "baseline-input-boundary-proof HOUT"
+        "artifactRole": "baseline-input-boundary-proof",
+        "matrixRoleText": "baseline-input-boundary-proof HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-BASELINE-MEMBERSHIP-ORACLE-MANIFEST-V1",
@@ -896,7 +930,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.2",
         "custodyFamily": "copyforward",
-        "artifactRole": "baseline-oracle-manifest HOUT"
+        "artifactRole": "baseline-oracle-manifest",
+        "matrixRoleText": "baseline-oracle-manifest HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-BASELINE-MEMBERSHIP-ORACLE-ROWS-V1",
@@ -905,7 +943,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.2",
         "custodyFamily": "copyforward",
-        "artifactRole": "baseline-oracle-rows HOUT"
+        "artifactRole": "baseline-oracle-rows",
+        "matrixRoleText": "baseline-oracle-rows HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-MOVEMENT-ORDERING-PROOF-V1",
@@ -914,7 +956,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.2",
         "custodyFamily": "copyforward",
-        "artifactRole": "movement-ordering-proof HOUT"
+        "artifactRole": "movement-ordering-proof",
+        "matrixRoleText": "movement-ordering-proof HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-EFFECT-ALGEBRA-V1",
@@ -923,7 +969,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.2",
         "custodyFamily": "copyforward",
-        "artifactRole": "effect-algebra HOUT"
+        "artifactRole": "effect-algebra",
+        "matrixRoleText": "effect-algebra HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "MOVEMENT-COST-RECONSTRUCTION-PROOF-V1",
@@ -932,7 +982,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.2",
         "custodyFamily": "ws01-owner-correction",
-        "artifactRole": "cost-reconstruction-proof HOUT"
+        "artifactRole": "cost-reconstruction-proof",
+        "matrixRoleText": "cost-reconstruction-proof HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "MOVEMENT-COST-OWNER-CORRECTIONS",
@@ -941,7 +995,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.2",
         "custodyFamily": "ws01-owner-correction",
-        "artifactRole": "owner-correction input"
+        "artifactRole": "owner-correction",
+        "matrixRoleText": "owner-correction input",
+        "roleAnnotations": [
+          "input"
+        ]
       },
       {
         "rowId": "COPYFORWARD-SELECTION-MATRIX-V1",
@@ -950,7 +1008,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "selection-matrix HOUT"
+        "artifactRole": "selection-matrix",
+        "matrixRoleText": "selection-matrix HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-RESOLVER-INVENTORY-V1",
@@ -959,7 +1021,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "resolver-inventory HOUT"
+        "artifactRole": "resolver-inventory",
+        "matrixRoleText": "resolver-inventory HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-MUTABLE-SELECTIVE-MATRIX-V1",
@@ -968,7 +1034,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "mutable-matrix HOUT"
+        "artifactRole": "mutable-matrix",
+        "matrixRoleText": "mutable-matrix HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-DEPENDENCY-GRAPH-V1",
@@ -977,7 +1047,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "dependency-graph HOUT"
+        "artifactRole": "dependency-graph",
+        "matrixRoleText": "dependency-graph HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-CLOSURE-PLAN-V1",
@@ -986,7 +1060,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "closure-plan HOUT"
+        "artifactRole": "closure-plan",
+        "matrixRoleText": "closure-plan HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-COPY-PLAN-V1",
@@ -995,7 +1073,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "copy-plan HOUT"
+        "artifactRole": "copy-plan",
+        "matrixRoleText": "copy-plan HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-SCHEMA-INVENTORY-V1",
@@ -1004,7 +1086,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "schema-inventory HOUT"
+        "artifactRole": "schema-inventory",
+        "matrixRoleText": "schema-inventory HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-ROW-PARTITION-MANIFEST-V1",
@@ -1013,7 +1099,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "row-partition-summary HOUT"
+        "artifactRole": "row-partition-summary",
+        "matrixRoleText": "row-partition-summary HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-ROW-PARTITION-ROWS-V1",
@@ -1022,7 +1112,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "row-partition-rows HOUT"
+        "artifactRole": "row-partition-rows",
+        "matrixRoleText": "row-partition-rows HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-LOGICAL-LINEAGE-COMPANION-V1",
@@ -1031,7 +1125,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "logical-lineage-companion HOUT"
+        "artifactRole": "logical-lineage-companion",
+        "matrixRoleText": "logical-lineage-companion HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-MOVEMENT-ORDINAL-MANIFEST-V1",
@@ -1040,7 +1138,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "movement-ordinal-summary HOUT"
+        "artifactRole": "movement-ordinal-summary",
+        "matrixRoleText": "movement-ordinal-summary HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-MOVEMENT-ORDINAL-ROWS-V1",
@@ -1049,7 +1151,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "movement-ordinal-rows HOUT"
+        "artifactRole": "movement-ordinal-rows",
+        "matrixRoleText": "movement-ordinal-rows HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-ARCHIVE-ONLY-COMPLEMENT-V1",
@@ -1058,7 +1164,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "archive-only-complement HOUT"
+        "artifactRole": "archive-only-complement",
+        "matrixRoleText": "archive-only-complement HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-ARCHIVE-ONLY-COMPLEMENT-KEYS-V1",
@@ -1067,7 +1177,12 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "complement-key-stream conditional HOUT"
+        "artifactRole": "complement-key-stream",
+        "matrixRoleText": "complement-key-stream conditional HOUT",
+        "roleAnnotations": [
+          "conditional",
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-KEY-HIGHWATER-MANIFEST-V1",
@@ -1076,7 +1191,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "key-highwater-manifest HOUT"
+        "artifactRole": "key-highwater-manifest",
+        "matrixRoleText": "key-highwater-manifest HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-IDEMPOTENCY-REGISTRY-V1",
@@ -1085,7 +1204,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "idempotency-registry HOUT"
+        "artifactRole": "idempotency-registry",
+        "matrixRoleText": "idempotency-registry HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-ATTACHMENT-MANIFEST-V1",
@@ -1094,7 +1217,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "attachment-manifest HOUT"
+        "artifactRole": "attachment-manifest",
+        "matrixRoleText": "attachment-manifest HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-SCALE-PROFILE-V1",
@@ -1103,7 +1230,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "scale-profile evidence"
+        "artifactRole": "scale-profile",
+        "matrixRoleText": "scale-profile evidence",
+        "roleAnnotations": [
+          "evidence"
+        ]
       },
       {
         "rowId": "COPYFORWARD-FINALIZATION-JOURNAL-V1",
@@ -1112,7 +1243,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "finalization-journal HOUT"
+        "artifactRole": "finalization-journal",
+        "matrixRoleText": "finalization-journal HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-CONTROL-EXPORT-V1",
@@ -1121,7 +1256,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "control-export HOUT"
+        "artifactRole": "control-export",
+        "matrixRoleText": "control-export HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-CONTROL-PLANE-PREDROP-DIGEST-V1",
@@ -1130,7 +1269,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "control-predrop-digest HOUT"
+        "artifactRole": "control-predrop-digest",
+        "matrixRoleText": "control-predrop-digest HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-SEALED-TARGET-EVIDENCE-MANIFEST-V1",
@@ -1139,7 +1282,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.3",
         "custodyFamily": "copyforward",
-        "artifactRole": "sealed-target-evidence HOUT"
+        "artifactRole": "sealed-target-evidence",
+        "matrixRoleText": "sealed-target-evidence HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "EM6-INPUT-INVENTORY-V1",
@@ -1148,7 +1295,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "em6-em10",
-        "artifactRole": "em6-input-inventory HOUT"
+        "artifactRole": "em6-input-inventory",
+        "matrixRoleText": "em6-input-inventory HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "EM6-INPUT-INVENTORY-V2",
@@ -1157,7 +1308,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "em6-em10",
-        "artifactRole": "conditional boundary-aware input inventory"
+        "artifactRole": "boundary-aware-input-inventory",
+        "matrixRoleText": "conditional boundary-aware input inventory",
+        "roleAnnotations": [
+          "conditional"
+        ]
       },
       {
         "rowId": "EM6-CONVERSION-SPEC-V1",
@@ -1166,7 +1321,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "em6-em10",
-        "artifactRole": "conversion-spec HOUT"
+        "artifactRole": "conversion-spec",
+        "matrixRoleText": "conversion-spec HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "EM6-EXECUTION-CONTRACT-V1",
@@ -1175,7 +1334,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "em6-em10",
-        "artifactRole": "execution-contract HOUT"
+        "artifactRole": "execution-contract",
+        "matrixRoleText": "execution-contract HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "EM6-EVIDENCE-MANIFEST-V1",
@@ -1184,7 +1347,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "em6-em10",
-        "artifactRole": "em6-evidence-manifest HOUT"
+        "artifactRole": "em6-evidence-manifest",
+        "matrixRoleText": "em6-evidence-manifest HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "COPYFORWARD-PARTITION-VERIFIER-V1",
@@ -1193,7 +1360,12 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "copyforward",
-        "artifactRole": "partition-verifier conditional HOUT"
+        "artifactRole": "partition-verifier",
+        "matrixRoleText": "partition-verifier conditional HOUT",
+        "roleAnnotations": [
+          "conditional",
+          "HOUT"
+        ]
       },
       {
         "rowId": "EM7-ACCEPTED-REPORT-V1",
@@ -1202,7 +1374,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "em6-em10",
-        "artifactRole": "em7-accepted-report HOUT"
+        "artifactRole": "em7-accepted-report",
+        "matrixRoleText": "em7-accepted-report HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "EM10-RETIREMENT-EVIDENCE-V1",
@@ -1211,7 +1387,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "em6-em10",
-        "artifactRole": "em10-retirement-evidence HOUT"
+        "artifactRole": "em10-retirement-evidence",
+        "matrixRoleText": "em10-retirement-evidence HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "BRIDGE-READINESS-EVIDENCE-V1",
@@ -1220,7 +1400,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "bridge-report",
-        "artifactRole": "bridge-readiness evidence"
+        "artifactRole": "bridge-readiness",
+        "matrixRoleText": "bridge-readiness evidence",
+        "roleAnnotations": [
+          "evidence"
+        ]
       },
       {
         "rowId": "BRIDGE-PRODUCTION-EVIDENCE-V1",
@@ -1229,7 +1413,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "bridge-report",
-        "artifactRole": "bridge-production evidence"
+        "artifactRole": "bridge-production",
+        "matrixRoleText": "bridge-production evidence",
+        "roleAnnotations": [
+          "evidence"
+        ]
       },
       {
         "rowId": "REPORT-CONSTRAINT-PROOF-V1",
@@ -1238,7 +1426,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "bridge-report",
-        "artifactRole": "report-constraint-proof HOUT"
+        "artifactRole": "report-constraint-proof",
+        "matrixRoleText": "report-constraint-proof HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "FEDERATED-PROJECTION-MANIFEST-V1",
@@ -1247,7 +1439,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "bridge-report",
-        "artifactRole": "projection-manifest HOUT"
+        "artifactRole": "projection-manifest",
+        "matrixRoleText": "projection-manifest HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "FEDERATED-REPORT-COVERAGE-EVIDENCE-V1",
@@ -1256,7 +1452,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "bridge-report",
-        "artifactRole": "report-coverage evidence"
+        "artifactRole": "report-coverage",
+        "matrixRoleText": "report-coverage evidence",
+        "roleAnnotations": [
+          "evidence"
+        ]
       },
       {
         "rowId": "XG-CLOSURE-MATRIX-V1",
@@ -1265,7 +1465,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "bridge-report",
-        "artifactRole": "XG closure matrix HOUT"
+        "artifactRole": "xg-closure-matrix",
+        "matrixRoleText": "XG closure matrix HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "XG-CLOSURE-EVIDENCE-BUNDLE-V1",
@@ -1274,7 +1478,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.4",
         "custodyFamily": "bridge-report",
-        "artifactRole": "XG evidence bundle HOUT"
+        "artifactRole": "xg-evidence-bundle",
+        "matrixRoleText": "XG evidence bundle HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "EXACT-FEDERATION-WRITEPATH-REGISTRY-V1",
@@ -1283,7 +1491,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.5",
         "custodyFamily": "exact-federation",
-        "artifactRole": "writepath-registry HIN/HOUT"
+        "artifactRole": "writepath-registry",
+        "matrixRoleText": "writepath-registry HIN/HOUT",
+        "roleAnnotations": [
+          "HIN/HOUT"
+        ]
       },
       {
         "rowId": "EXACT-FEDERATION-MIGRATION-INPUT-V1",
@@ -1292,7 +1504,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.5",
         "custodyFamily": "exact-federation",
-        "artifactRole": "migration-input HIN/HOUT"
+        "artifactRole": "migration-input",
+        "matrixRoleText": "migration-input HIN/HOUT",
+        "roleAnnotations": [
+          "HIN/HOUT"
+        ]
       },
       {
         "rowId": "EXACT-FEDERATION-MIGRATION-AUTHORIZATION-V1",
@@ -1301,7 +1517,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.5",
         "custodyFamily": "exact-federation",
-        "artifactRole": "migration-authorization HIN"
+        "artifactRole": "migration-authorization",
+        "matrixRoleText": "migration-authorization HIN",
+        "roleAnnotations": [
+          "HIN"
+        ]
       },
       {
         "rowId": "EXACT-FEDERATION-MIGRATION-REPORT-V1",
@@ -1310,7 +1530,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.5",
         "custodyFamily": "exact-federation",
-        "artifactRole": "migration-report HOUT"
+        "artifactRole": "migration-report",
+        "matrixRoleText": "migration-report HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "EXACT-FEDERATION-FIRST-WRITE-PROOF-V1",
@@ -1319,7 +1543,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.5",
         "custodyFamily": "exact-federation",
-        "artifactRole": "first-write-proof HOUT"
+        "artifactRole": "first-write-proof",
+        "matrixRoleText": "first-write-proof HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "EXACT-FEDERATION-ACTIVATION-V1",
@@ -1328,7 +1556,12 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.5",
         "custodyFamily": "exact-federation",
-        "artifactRole": "activation-evidence conditional HOUT"
+        "artifactRole": "activation-evidence",
+        "matrixRoleText": "activation-evidence conditional HOUT",
+        "roleAnnotations": [
+          "conditional",
+          "HOUT"
+        ]
       },
       {
         "rowId": "EXACT-FEDERATION-ORACLE-REPORT-V1",
@@ -1337,7 +1570,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.5",
         "custodyFamily": "exact-federation",
-        "artifactRole": "oracle-report HOUT"
+        "artifactRole": "oracle-report",
+        "matrixRoleText": "oracle-report HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "EXACT-FEDERATION-ARTIFACT-ENVELOPE-V1",
@@ -1346,7 +1583,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "contract-exact-candidate",
         "registrySection": "2.5",
         "custodyFamily": "exact-federation",
-        "artifactRole": "detached exact artifact envelope"
+        "artifactRole": "exact-artifact-envelope",
+        "matrixRoleText": "detached exact artifact envelope",
+        "roleAnnotations": [
+          "detached"
+        ]
       },
       {
         "rowId": "KASIR-SENDIRI-SIGNING-KEY-CUSTODY-CATALOG-V1",
@@ -1355,7 +1596,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "conditional-deferred-upstream-moving",
         "registrySection": "2.6",
         "custodyFamily": "signing-trust-custody",
-        "artifactRole": "key-custody-catalog external evidence"
+        "artifactRole": "key-custody-catalog",
+        "matrixRoleText": "key-custody-catalog external evidence",
+        "roleAnnotations": [
+          "external-evidence"
+        ]
       },
       {
         "rowId": "KASIR-SENDIRI-SIGNING-KEY-CEREMONY-TRANSCRIPT-V1",
@@ -1364,7 +1609,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "conditional-deferred-upstream-moving",
         "registrySection": "2.6",
         "custodyFamily": "signing-trust-custody",
-        "artifactRole": "key-ceremony-transcript witness evidence"
+        "artifactRole": "key-ceremony-transcript",
+        "matrixRoleText": "key-ceremony-transcript witness evidence",
+        "roleAnnotations": [
+          "witness-evidence"
+        ]
       },
       {
         "rowId": "KASIR-SENDIRI-ARTIFACT-CUSTODY-EVENT-V1",
@@ -1373,7 +1622,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "conditional-deferred-upstream-moving",
         "registrySection": "2.6",
         "custodyFamily": "signing-trust-custody",
-        "artifactRole": "artifact-custody-event ledger"
+        "artifactRole": "artifact-custody-event",
+        "matrixRoleText": "artifact-custody-event ledger",
+        "roleAnnotations": [
+          "ledger"
+        ]
       },
       {
         "rowId": "KASIR-SENDIRI-SIGNING-TRUST-VERIFICATION-REPORT-V1",
@@ -1382,7 +1635,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "conditional-deferred-upstream-moving",
         "registrySection": "2.6",
         "custodyFamily": "signing-trust-custody",
-        "artifactRole": "signing-trust-verification-report HOUT"
+        "artifactRole": "signing-trust-verification-report",
+        "matrixRoleText": "signing-trust-verification-report HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "WS04-REHEARSAL-RUN-MANIFEST-V1",
@@ -1391,7 +1648,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "conditional-deferred-upstream-moving",
         "registrySection": "2.7",
         "custodyFamily": "ws04-rehearsal",
-        "artifactRole": "rehearsal-run-manifest HOUT"
+        "artifactRole": "rehearsal-run-manifest",
+        "matrixRoleText": "rehearsal-run-manifest HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       },
       {
         "rowId": "WS04-REHEARSAL-DEVIATION-LOG-V1",
@@ -1400,7 +1661,12 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "conditional-deferred-upstream-moving",
         "registrySection": "2.7",
         "custodyFamily": "ws04-rehearsal",
-        "artifactRole": "rehearsal-deviation-log mandatory HOUT"
+        "artifactRole": "rehearsal-deviation-log",
+        "matrixRoleText": "rehearsal-deviation-log mandatory HOUT",
+        "roleAnnotations": [
+          "mandatory",
+          "HOUT"
+        ]
       },
       {
         "rowId": "WS04-REPORT-ORACLE-RECONCILIATION-V1",
@@ -1409,7 +1675,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "normalizationState": "conditional-deferred-upstream-moving",
         "registrySection": "2.7",
         "custodyFamily": "ws04-rehearsal",
-        "artifactRole": "rehearsal-report-oracle-reconciliation HOUT"
+        "artifactRole": "rehearsal-report-oracle-reconciliation",
+        "matrixRoleText": "rehearsal-report-oracle-reconciliation HOUT",
+        "roleAnnotations": [
+          "HOUT"
+        ]
       }
     ],
     "custodyFamilyAssignmentRule": {
@@ -1475,7 +1745,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       ],
       "rationale": "bridge/report/federated/xg-closure artifacts form the report-and-closure evidence family bridge-report; em6/em7/em10 chain artifacts form em6-em10; copyforward-partition-verifier is a copyforward artifact by prefix even though partition-registry remains reserved-deferred for generated entries"
     },
-    "artifactRoleRule": "artifactRole byte-equals the matrix row pre-slash cell text as published in this revision; HIN/HOUT/conditional/evidence annotations are part of the published v1 role text and byte-significant; a future amendment may split direction labels into a separate machine field but must keep byte-exact drift checking"
+    "artifactRoleRule": "artifactRole is the canonical wire role byte-value: the exact string producers must write into the artifact envelope artifactRole field, lowercase kebab-case, NO directionality/hardness/evidence annotations. roleAnnotations is a machine-only ordered array of closed-enum annotation tokens (HIN, HOUT, HIN/HOUT, conditional, mandatory, input, external-input, evidence, witness-evidence, external-evidence, ledger, detached) capturing matrix direction/hardness/evidence metadata; annotations are NEVER part of the wire role and an artifact whose envelope artifactRole contains any annotation token or whitespace is invalid. matrixRoleText is the original prose matrix pre-slash cell preserved byte-exact as provenance-only text; it is non-authoritative for wire validation. The decomposition is per-row explicit in this model (authority), not algorithmic; drift-check: matrixRoleText must byte-equal the prose matrix pre-slash cell every revision.",
+    "wireValidationRule": "for any registry-covered artifact, envelope artifactRole must byte-equal artifactRowModel.rows[].artifactRole exactly; positive examples: XV-P1 envelope artifactRole \"first-write-proof\" byte-equals the canonical role of exact-federation-first-write-proof.v1; WS-04 deviation log root artifactRole \"rehearsal-deviation-log\" byte-equals the canonical role of ws04-rehearsal-deviation-log.v1. Annotated forms such as \"first-write-proof HOUT\" or \"rehearsal-deviation-log mandatory HOUT\" on the wire are invalid (annotation leakage negative test)."
   },
   "custodyToCurrencyFamilyMap": {
     "mapVersion": "custody-currency-family-map.v2",
@@ -1869,7 +2140,7 @@ Consistency machine yang diuji vector: hex digest pada `artifactContentId` byte-
 | XV-N5 | envelope+payload XV-P1 (rehearsal phase) dipakai memenuhi production closure binding | phase mismatch per matrix item 3 |
 | XV-N6 | payload memakai member `productionIncarnationRef` menggantikan `snapshotOrIncarnationRef` | withdrawn literal — unknown field |
 | XV-N7 | `artifactContentId` hex berbeda dari `payloadSha256` modulo prefix | consistency violation |
-| XV-N8 | payload di-canonicalize/digest memakai boundary canonicalization alih-alih `report-federation-canonical-json-sha256-v1` | canonicalization-domain confusion |
+| XV-N8 | payload di-canonicalize/digest memakai boundary canonicalization alih-alih `report-federation-canonical-json-sha256-v1` | canonicalization-domain confusion | Selain itu annotation-leakage negative exact wajib: envelope dengan `artifactRole` memuat annotation (`first-write-proof HOUT`, trailing whitespace, atau token closed-enum lain) invalid — wire role tidak pernah annotated.
 
 Consumer implementation yang tidak reject satu pun mutation invalid.
 
@@ -1891,7 +2162,7 @@ Controlled vocabulary candidate `custody-artifact-vocabulary.v1` untuk nested `a
 
 1. `family` adalah closed enum exact berikut, tanpa alias: `archive-boundary`, `copyforward`, `em6-em10`, `bridge-report`, `exact-federation`, `signing-trust-custody`, `ws01-owner-correction`, `ws04-rehearsal`, `owner-packet`, `artifact-cas`, `partition-registry`, `native-domain-evidence`.
 2. Family mapping machine-exact: per-row custody family adalah machine field `custodyFamily` pada `artifactRowModel.rows[]`, dihasilkan oleh versioned rule `custody-family-assignment.v1` (exact-match table + longest-prefix ordered table; lihat currency block). Prose ringkasnya: `archive-boundary` untuk rows `archive-cutoff-*`/`archive-cutover-*`; `copyforward` untuk rows `copyforward-*` kecuali cost/owner-correction artifacts; `em6-em10` untuk rows `em6-*`/`em7-*`/`em10-*`; `bridge-report` untuk rows `bridge-*`/`report-*`/`federated-*`/`xg-closure-*`; `exact-federation` untuk `exact-federation-*`; `signing-trust-custody` untuk `kasir-sendiri.*`; `ws01-owner-correction` untuk `movement-cost-reconstruction-proof.v1` dan `movement_cost_owner_corrections`; `ws04-rehearsal` untuk `ws04-*`; `owner-packet`, `artifact-cas`, dan `partition-registry` reserved-deferred sampai family machine artifacts dinormalisasi; `native-domain-evidence` diatur oleh out-of-map versioned exception pada currency block (bukan family mapping).
-3. Untuk artifact yang mempunyai row registry, `kind` wajib byte-equal dengan `artifactSchema` registry row, dan `role` wajib byte-equal dengan machine field `artifactRole` pada `artifactRowModel.rows[]` untuk schema itu. Tidak ada synonyms atau normalized casing. Untuk native evidence tanpa row registry, `kind` wajib byte-equal dengan native `schemaRef` exact pada domain contract dan `role` wajib role native exact; bila domain contract tidak menyatakan role machine-readable, artifact itu belum boleh dipakai sebagai production custody evidence.
+3. Untuk artifact yang mempunyai row registry, `kind` wajib byte-equal dengan `artifactSchema` registry row, dan `role` wajib byte-equal dengan machine field `artifactRole` (canonical wire role, tanpa annotations) pada `artifactRowModel.rows[]` untuk schema itu. Direction/hardness/evidence annotations HIN/HOUT/conditional/mandatory/evidence adalah machine metadata `roleAnnotations`, tidak pernah menjadi bagian wire role; annotated role pada wire invalid. Tidak ada synonyms atau normalized casing. Untuk native evidence tanpa row registry, `kind` wajib byte-equal dengan native `schemaRef` exact pada domain contract dan `role` wajib role native exact; bila domain contract tidak menyatakan role machine-readable, artifact itu belum boleh dipakai sebagai production custody evidence.
 4. `contentId`/`contentDigest` mengikuti digest rule registry: untuk canonical JSON/JSONL registry-covered artifacts, content identity adalah digest logical uncompressed payload menurut artifact contract; untuk native/non-JSON artifact, native internal digest tidak menggantikan external reference digest yang dinyatakan digest override note. Prefix `sha256:` hanya pada `contentId`; `contentDigest` lowercase hex tanpa prefix.
 5. Signing-key exception: `subject.kind:"signing-key"` tidak memakai `artifactObject`, tidak memiliki `family/kind/role/contentId` artifact, dan tidak boleh merepresentasikan private-key copy sebagai artifact. Public fingerprint tetap key evidence, bukan artifact content digest.
 6. Packet composition: `subject.kind:"packet"` memakai ordered `artifactRefs[]` berisi `digestRef` 1–256 untuk artifact anggota packet. Packet tidak mempunyai satu `artifactContentId` monolitik pada vocabulary v1, tidak memiliki `artifactObject` root, dan validity dievaluasi dari member refs+digests plus artifact evidence companions.
@@ -1905,9 +2176,9 @@ Namespace dua-bentuk exact R6 (menutup ambiguity byte): **artifact schema name**
   "vocabularyVersion": "r6-2026-12-v1",
   "familyEnum": ["archive-boundary","copyforward","em6-em10","bridge-report","exact-federation","signing-trust-custody","ws01-owner-correction","ws04-rehearsal","owner-packet","artifact-cas","partition-registry","native-domain-evidence"],
   "kindRule": "byte-equal artifactSchema row registry untuk artifact registry-covered; byte-equal native schemaRef untuk native-domain-evidence",
-  "roleRule": "byte-equal artifactRowModel.rows[].artifactRole machine field untuk artifact registry-covered (bukan prose matrix cell); native evidence tanpa role machine-readable pada domain contract tidak boleh menjadi production custody evidence",
+  "roleRule": "byte-equal artifactRowModel.rows[].artifactRole machine field — canonical wire role tanpa annotations — untuk artifact registry-covered (bukan prose matrix cell, bukan matrixRoleText); native evidence tanpa role machine-readable pada domain contract tidak boleh menjadi production custody evidence",
   "contentIdRule": "prefix sha256: hanya pada contentId; contentDigest lowercase hex tanpa prefix",
-  "rowTableRef": "currency block artifactRowModel.rows adalah machine-generated row table authoritative untuk family/kind/role/normalizationState/custodyFamily mapping; drift antara tabel prose matrix dan artifactRowModel invalid dan drift-checked mechanically per revision",
+  "rowTableRef": "currency block artifactRowModel.rows adalah machine-generated row table authoritative untuk family/kind/role/normalizationState/custodyFamily mapping; artifactRole adalah canonical wire role satu-satunya authority, matrixRoleText provenance-only; drift antara matrixRoleText dan prose matrix pre-slash cell invalid dan drift-checked mechanically per revision",
   "nativeSchemaRefInventory": [
     {"nativeSchemaRef": "em6-relocation-event/v1", "domain": "em6-streaming", "roleStatus": "native-role-prose-only-not-machine-enum"},
     {"nativeSchemaRef": "kasir-sendiri/signing-trust-custody/artifact-custody-chain-link/v1", "domain": "signing-trust-custody", "roleStatus": "chain-internal-not-artifact-row"},

@@ -1058,3 +1058,10 @@ R4 r22 correction substantif (2 commit): executor program nyata entrypoint+3 CLI
 
 - WS-04 r17 review NEEDS-CHANGES 3 blocker (canonical union digest/boolean, hostCanonicalForm positive grammar, witness channel equality/ordering); consolidation r16 dikonfirmasi tidak regresi; evidence integrated cfbe345 descendant, verify PASS; correction round-18 dispatched mcp:357638e1 thread.
 - Review lanes running: seam r5 mcp:5d605a7c, r4 r22 mcp:0241605c.
+
+---
+
+## 2026-12-19T15:04:40Z — integrasi seam-r5 review, dispatch r6
+
+- Seam r5 NEEDS-CHANGES: R4-01 canonical escape CLOSED (8927 bytes re-canonicalize exact, 21/21 digest-pinned pointers pass); 2 blocker tersisa (disjoint predicates false constructively + fan-out/inventory grammar, replication fixtures bukan full validation evidence + refs tidak resolve). Correction round-6 dispatched mcp:0f8bdb06. Evidence verify PASS.
+- Running: ws04 r18 correction mcp:357638e1, r4 r22 review mcp:0241605c.

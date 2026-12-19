@@ -46,10 +46,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "a000e3fb53200a677b73019f7eadbf897abf3dcc",
+    "integrationCommit": "b5d8307c119bfee072d35b2069d77e675cc96d6a",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes",
-    "refreshNote": "r17 refresh: pin = a000e3fb53200a677b73019f7eadbf897abf3dcc (keeper tip atomic re-read at execution dengan loop gate). refreshNoteConsistencyRule: field ini WAJIB memuat integrationCommit current byte-exact dalam teksnya — inconsistency antara refreshNote dan integrationCommit adalah invalid failureReason `provenance-inconsistency: refreshNote-stale`."
+    "refreshNote": "r18 refresh: pin = b5d8307c119bfee072d35b2069d77e675cc96d6a (regenerasi total per pin-sequencing.v1 jalan (b)). refreshNoteConsistencyRule: field ini WAJIB memuat integrationCommit current byte-exact — inconsistency invalidating `provenance-inconsistency: refreshNote-stale`."
   },
   "selfIdentity": {
     "candidateRevision": "r11",
@@ -131,7 +131,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "docs/reviews/ws04-remediation-r9-independent-review-2026-12.md",
         "docs/reviews/ws04-remediation-r10-independent-review-2026-12.md",
         "docs/reviews/ws04-remediation-r11-independent-review-2026-12.md",
-        "docs/reviews/ws04-remediation-r12-independent-review-2026-12.md"
+        "docs/reviews/ws04-remediation-r12-independent-review-2026-12.md",
+        "docs/reviews/ws04-remediation-r13-independent-review-2026-12.md",
+        "docs/reviews/ws04-remediation-r14-independent-review-2026-12.md"
       ]
     },
     {
@@ -683,248 +685,278 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
           "path": "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md",
           "blobSha256": "bdc93c69c17eeea1a1d3e315c1fafaea53dfd49fae5db1adb971f504fe5272ae",
           "lane": "artifact-cas",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/artifact-cas-round3-independent-review-2026-12.md",
           "blobSha256": "4966036d2062eaf92ef7966b76938e7ffb3bf6034f8a71864657bf7fbed0018c",
           "lane": "artifact-cas",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/artifact-cas-round4-independent-review-2026-12.md",
           "blobSha256": "575baf559bd27e84f91efe95131b37bd71031ca45e48347a0bdc19b04ff6983f",
           "lane": "artifact-cas",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/artifact-cas-round5-independent-review-2026-12.md",
           "blobSha256": "870ff3a68aa900ce44da4be409c8f2d7f8d6b71acd00753f3828de9b9fe42dbd",
           "lane": "artifact-cas",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/artifact-cas-round6-independent-review-2026-12.md",
           "blobSha256": "357bb4802b05c0c660973e1f93c17f172aa753df03581816efec02b12880d956",
           "lane": "artifact-cas",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/artifact-cas-round7-independent-review-2026-12.md",
           "blobSha256": "caf3222949e603b44fad24646779f2d5f330320be7fbda4b5fb0f400b6930140",
           "lane": "artifact-cas",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/artifact-cas-round8-independent-review-2026-12.md",
           "blobSha256": "5da2d2d44f198290c4994093b69105d331577b17c43237055802556a15130c28",
           "lane": "artifact-cas",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/artifact-cas-round9-independent-review-2026-12.md",
           "blobSha256": "59d7c39a2552b62a1b857f40826c7daede4e53cc2bac2675a0f8f5f0b371030d",
           "lane": "artifact-cas",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
+        },
+        {
+          "path": "docs/reviews/cross-contract-seam-r1-independent-review-2026-12.md",
+          "blobSha256": "5bff523d8def774a73877c171c5ca2f292df67a9699c32a32bd119498154ff91",
+          "lane": "uncovered-lane",
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md",
           "blobSha256": "4b86169f2d7a0fed7da15fb72f7a24ddf63dc3333da39322ac70ab21a5bffcbe",
           "lane": "owner-surface",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/owner-surface-round2-independent-review-2026-12.md",
           "blobSha256": "dcd506f3b35cc73d215cec958f0e7d879d5e74d5d0495dbb4f57af356d5f6f7f",
           "lane": "owner-surface",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/owner-surface-round3-independent-review-2026-12.md",
           "blobSha256": "50b9adcb968e809df77e66c0a8199405d985e7b77fa82fea9e8b9e35a88f0300",
           "lane": "owner-surface",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/owner-surface-round4-independent-review-2026-12.md",
           "blobSha256": "0dc305e80d9dfbb1b82f8e1590baf1d75d72185ecccbc0d3b71c5d79f93c94e7",
           "lane": "owner-surface",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
           "blobSha256": "733794dc97f3246c1795b4069c49fc73c05cf3b5ab43c8685d02af2626624a02",
           "lane": "trust-custody",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/trust-custody-round13-independent-review-2026-12.md",
           "blobSha256": "89fe8045c5258ead3beea1474b12af998512e1fb0b6deb4c43dd5929decd6574",
           "lane": "trust-custody",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/trust-custody-round14-independent-review-2026-12.md",
           "blobSha256": "46881518e84290159d4ee84bbed299a113d5276c4e7146652f0fa84532727fe3",
           "lane": "trust-custody",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/trust-custody-round15-independent-review-2026-12.md",
           "blobSha256": "9135d8de7c6260dad8ca253039fee6e0061db5e345822b00cb915145f13f0fdd",
           "lane": "trust-custody",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/trust-custody-round4-independent-review-2026-12.md",
           "blobSha256": "2f8df9b6d8a27e795f2332a8da431684633dc9abef67a878cc480f9e61695d8a",
           "lane": "trust-custody",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws01-streaming-round3-independent-review-2026-12.md",
           "blobSha256": "be11c815a6a5651f727adc745423ac32581027c3f4c1d731ef0d7c88ecbd26af",
           "lane": "ws01-streaming",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md",
           "blobSha256": "c03d63da4a15d67b8dae583ef38a4e7eaae5f1a4f736fa36dd85b928ea389362",
           "lane": "ws01-streaming",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws03-r10-independent-review-2026-12.md",
           "blobSha256": "3cdc9542e3ded81e0128f732a0a2ef98d3538dcc2b86706a26399216f59e155e",
           "lane": "ws03-registry",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws03-r11-independent-review-2026-12.md",
           "blobSha256": "7a674d30470a2aef434b03fdf96c8cb02116cc183038c1b3157e2eb0f22d1160",
           "lane": "ws03-registry",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws03-r12-independent-review-2026-12.md",
           "blobSha256": "1ffa183cb3a08092073c3e48d9a889672c00500f17309850caa7fa3c458223fc",
           "lane": "ws03-registry",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws03-r13-independent-review-2026-12.md",
           "blobSha256": "490608840d8a91dad4b79181b9e0ed4bcc5ca0591a9591d47cc4cbb41c6ad770",
           "lane": "ws03-registry",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws03-r14-independent-review-2026-12.md",
           "blobSha256": "195172068ecee38fa9775e6b9d9197134f70cb941d6b381a17954811f35eaba4",
           "lane": "ws03-registry",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws03-r15-independent-review-2026-12.md",
           "blobSha256": "6b1d9d93bce92c4b9db1f2bec6b14155ad285846726722d5a14f5ee686bfd5ec",
           "lane": "ws03-registry",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
+        },
+        {
+          "path": "docs/reviews/ws03-r16-independent-review-2026-12.md",
+          "blobSha256": "2f081653b758e2179cdb74d276c0d1e91d97ada4762cbcb9a51be20704ebf7c2",
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
+        },
+        {
+          "path": "docs/reviews/ws03-r17-independent-review-2026-12.md",
+          "blobSha256": "7163e125af413ee63c1148fcfcc167d1b8bd1fbb83446539776d40042915470c",
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws03-r4-independent-review-2026-12.md",
           "blobSha256": "0ef71d3826f0596b24ff36fb7d02b73eb05c4964d4bb2566bdef6b75d95cdf52",
           "lane": "ws03-registry",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws03-r5-independent-review-2026-12.md",
           "blobSha256": "f762c29add20905cf2bb2283406e088361be92f2dd706ce06361f371cf989bda",
           "lane": "ws03-registry",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws03-r6-independent-review-2026-12.md",
           "blobSha256": "d8b0da8fbf0dfc1d3665d57fa4f54f6c2119b6cf4e2c5cdc83295395f9626491",
           "lane": "ws03-registry",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws03-r9-independent-review-2026-12.md",
           "blobSha256": "570d55fcd9c65b57f60426f794ab2b01675cbf08a0048c1200d1fcf9817248f8",
           "lane": "ws03-registry",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r10-independent-review-2026-12.md",
           "blobSha256": "ef0131404b47fa62f86a9d632c9ef8ff2b82ee3f7d2c4147d5032b78202bb9ed",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r11-independent-review-2026-12.md",
           "blobSha256": "65b9f1f02b014791fda9bead9d091c85762a2577d7d2736315b67eb39174946c",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r12-independent-review-2026-12.md",
           "blobSha256": "3142e367cc33c1998f60f6002b3b73601e9ab009c3adf2748905a152e9434fe3",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r13-independent-review-2026-12.md",
+          "blobSha256": "971c00481135156a971298d5ec2b386e183d8897d0779491ff48230de869ad0f",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r14-independent-review-2026-12.md",
+          "blobSha256": "a57b2e87ed0809d1a47c58d7ff0adfbb40d3d31bc1547248fce67d71fb818d06",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
           "blobSha256": "ecf90badd6f9fb54ad1347746d7aa9c05486e3a54bed579318ee131515e75bf1",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
           "blobSha256": "8b415ef6e5aa9740f5dd88dde8e071cad273b0623c5e775cfbcacd0103ef76c3",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r4-independent-review-2026-12.md",
           "blobSha256": "e26cc01add09fbc86f43a85cb9a858afcac1be10dc7aaef1af25b6fbfbbae82c",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r5-independent-review-2026-12.md",
           "blobSha256": "fb3a368b2c2e923d0575413a04e520e7280ddd663ded7a03f63b495929fa7b2e",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r6-independent-review-2026-12.md",
           "blobSha256": "b411142fff8b062f89640075ab0e7acaca34eefb57eb8d5f512b3484957a9907",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r7-independent-review-2026-12.md",
           "blobSha256": "76c5738832b9fe7156c4195aaaa020ed7182f071dc2642b1e3cd7bdc6fb5dd8b",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r8-independent-review-2026-12.md",
           "blobSha256": "67d9f1bbba8a819e6971418d6f31fe7cf11d840e096f48cc65256b7b90178bfa",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         },
         {
           "path": "docs/reviews/ws04-remediation-r9-independent-review-2026-12.md",
           "blobSha256": "7e88e7675ba49280deac9c196955f72791dddaa95e6741b5c65e31ebd9dbcfba",
           "lane": "ws04-remediation",
-          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin (generic filename universe member)"
+          "role": "machine-generated per completeness-model.v4: integrated independent review evidence at pin"
         }
       ],
       "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored",
       "correctionInputCompletenessV2Withdrawal": {
         "status": "withdrawn",
         "normativeForce": "none",
-        "supersededBy": "completenessModel.v4-machine-closed generative universe + validation-order step-9",
+        "supersededBy": "completeness-model.v4-machine-closed",
         "withdrawalNote": "v2 generative string-rule superseded oleh v4 machine-closed (generic filename universe + enumeratedInputSetDigest + unique-path invariant); v2 tidak lagi normative"
       }
     }
@@ -1957,9 +1989,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "postPinObservations": {
     "role": "informational-only-non-normative",
-    "note": "post-pin observations pada pin ce0b463bc4c5da04db14406a49c1fc5fa0f6bd36 per pointInTimeSemanticsContract: movingLaneStates machine object adalah satu-satunya authority; tidak ada prose verdict/round di object ini agar kontradiksi internal mustahil struktural.",
+    "note": "post-pin observations pada pin b5d8307c119bfee072d35b2069d77e675cc96d6a per pointInTimeSemanticsContract: movingLaneStates machine object satu-satunya authority; note ini non-faktual-per-round by design agar kontradiksi internal mustahil struktural.",
     "documents": [],
-    "observationAt": "ce0b463bc4c5da04db14406a49c1fc5fa0f6bd36",
+    "observationAt": "b5d8307c119bfee072d35b2069d77e675cc96d6a",
     "movingLaneStatesRef": "movingLaneStates machine object adalah satu-satunya authority untuk moving-lane states; prose list withdrawn sejak moving-lane-states.v2"
   },
   "dependencyManifestDigestSemantics": {
@@ -1973,7 +2005,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "dependencyManifestVersionNote": "explicit decision r9: this field is a FORMAT version of the dependency manifest shape (groups/documents/digest semantics), NOT a pin stamp and NOT a candidate-revision stamp; pin provenance lives in provenancePin.integrationCommit and revision identity in registryCandidateRevision. The prior value r6-pin-2026-12-v1 was a stale misnomer surviving from r6; it is corrected here. Format unchanged since r5 — value remains v1.",
   "revisionPolicy": "revision-policy.v1 exact: substantive corrections yang mengubah machine model, wire schema, validation rule, atau digest semantics WAJIB increment registryCandidateRevision (r9 adalah substantive increment karena R9-01 mengubah artifactRole machine model); non-substantive errata murni pin-facts/title-label yang tidak mengubah machine semantics boleh mempertahankan revision dengan note eksplisit. Setiap increment wajib menyelaraskan machine revision, document title, status line, dan companion documents dalam satu kesatuan.",
-  "pointInTimeSemanticsContract": "point-in-time-semantics.v2 NORMATIVE MACHINE CONTRACT (promoted dari informational note): seluruh moving-lane states dalam currency block adalah fakta exact AT-PIN integrationCommit — validity byte-bound pada pin, bukan klaim keeper masa depan. Staleness post-pin BUKAN defect; defect hanya (1) fakta salah AT-PIN, atau (2) internal inconsistency pada observationAt sama, atau (3) state-inconsistent-with-manifest per state-manifest-consistency.v1. Consumer wajib menilai freshness terhadap pin exact; contract ini bagian machine-validation semantics.",
+  "pointInTimeSemanticsContract": "point-in-time-semantics.v2 NORMATIVE MACHINE CONTRACT (promoted dari informational note): seluruh moving-lane states dalam currency block adalah fakta exact AT-PIN integrationCommit — validity byte-bound pada pin, bukan klaim keeper masa depan. Staleness post-pin BUKAN defect; defect hanya (1) fakta salah AT-PIN, atau (2) internal inconsistency pada observationAt sama, atau (3) state-inconsistent-with-manifest per state-manifest-consistency.v3. Consumer wajib menilai freshness terhadap pin exact; contract ini bagian machine-validation semantics.",
   "completenessModel": {
     "modelVersion": "completeness-model.v4-machine-closed",
     "generationRule": "dependency evidence entries MACHINE-GENERATED dari enumerasi universe at pin; manual patching dilarang; unique-path invariant machine-enforced: setiap path muncul TEPAT satu kali di seluruh dependencyGroups — independent-review paths hidup hanya di evidence group",
@@ -2019,8 +2051,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     },
     "enumeratedInputSetDigest": {
       "algorithm": "sha256 atas concatenation byte-exact: setiap path UTF-8 sorted ascending global, masing-masing diikuti single LF 0x0A",
-      "value": "7c4180508fe209d1e91572008f606c14b2d54f8ca49b1cd0be5cd4611b6277fe",
-      "pathCount": 40,
+      "value": "f9c5d8328ecb993bb9a10854d48a4e3c3ffe63710ef373c906c52374c9827762",
+      "pathCount": 45,
       "pinSemantics": "enumerasi exactly at provenancePin.integrationCommit; pin-vs-evaluated ambiguity dilarang — evaluator menggunakan pinned commit untuk step-9, evaluated commit untuk lag-window"
     },
     "goldenVectors": {
@@ -2031,10 +2063,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     }
   },
   "movingLaneStates": {
-    "stateSchemaVersion": "moving-lane-states.v3.1-grammar-v2",
+    "stateSchemaVersion": "moving-lane-states.v3.2-grammar-v3",
     "generationRule": "object ini satu-satunya authority moving-lane states; SEMUA prose verdict/round statements di blockingDependencies/postPinObservations withdrawn — tidak ada dual authority",
     "orderingRule": "exact: integratedReviewsAtPin sorted ascending per (round numeric, path byte-wise) — ordering rule ini satu-satunya; tidak ada byte-wise-vs-round ambiguity",
-    "verdictExtraction": "per verdictExtractionGrammar v2 — dua-form total, coverage nol UNKNOWN at pin",
+    "verdictExtraction": "per verdictExtractionGrammar v3 — mention/negation exact, tie conservative fail-closed",
     "lanes": [
       {
         "laneId": "artifact-cas",
@@ -2232,12 +2264,22 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
             "path": "docs/reviews/ws03-r15-independent-review-2026-12.md",
             "verdict": "NEEDS-CHANGES",
             "round": 15
+          },
+          {
+            "path": "docs/reviews/ws03-r16-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 16
+          },
+          {
+            "path": "docs/reviews/ws03-r17-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 17
           }
         ],
         "latestIntegratedReviewAtPin": {
-          "path": "docs/reviews/ws03-r15-independent-review-2026-12.md",
+          "path": "docs/reviews/ws03-r17-independent-review-2026-12.md",
           "verdict": "NEEDS-CHANGES",
-          "round": 15
+          "round": 17
         },
         "rowsPostureAtPin": "self-lane correction-input chain"
       },
@@ -2299,12 +2341,22 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
             "path": "docs/reviews/ws04-remediation-r12-independent-review-2026-12.md",
             "verdict": "NEEDS-CHANGES",
             "round": 12
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r13-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 13
+          },
+          {
+            "path": "docs/reviews/ws04-remediation-r14-independent-review-2026-12.md",
+            "verdict": "NEEDS-CHANGES",
+            "round": 14
           }
         ],
         "latestIntegratedReviewAtPin": {
-          "path": "docs/reviews/ws04-remediation-r12-independent-review-2026-12.md",
+          "path": "docs/reviews/ws04-remediation-r14-independent-review-2026-12.md",
           "verdict": "NEEDS-CHANGES",
-          "round": 12
+          "round": 14
         },
         "rowsPostureAtPin": "explicitly blocked — identity inventory only, fail-closed consumption"
       }
@@ -2326,13 +2378,16 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "addedPathsDigests": "optional per-path blobSha256 pada evaluatedCommit"
     },
     "failureReasons": [
+      "lag-window-violation: missing-required-lagWindow-field",
       "lag-window-violation: undisclosed-post-pin-addition: <path>",
       "lag-window-violation: disclosed-path-not-a-post-pin-addition: <path>",
-      "lag-window-violation: evaluated-universe-digest-mismatch"
+      "lag-window-violation: evaluated-universe-digest-mismatch",
+      "lag-window-violation: evaluatedCommit-binding-mismatch",
+      "schema-violation: unknown-lagWindow-field: <name>"
     ],
     "auditabilityClaim": "independent reviewer dapat machine-verify exactly review mana yang post-date pin dan bahwa disclosure byte-equal set itu — staleness menjadi machine-checkable tanpa manual trust; residual manual hanya produksi revalidation artifact itu sendiri"
   },
-  "verdictExtractionGrammar": "verdict-extraction.v2 EXACT TOTAL atas dua representation forms yang terenumerasi di universe at-pin: FORM-A heading-form (37/40 blobs at r16-pin): heading line matching ^#{1,3}\\s+0?\\.?\\s*Verdict, scan forward maksimal 40 lines, token pertama READY-INTEGRATE/NEEDS-CHANGES (uppercase exact, bold atau plain); FORM-B metadata-line-form (5/40 blobs at r16-pin): plain metadata line matching ^Verdict:\\s*\\*\\*(READY-INTEGRATE|NEEDS-CHANGES)\\*\\* dalam 30 lines pertama dokumen (tanpa heading); validator wajib mencoba FORM-A lalu FORM-B; bila keduanya match dengan verdict berbeda, NEEDS-CHANGES wins konservatif; enum closed {READY-INTEGRATE, NEEDS-CHANGES}; failure behavior exact: tidak ada form yang yield token → verdict UNKNOWN, state object INVALID failureReason `verdict-extraction-failure: <path>`; UNKNOWN never valid untuk production reliance. Coverage proof: enumeration machine atas 40 universe blobs at pin menghasilkan nol UNKNOWN — grammar total atas forms yang ada.",
+  "verdictExtractionGrammar": "verdict-extraction.v3 EXACT TOTAL: FORM-A heading-form — heading ^#{1,3}\\s+0?\\.?\\s*Verdict, scan forward maksimal 40 lines; FORM-B metadata-line-form — line ^Verdict:\\s*\\*\\*(TOKEN)\\*\\* dalam 30 lines pertama. MENTION/NEGATION SEMANTICS exact: token occurrence yang dalam 60 chars preceding pada line yang sama mengandung negation cue (belum, tidak, bukan, not, non-, no longer) adalah mention/negation dan DIABAIKAN — tidak boleh menghasilkan false-positive; contoh exact: \"belum READY-INTEGRATE\" bukan verdict READY. TIE RULE conservative fail-closed explicit: bila scan window menghasilkan kedua token bersih, verdict NEEDS-CHANGES — bukan first-token. Enum closed {READY-INTEGRATE, NEEDS-CHANGES}; failure: nol token bersih → UNKNOWN invalid `verdict-extraction-failure: <path>`. Koreksi R17-04: klaim r16 37/40 FORM-A adalah false — recompute machine exact at pin ini didokumentasikan di machineCoverageProof.",
   "stateManifestConsistencyRuleV1Withdrawal": {
     "status": "withdrawn",
     "normativeForce": "none",
@@ -2350,7 +2405,43 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "lagWindow.addedPaths",
       "lagWindow.addedPathsDigests"
     ],
-    "closedSemantics": "root schema tetap closed — unknown fields rejected; lagWindow optional pada revalidation artifact tetapi WAJIB ada bila evaluatedCommit != provenancePin.integrationCommit; bila absent padahal wajib → failureReason `lag-window-violation: missing-required-lagWindow-field`"
+    "closedSemantics": "root schema tetap closed — unknown fields rejected; lagWindow optional pada revalidation artifact tetapi WAJIB ada bila evaluatedCommit != provenancePin.integrationCommit; bila absent padahal wajib → failureReason `lag-window-violation: missing-required-lagWindow-field`",
+    "nestedPathNotation": "exact: dotted rows (lagWindow.evaluatedCommit dll) adalah nested-path notation atas object lagWindow — bukan flat keys; object lagWindow sendiri CLOSED: unknown nested field rejected failureReason `schema-violation: unknown-lagWindow-field: <name>`",
+    "evaluatedCommitBinding": "lagWindow.evaluatedCommit wajib byte-equal root field evaluatedIntegrationCommit artifact yang sama — inconsistency failureReason `lag-window-violation: evaluatedCommit-binding-mismatch`",
+    "addedPathsOverlapResolution": "root-level addedPaths (bila ada di schema lama) withdrawn; satu-satunya addedPaths authoritative adalah lagWindow.addedPaths — tidak ada dual field",
+    "failureReasonsEnum": [
+      "lag-window-violation: missing-required-lagWindow-field",
+      "lag-window-violation: undisclosed-post-pin-addition: <path>",
+      "lag-window-violation: disclosed-path-not-a-post-pin-addition: <path>",
+      "lag-window-violation: evaluated-universe-digest-mismatch",
+      "lag-window-violation: evaluatedCommit-binding-mismatch",
+      "schema-violation: unknown-lagWindow-field: <name>"
+    ],
+    "boundedDefinition": "exact machine-checkable predicate: lag BOUNDED iff setiap addedPath (x) match genericIndependentReviewRegex, (y) exists sebagai blob at evaluatedCommit, (z) NOT exists sebagai blob at pinnedCommit — ketiga predicate machine-checkable via ls-tree/cat-file; tidak ada bound numerik arbitrer, bound adalah exactness of disclosure itu sendiri"
+  },
+  "machineCoverageProof": {
+    "computedAtPin": "b5d8307c119bfee072d35b2069d77e675cc96d6a",
+    "universeCount": 45,
+    "formAOnly": 39,
+    "formBOnly": 5,
+    "bothForms": 1,
+    "neitherForm": 0,
+    "unknownAfterV3": 0,
+    "note": "counts machine-recomputed — menggantikan klaim false 37/40 r16"
+  },
+  "pinSequencingProcedure": "pin-sequencing.v1 EXACT wajib setiap pin advance: (1) re-read keeper tip atomic; (2) bila tip != current pin MAKA WAJIB dalam authoring pass yang SAMA regenerate total: dependency evidence entries dari enumerasi universe, enumeratedInputSetDigest value+pathCount, movingLaneStates lanes+latest, family stateEvidenceRefs, postPinObservations observationAt/note, seluruh blobSha256 digests; (3) dilarang memajukan pin ke commit yang menambah universe members TANPA regenerasi — violation invalidating failureReason `pin-sequencing-violation: universe-additions-unregenerated`; (4) final-refresh gate: re-read tip tepat sebelum commit; bila bergerak ulangi (1)-(3); (5) bukti closure: step-9(a)-(e) + step-10 validation wajib dieksekusi machine pada final artifact sebelum commit dan hasilnya dicatat. Alternatif legitimate (a) — pin-before-review-additions + lagWindow disclosure — tidak dipilih lane ini; jalan (b) regenerasi total adalah doctrine.",
+  "closureProof": {
+    "computedAtPin": "b5d8307c119bfee072d35b2069d77e675cc96d6a",
+    "steps": {
+      "9a-enumerate": true,
+      "9b-digest-recompute": true,
+      "9c-no-omission": true,
+      "9d-no-extraneous": true,
+      "9e-unique": true,
+      "10-consistency": true,
+      "digest-all": true
+    },
+    "allPass": true
   }
 }
 ```

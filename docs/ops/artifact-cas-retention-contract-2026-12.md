@@ -719,7 +719,7 @@ State-ref object exact: `{schemaName,schemaVersion,objectRef,sha256,stateRole}`;
 
 Fixture registry logical `artifact-cas-drill-fixture-registry.v1` wajib mendefinisikan per fixture: `fixtureId`, `seed` lowercase hex64, immutable object refs+digests, initial state refs, fault-injection parameters, toolchain whitelist/denylist bila relevan, scratch capacity/path ceiling fixture, dan environment triplet. Registry fixture saat ini adalah contract requirement, bukan implementation artifact; drill tanpa registry valid => `DRILL_INVALID`, bukan pass.
 
-R5 refinement: registry ini adalah strict versioned artifact contract, bukan prose optional. Top-level fields exact: `schema` const, `registrySchemaVersion` const `"1"`, `entries[]` exactly 31 rows sorted by `drillId`. `fixtureId` deterministic byte-exact `"fixture-"+lowercase(drillId)`. `faultParams` object exact wajib memiliki `targetObjectRef`, `targetCopyId`, `targetByteOffset` decimal string u64, `mutationHex` lowercase hex even-length, `timingAnchor` closed enum `DRILL_ROW_DEFINED_SINGLE_POINT/AFTER_COPY1_PUBLISH_BEFORE_COPY2_VERIFY/BEFORE_SEAL/AFTER_SEAL/ON_DEADLINE_BOUNDARY`, `timingOffsetMicros` decimal string u64. `quantitativeOracle` exact memiliki decimal-string bounds/values dan required verification depth enum. Row drill valid hanya bila `fixtureId` output sama dengan entry registry untuk `drillId`; mismatch/unknown fixture/seed/params/quantitative oracle => `DRILL_INVALID`. Negative vectors wajib: fixture id salah, seed uppercase/panjang salah, targetByteOffset noncanonical decimal, mutationHex uppercase/odd length, missing timingAnchor, verificationDepth integer/string salah, quantitative expectation omitted.
+R5 refinement: registry ini adalah strict versioned artifact contract, bukan prose optional. Top-level fields exact: `schema` const, `registrySchemaVersion` const `"1"`, `entries[]` exactly 31 rows sorted by `drillId`. `fixtureId` deterministic byte-exact `"fixture-"+lowercase(drillId)`. `faultParams` object exact wajib memiliki `targetObjectRef`, `targetCopyId`, `targetByteOffset` decimal string u64, `mutationHex` lowercase hex even-length, `timingAnchor` closed enum `DRILL_ROW_DEFINED_SINGLE_POINT/AFTER_COPY1_PUBLISH_BEFORE_COPY2_VERIFY/BEFORE_SEAL/AFTER_SEAL/ON_DEADLINE_BOUNDARY`, `timingOffsetMicros` decimal string u64. `quantitativeOracle` exact memiliki decimal-string bounds/values dan required verification depth enum. Row drill valid hanya bila `fixtureId` output sama dengan entry registry untuk `drillId`; mismatch/unknown fixture/seed/params/quantitative oracle => `DRILL_INVALID`. Negative vectors wajib: fixture id salah, seed uppercase/panjang salah, targetByteOffset noncanonical decimal, mutationHex uppercase/odd length, missing timingAnchor, verificationDepth integer/string salah, quantitative expectation omitted. Fault parameter union R6 exact: `faultKind` discriminates required fields; `BITFLIP_SINGLE_BYTE` requires bit/original/mutated byte fields; `TIMING_CORRUPTION_BEFORE_COPY2_VERIFY` requires timing anchor plus corruption offset; `ROW_DEFINED_SINGLE_FAULT` requires faultSelector equal drillId and row-defined single fault only. Unknown extra fault key invalid. Topology, byte generation, toolchain, scratch/path, and quantitative oracle fields are required on every entry. `NV-FIX-001` objectLength/digest mismatch invalid; `NV-FIX-002` target offset >= object length invalid; `NV-FIX-003` copy-a/copy-b same domain invalid; `NV-FIX-004` wrong union fields invalid; `NV-FIX-005` quantitative oracle absent/zero invalid.
 
 Embedded concrete documentation fixture registry golden object (synthetic, non-production):
 
@@ -758,13 +758,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "37",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-001"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4109",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1001000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4109",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "10da18d35cacc688be8b516cc830b518afda7b01541b429b0d4c52322b75fe8c"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8730",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -797,13 +832,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "74",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-002"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4122",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1002000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4122",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "c1b505ea3dd43b74bd99a0cd66731d3d29681ac4cc0b2242a89903dd57a68edc"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8756",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -836,13 +906,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "111",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-003"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4135",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1003000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4135",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "f688a98d5d62d2ad8f113dbe6d70159238961c27b0d020d48c139773bd1d3d0c"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8782",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -875,13 +980,50 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "148",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "BITFLIP_SINGLE_BYTE",
+        "bitOffsetWithinByte": "3",
+        "originalByteHex": "00",
+        "mutatedByteHex": "08"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4148",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1004000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4148",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "a988eab35b022a609b12ed69b42b2d7cf2fc060fdc4a8f829b005bca88dab5a0"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8808",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -912,15 +1054,50 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetObjectRef": "fixture-object-cas-dr-005",
         "targetCopyId": "copy-a",
         "targetByteOffset": "185",
-        "mutationHex": "ff",
+        "mutationHex": "aa",
         "timingAnchor": "AFTER_COPY1_PUBLISH_BEFORE_COPY2_VERIFY",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "TIMING_CORRUPTION_BEFORE_COPY2_VERIFY",
+        "corruptionByteOffset": "4160"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4161",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1005000",
+        "expectedCopiesVerified": "1"
+      },
+      "objectLengthBytes": "4161",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "83c4cc326b86bb4366299cf14e1eda1628c85c336b9778c12e77aeef7c64ed48"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8834",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -953,13 +1130,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "222",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-006"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4174",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1006000",
+        "expectedCopiesVerified": "1"
+      },
+      "objectLengthBytes": "4174",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "3e1a128755cad5f384af1d5ca7431e963daae0b780663c095f67c3fc7e5deac1"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8860",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -992,13 +1204,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "259",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-007"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4187",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1007000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4187",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "1d6fb407db25e1dad436c89aea4b9966ca45dd3a40cca7604e9b505085f7b61b"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8886",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1031,13 +1278,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "296",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-008"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4200",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1008000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4200",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "564b0142c30ed09900dd5960d0a4c5de61c881e2b02bdb5ccde9b5ba8e438d00"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8912",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1070,13 +1352,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "333",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-009"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4213",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1009000",
+        "expectedCopiesVerified": "1"
+      },
+      "objectLengthBytes": "4213",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "080584e94e1d3cf3cdf6474179cf65768fbc6737b1621c3334f0bb595709eab7"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8938",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1109,13 +1426,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "370",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-010"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4226",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1010000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4226",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "11d6b8ce24f4bb8272968f89ca44c6d54f4e0acdd14b82f1ae5ac01db556872e"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8964",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1148,13 +1500,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "407",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-011"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4239",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1011000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4239",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "ef05fb4508e88be58b770110a55638f112d2b8f28c97930090ea1ece75bc2db8"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "8990",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1187,13 +1574,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "444",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-012"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4252",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1012000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4252",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "8284bd7d975113a9c11f9c7b5bb3e308fe6309ddc78d91dc4c33695becec47da"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9016",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1226,13 +1648,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "481",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-013"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4265",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1013000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4265",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "b615366abaa47b0157e3935ec4e0ef59e670527c1880cbf29c2aea9b5bc0307a"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9042",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1265,13 +1722,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "518",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-014"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4278",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1014000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4278",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "5fef5b2e2956e49cb62e08e816fcedb5a25576ecd31c5d89cd9df1b7eb683429"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9068",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1304,13 +1796,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "555",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-015"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4291",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1015000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4291",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "564de5e8997578f2bcf6da862eb9aa4ce7a2c32aa44d254bbf143cdde0ed0bab"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9094",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1343,13 +1870,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "592",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-016"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4304",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1016000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4304",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "896e559c416ee15814eb4f569db360041faf248fe25f385d6ce50a590b256a04"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9120",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1382,13 +1944,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "629",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-017"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4317",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1017000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4317",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "13aa5e7e7affaa5dc2de639d6cc71b73af3f87ba16cab7459b0eeb68dacfd521"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9146",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1421,13 +2018,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "666",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-018"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4330",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1018000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4330",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "1ef5ec4ddd98e54d15bc71c932825ead8a5f690091ff3a2cf0ce4a7f6ca5a670"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9172",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1460,13 +2092,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "703",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-019"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4343",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1019000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4343",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "e13ed79f69a5b298b61d99241c04edf8d042d35cacce5e8b8433dcf861e23e55"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9198",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1499,13 +2166,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "740",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-020"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4356",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1020000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4356",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "c47c0612fcf7c12baba3a01271d3a3644c063af82d4bed7867c043950b32159d"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9224",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1538,13 +2240,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "777",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-021"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4369",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1021000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4369",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "647bbad3719467abfc370ff4fb00e55f2a9ec8e3a316e18eea7f19113b490dfd"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9250",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1577,13 +2314,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "814",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-022"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4382",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1022000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4382",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "72d9f9b005103f7e9e0697caadbf539b2afc7f79242f409f9b1625f4de7fd725"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9276",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1616,13 +2388,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "851",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-023"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4395",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1023000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4395",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "308c43406c3b770a156b7722fe9d9e6f71086b30791d6f3a237db9a20c4fb306"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9302",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1655,13 +2462,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "888",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-024"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4408",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1024000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4408",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "22ea7e4689206e4340a8a6f50cfac92c9f24f4edbe30cf2932415d092c17720e"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9328",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1694,13 +2536,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "925",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-025"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4421",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1025000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4421",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "7353f6ff95ac3d5698d64511737e8f288bbcbb5dbc0222f4732cb2d7c671173f"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9354",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1733,13 +2610,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "962",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-026"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4434",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1026000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4434",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "9093f5cb50d51a5811ce38bc5afbe08c93b0eba62e45c74f810c0492ae0cf135"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9380",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1772,13 +2684,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "999",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-027"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4447",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1027000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4447",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "4fbc2fa1a3212b470cc2eafe070df66671aad0d48795e5a0d61d631fba89d97c"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9406",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1811,13 +2758,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "1036",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-028"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4460",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1028000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4460",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "9f100fe76d557534ec8522caab9a0cb18f658c2d1cd07bd0303dfb178379ec7f"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9432",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1850,13 +2832,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "1073",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-029"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4473",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1029000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4473",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "50c2fafd8c304cfe96f7492a6a9256eb182953aa1632743f3a35c139903cffe7"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9458",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1889,13 +2906,48 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "1110",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-030"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4486",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1030000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4486",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "5599463b25c6da19338c8052f8b9b5ba02d81e3a7aa42293953e685df9742ee1"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9484",
+        "pathCeilingBytes": "240"
       }
     },
     {
@@ -1928,16 +2980,56 @@ Embedded concrete documentation fixture registry golden object (synthetic, non-p
         "targetByteOffset": "1147",
         "mutationHex": "ff",
         "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
-        "timingOffsetMicros": "0"
+        "timingOffsetMicros": "0",
+        "faultKind": "ROW_DEFINED_SINGLE_FAULT",
+        "faultSelector": "CAS-DR-031"
       },
       "quantitativeOracle": {
         "minBytesRead": "1",
         "minObjectsVerified": "1",
         "maxForbiddenActionCount": "0",
-        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL",
+        "exactBytesRead": "4499",
+        "exactObjectsVerified": "1",
+        "maxWallTimeMicros": "1031000",
+        "expectedCopiesVerified": "2"
+      },
+      "objectLengthBytes": "4499",
+      "replicaTopology": {
+        "domainCount": "2",
+        "independentDomainIds": [
+          "domain-a",
+          "domain-b"
+        ],
+        "copyIds": [
+          "copy-a",
+          "copy-b"
+        ],
+        "copyToDomain": {
+          "copy-a": "domain-a",
+          "copy-b": "domain-b"
+        }
+      },
+      "toolchainOracle": {
+        "whitelist": [
+          "tool-a"
+        ],
+        "denylist": [
+          "tool-b"
+        ],
+        "configDigest": "f3be6eec8f69c286d1ead0acb44654c6adc171435445852a0919ccd050cb2549"
+      },
+      "storageOracle": {
+        "requiredScratchFreeBytes": "9510",
+        "pathCeilingBytes": "240"
       }
     }
-  ]
+  ],
+  "fixtureByteGeneration": {
+    "algorithm": "sha256-stream-v1",
+    "rule": "fixture byte at offset i is sha256(seed || decimal-u64-ascii(i)) first byte; objectLengthBytes exact; digest in fixtureObjectRefs is sha256 of generated bytes",
+    "immutable": true
+  }
 }
 ```
 

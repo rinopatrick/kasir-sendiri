@@ -2479,7 +2479,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "soleAuthority": "lagWindow.addedPaths",
       "rule": "root-level addedPaths field tidak legitimate — presence rejected `schema-violation: root-addedPaths-present`; absent valid selalu; sole authority lagWindow.addedPaths"
     },
-    "authorityStructure": "SATU authority exact: lagWindow.addedPaths adalah satu-satunya field authoritative untuk post-pin additions dalam revalidation artifact; root-level addedPaths WITHDRAWN total — absent valid, present rejected. Empat kombinasi positive-control: (root-absent + lagWindow-present) VALID; (root-absent + lagWindow-absent-when-evaluatedCommit-equals-pin) VALID; (root-present) INVALID selalu; (lagWindow-absent-when-BUKAN-required) INVALID. Tidak ada constraint mutually-exclusive pada field yang sama."
+    "authorityStructure": "SATU authority exact: lagWindow.addedPaths adalah satu-satunya field authoritative untuk post-pin additions dalam revalidation artifact; root-level addedPaths WITHDRAWN total — absent valid, present rejected. Empat kombinasi positive-control: (root-absent + lagWindow-present) VALID; (root-absent + lagWindow-absent-when-evaluatedCommit-equals-pin) VALID; (root-present) INVALID selalu; (lagWindow-absent-when-BUKAN-required) INVALID. Tidak ada constraint mutually-exclusive pada field yang sama.",
+    "presenceWording": "lagWindow presence selalu valid — tidak pernah rejected; absence invalid hanya bila evaluatedCommit != pinnedCommit"
   },
   "verdictExtractionGrammar": "verdict-extraction.v5.1 (canonical implementation = embedded executor sha256:a0fa19dd46275c6d…) SATU regex authority exact — parenthetical contradicting text WITHDRAWN machine-explicit: whole-line form authority regex byte-exact `^\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(READY-INTEGRATE|NEEDS-CHANGES)[.:]?(?:\\*\\*|__)?\\s*[.:]?\\s*$` — satu-satunya authority, tidak ada variasi parenthetical. Assertion forms: (i) whole-line per regex di atas; (ii) verdict-label ^\\s*[-*]?\\s*Verdict\\s*:; (iii) inline dalam sentence segment ber-cue verdict. Tokenization uniquely determined: verdict tokens case-sensitive uppercase; cues case-insensitive. Historical-mention exclusion per segment exact. Precedence fail-closed NEEDS-CHANGES>READY-INTEGRATE order-independent. CANONICAL EXECUTOR embedded dalam dokumen ini fenced python-executor-v5 digest-pinned — executable dari committed blob saja, menghilangkan kelas boolean-tanpa-executor.",
   "stateManifestConsistencyRuleV1Withdrawal": {
@@ -2515,7 +2516,25 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "schema-violation: root-addedPaths-present"
     ],
     "boundedDefinition": "exact machine-checkable predicate: lag BOUNDED iff setiap addedPath (x) match genericIndependentReviewRegex, (y) exists sebagai blob at evaluatedCommit, (z) NOT exists sebagai blob at pinnedCommit — ketiga predicate machine-checkable via ls-tree/cat-file; tidak ada bound numerik arbitrer, bound adalah exactness of disclosure itu sendiri",
-    "lagWindowPresenceRule": "lagWindow object optional-present: presence SELALU valid (never rejected); absence invalid hanya bila evaluatedCommit != pinnedCommit — kontradiksi sole-authority+presence-rejected withdrawn machine-explicit"
+    "lagWindowPresenceRule": "lagWindow object optional-present: presence SELALU valid (never rejected); absence invalid hanya bila evaluatedCommit != pinnedCommit — kontradiksi sole-authority+presence-rejected withdrawn machine-explicit",
+    "addedPathsFinalResolution": "FINAL round-23 SATU resolution: root addedPaths withdrawn machine-explicit dari required list 0B.2 dengan amendment note ini — field tidak required, tidak legitimate, presence rejected; lagWindow.addedPaths satu-satunya authority; nested lagWindow wording tidak menggunakan frasa presence-rejected untuk lagWindow sendiri (presence SELALU valid); dua authority statements byte-equivalent single source: teks ini",
+    "positiveControlLiteral": {
+      "description": "positive control object literal — kombinasi valid minimal yang wajib lulus seluruh union normative text",
+      "validArtifact": {
+        "schema": "cross-design-artifact-registry-revalidation.v1",
+        "evaluatedIntegrationCommit": "<commit>",
+        "provenancePin": "<same-pin>",
+        "lagWindow": {
+          "evaluatedCommit": "<commit>",
+          "pinnedUniverseDigest": "<digest>",
+          "evaluatedUniverseDigest": "<digest>",
+          "addedPaths": [],
+          "addedPathsDigests": {}
+        },
+        "note": "root addedPaths ABSENT — valid; lagWindow present — valid. Ini kombinasi positive-control yang HARUS valid di seluruh normative text union"
+      },
+      "verification": "diswept machine round-23: tidak ada normative text yang menyatakan root addedPaths required maupun lagWindow presence rejected"
+    }
   },
   "machineCoverageProof": {
     "grammarVersion": "v5.1",
@@ -2606,10 +2625,18 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "companionPropagationRule": "exact per-section: (1) title companion mengikuti current revision byte-exact; (2) revision-history ledger lines TIDAK ditulis ulang — propagation hanya append addendum baru dengan heading `## Addendum propagation R<round>`; (3) blind substitution atas historical references DILARANG — koreksi false history machine-explicit documented; (4) companion tidak mengklaim koreksi independent atas substansi revision baru",
   "postPinAdditionsDisclosure": {
-    "evaluatedAt": "90a2655bce40fae149d72fc0edbe5b25431988cc",
+    "evaluatedAt": "3f157e2e4beff479aa6b97c1fda69605e6d42108",
     "declaredPin": "90a2655bce40fae149d72fc0edbe5b25431988cc",
-    "addedPaths": [],
-    "semantics": "EXPECTED LAG bukan defect — byte-equal set-difference machine-checkable independent; update-only field pada final gate tanpa regenerasi facts"
+    "addedPaths": [
+      "docs/reviews/cross-contract-seam-r4-independent-review-2026-12.md",
+      "docs/reviews/cross-contract-seam-r5-independent-review-2026-12.md",
+      "docs/reviews/ws03-r21-independent-review-2026-12.md",
+      "docs/reviews/ws03-r22-independent-review-2026-12.md",
+      "docs/reviews/ws04-remediation-r16-independent-review-2026-12.md",
+      "docs/reviews/ws04-remediation-r17-independent-review-2026-12.md"
+    ],
+    "emptyRationale": "authoring-time pin==tip maka disclosure empty BY CONSTRUCTION — bukan failure; disclosure menjadi non-empty hanya saat keeper bergerak post-pin dan final-gate update berjalan. Machine-explicit accepted semantics, bukan deviation",
+    "semantics": "EXPECTED LAG bukan defect — byte-equal set-difference machine-checkable independent"
   },
   "manualVsMachineStatement": "exact: MACHINE-VERIFIED dari committed evidence — extraction verdicts (executor extract/verify), universe enumeration digest, probe suite, withdrawal scan strings. MANUAL — full regeneration authoring (evidence entries/blob digests/closure authoring dilakukan generator lane manual per pin advance deliberat), companion propagation editing. Tidak ada klaim machine atas bagian manual."
 }
@@ -3170,7 +3197,7 @@ Golden vector positive/negative wajib dibuat saat implementation lane dibuka, me
 
 ## Canonical executor embedded (digest-pinned)
 
-Extraction instructions exact: ambil isi fenced block di bawah (tanpa fence lines), simpan sebagai executor.py, jalankan `python executor.py` — sha256 atas bytes exact: `4d4d9e78214e1be41b710259f0416c36a47369d04e178e5b18ef6e4c4dd86425`. Executor ini adalah canonical implementation verdict-extraction v5.1; executable dari committed blob saja.
+Extraction instructions exact: ambil isi fenced block di bawah (tanpa fence lines), simpan sebagai executor.py, jalankan `python executor.py` — sha256 atas bytes exact: `a0fa19dd46275c6d99f9d7ea9a319170b77ced5f64ef4a4a2b0b0289a0669121` (5597 bytes, 101 lines). Executor ini adalah canonical implementation verdict-extraction v5.1; executable dari committed blob saja.
 
 ```python-executor-v5
 #!/usr/bin/env python3

@@ -1051,3 +1051,10 @@ R4 r21 NEEDS-CHANGES: R21-01 embedded executor INERT (no entrypoint, nol output 
 ## 2026-12-19T14:30:28Z — R4 r22 correction selesai cepat, review r22 di-dispatch
 
 R4 r22 correction substantif (2 commit): executor program nyata entrypoint+3 CLI modes dengan bug nyata ditemukan saat uji (verdict-label x historical per-segment), probe bytes embedded, addedPaths sweep 5->0 literal (satu tersembunyi di machine object line 2478 persis prediksi reviewer), false-claim R20 acknowledgment explicit, manualVsMachineStatement exact. Review r22 thread mcp:0241605c-1966-45a9-ad88-964d5c3fcb2b (x/review-ws03-r22-independent) keeper base bac3785.
+
+---
+
+## 2026-12-19T14:47:26Z — integrasi ws04-r17 review, dispatch r18
+
+- WS-04 r17 review NEEDS-CHANGES 3 blocker (canonical union digest/boolean, hostCanonicalForm positive grammar, witness channel equality/ordering); consolidation r16 dikonfirmasi tidak regresi; evidence integrated cfbe345 descendant, verify PASS; correction round-18 dispatched mcp:357638e1 thread.
+- Review lanes running: seam r5 mcp:5d605a7c, r4 r22 mcp:0241605c.

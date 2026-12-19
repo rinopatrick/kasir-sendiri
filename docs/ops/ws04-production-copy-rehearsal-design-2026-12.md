@@ -736,6 +736,8 @@ Minimum output surface yang harus punya registry entry/schema/golden vectors seb
 17. `ws04-pure-nowrite-proof.v1`;
 17a. `ws04-producer-attestation.v1` (satu instance per capture/scan binding);
 17b. `ws04-rehearsal-target-registration.v1` adapter (satu instance per run);
+17c. `ws04-contemporaneity-proof` logical object instances (satu per attestation, embedded/referenced machine object schema exact — bukan output artifact ledger terpisah);
+17d. `ws04-witness-observation-evidence` logical object instances (satu per witness entry, machine object schema exact — bukan output artifact ledger terpisah);
 18. custody closure evidence;
 19. destruction evidence;
 20. owner packet addendum dan final evidence digest/closure digest.

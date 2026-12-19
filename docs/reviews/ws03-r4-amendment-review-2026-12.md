@@ -1,7 +1,7 @@
-# Review/self-audit amendment candidate R4/R5/R6/R7/R8/R9 — 2026-12
+# Review/self-audit amendment candidate R4/R5/R6/R7/R8/R9/R10 — 2026-12
 
 Tanggal: 2026-12
-Status: **self-review lane koreksi R9; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
+Status: **self-review lane koreksi R10; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
 
 Dokumen ini menilai dua artifact candidate yang ditulis lane yang sama:
 
@@ -205,3 +205,8 @@ R4/R5 registry candidate lebih konsisten sebagai **design amendment candidate** 
 - **R10-01:** recurrence kelas R6-06 (state machine at-pin vs integrated evidence) ditutup struktural di R11 — ketiga machine fields byte-consisten; window note exact membedakan whitespace cleanup/absolute-path sanitization/point-fixture updates.
 - **R10-02:** correction-input completeness rule explicit; ws03-r9/ws03-r10 reviews masuk manifest.
 - Honest self-assessment: kelas defect yang berulang (R6-06 → R10-01) adalah stale-at-pin machine states; mitigasi struktural sekarang: completeness rule + reconciliation ketiga fields + final-refresh gate. Tetap non-authoritative, Lane 28 hard-blocked, bukan production GO.
+
+## Self-review addendum R15 (2026-12)
+
+- Structural closure: completeness machine-generated (enumeratedInputSetDigest + step-9 executable + NV-COMP vectors); moving-lane states structured v2 machine-generated dengan consistencyRule executable step-10; revision r10 dipropagasikan koheren.
+- Honest assessment: treadmill class tertutup structurally SEJAUH generator selalu dijalankan ulang setiap pin refresh — residual manual step: menjalankan generator itu sendiri. Tidak ada klaim permanen melampaui pin.

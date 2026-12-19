@@ -1,7 +1,7 @@
-# Rekonsiliasi lintas-desain WS-03 — amendment candidate R4, koreksi R9
+# Rekonsiliasi lintas-desain WS-03 — amendment candidate R4, koreksi R10
 
 Tanggal: 2026-12
-Status: **amendment candidate koreksi R9; belum authoritative sampai owner review/ratification; bukan implementation authorization, bukan implementation readiness claim, dan bukan production GO**
+Status: **amendment candidate koreksi R10; belum authoritative sampai owner review/ratification; bukan implementation authorization, bukan implementation readiness claim, dan bukan production GO**
 
 Dokumen ini menjawab adversarial findings `ADV-01..ADV-19` dari `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` terhadap R3. Ia tidak memutuskan owner gate. Semua pilihan owner di section 15 dinyatakan exact tetapi **undecided**. Bila R4 diratifikasi, registry mesin pendampingnya adalah `docs/ops/cross-design-artifact-registry-v1-2026-12.md`; sebelum ratifikasi keduanya hanya candidate contract.
 
@@ -561,3 +561,7 @@ R4/R5 tidak membuka implementation freeze, tidak mengubah `src/`, tidak mengubah
 2. **Identity/provenance.** Seluruh current-tense identity prose disamakan machine truth pada R10; pin `bf9a3f62` R5-era historis/superseded — pin aktual selalu machine field `provenancePin`.
 3. **State machine at-pin (R11).** `blockingDependencies`/`stateEvidenceRefs`/`movingLanePostPinStatesAtRefresh` direkonsiliasi byte-consisten dengan integrated reviews at-pin; correction-input completeness rule explicit: setiap independent review terintegrasi yang mendrive correction wajib masuk dependency manifest.
 4. Addendum ini tidak mengubah posture apapun: amendment candidate tetap non-authoritative, Lane 28 hard-blocked, bukan production GO, bukan owner decision.
+
+## Addendum koreksi R15 — structural machine closure (2026-12)
+
+1. Revision registry machine kini r10/r11-lineage; dokumen ini companion yang diselaraskan (bukan byte-identical historical). 2. Completeness kini machine-closed: universe exact 6-lane patterns + enumeratedInputSetDigest + validation step-9/10 machine-executable dengan failureReasons exact — treadmill class (review-baru-missing) ditutup generatif, bukan tambal. 3. Moving-lane states structured machine-generated; prose per-round withdrawn; tidak ada dual authority. 4. Tetap non-authoritative, Lane 28 hard-blocked, bukan production GO.

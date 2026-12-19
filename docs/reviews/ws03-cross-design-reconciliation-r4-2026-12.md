@@ -1,4 +1,4 @@
-# Rekonsiliasi lintas-desain WS-03 — amendment candidate R4, koreksi R11
+# Rekonsiliasi lintas-desain WS-03 — amendment candidate R4, koreksi R12
 
 Tanggal: 2026-12
 Status: **amendment candidate koreksi R11; belum authoritative sampai owner review/ratification; bukan implementation authorization, bukan implementation readiness claim, dan bukan production GO**
@@ -569,3 +569,7 @@ R4/R5 tidak membuka implementation freeze, tidak mengubah `src/`, tidak mengubah
 ## Addendum propagation R18
 
 Propagation revisi registry machine candidate **r11** (correction round-17/18): companion document ini tetap companion koreksi R11 sesuai revisionPolicy — machine model/validation rule changes round-17/18 memerlukan coherent propagation. Companion tidak mengklaim koreksi independent atas substansi r11; review authoritative = independent review canonical di keeper.
+
+## Addendum propagation R19
+
+Propagation revisi registry machine candidate **r12** (correction round-19) per companionPropagationRule exact: addendum ini append-only, tidak menulis ulang history. **Koreksi false history machine-explicit**: addendum R18 sebelumnya menyebut propagation "r11" — propagation aktual saat itu adalah r11→tetap-r11 (round-17/18 tidak increment companion heading dengan benar; round-19 increment r11→r12 adalah authoritative). Ledger revision companion: koreksi R9 (original) → propagated r10 (R14–R15) → propagated r11 (R17) → current r12 (R19). Companion tidak mengklaim koreksi independent atas substansi r12; review authoritative = independent review canonical di keeper.

@@ -198,7 +198,7 @@ R5 verification scope note: sesuai instruksi parent serial, lane koreksi docs-on
 
 R4/R5 registry candidate lebih konsisten sebagai **design amendment candidate** dan kini menjawab enam blocker independent pada level contract atau fail-closed deferral exact. Mereka belum authoritative, belum implementation-ready, dan belum production evidence. XG-25, WS-01, WS-04, owner-packet, CAS, EM7+, partition generated bindings, dan negative-drill schema tetap conditional/deferred sesuai registry section 0A/2.8. Rekomendasi self-review R5: ajukan ulang ke independent adversarial/owner review dengan fokus pada closure map section 1A, residual upstream dependencies, dan decision checklist section 6. Jangan membuka Lane 28 sebelum owner unfreeze/ratification eksplisit.
 
-## Self-review addendum koreksi R11/R11 (2026-12)
+## Self-review addendum koreksi R12/R11 (2026-12)
 
 - **R9-01 closure propagation:** closure row R6-03 lama (artifactRole machine fields) tetap benar tetapi nuance exact-nya disupersede R10: canonical wire role tidak byte-equal matrix cell bila annotations ada — `artifactRole` kebab-case tanpa annotations adalah satu-satunya validation authority; `roleAnnotations` machine-only; `matrixRoleText` provenance-only. Validator yang membandingkan wire role terhadap annotated matrix text adalah defect persis yang ditutup R10.
 - **R9-02/R10-03:** revision policy increment exact; machine revision r9 supersedes r8; residual example r8 pada revalidation schema dikoreksi current-exact di R11.
@@ -214,3 +214,7 @@ R4/R5 registry candidate lebih konsisten sebagai **design amendment candidate** 
 ## Addendum propagation R18
 
 Propagation revisi registry machine candidate **r11** (correction round-17/18): companion document ini tetap companion koreksi R11 sesuai revisionPolicy — machine model/validation rule changes round-17/18 memerlukan coherent propagation. Companion tidak mengklaim koreksi independent atas substansi r11; review authoritative = independent review canonical di keeper.
+
+## Addendum propagation R19
+
+Propagation revisi registry machine candidate **r12** (correction round-19) per companionPropagationRule exact: addendum ini append-only, tidak menulis ulang history. **Koreksi false history machine-explicit**: addendum R18 sebelumnya menyebut propagation "r11" — propagation aktual saat itu adalah r11→tetap-r11 (round-17/18 tidak increment companion heading dengan benar; round-19 increment r11→r12 adalah authoritative). Ledger revision companion: koreksi R9 (original) → propagated r10 (R14–R15) → propagated r11 (R17) → current r12 (R19). Companion tidak mengklaim koreksi independent atas substansi r12; review authoritative = independent review canonical di keeper.

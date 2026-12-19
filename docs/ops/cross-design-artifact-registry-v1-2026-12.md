@@ -2028,7 +2028,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "role": "informational-only-non-normative",
     "note": "pin beku 90a2655bce40; observasi dievaluasi at 90a2655bce40; post-pin additions ter-disclose machine di postPinAdditionsDisclosure.",
     "documents": [],
-    "observationAt": "90a2655bce40fae149d72fc0edbe5b25431988cc",
+    "observationAt": "bca578ed4ec5c951f25157fff873364d877d1121",
     "movingLaneStatesRef": "movingLaneStates machine object adalah satu-satunya authority untuk moving-lane states; prose list withdrawn sejak moving-lane-states.v2"
   },
   "dependencyManifestDigestSemantics": {
@@ -2625,18 +2625,20 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "companionPropagationRule": "exact per-section: (1) title companion mengikuti current revision byte-exact; (2) revision-history ledger lines TIDAK ditulis ulang — propagation hanya append addendum baru dengan heading `## Addendum propagation R<round>`; (3) blind substitution atas historical references DILARANG — koreksi false history machine-explicit documented; (4) companion tidak mengklaim koreksi independent atas substansi revision baru",
   "postPinAdditionsDisclosure": {
-    "evaluatedAt": "3f157e2e4beff479aa6b97c1fda69605e6d42108",
+    "evaluatedAt": "bca578ed4ec5c951f25157fff873364d877d1121",
     "declaredPin": "90a2655bce40fae149d72fc0edbe5b25431988cc",
     "addedPaths": [
       "docs/reviews/cross-contract-seam-r4-independent-review-2026-12.md",
       "docs/reviews/cross-contract-seam-r5-independent-review-2026-12.md",
       "docs/reviews/ws03-r21-independent-review-2026-12.md",
       "docs/reviews/ws03-r22-independent-review-2026-12.md",
+      "docs/reviews/ws03-r23-independent-review-2026-12.md",
       "docs/reviews/ws04-remediation-r16-independent-review-2026-12.md",
-      "docs/reviews/ws04-remediation-r17-independent-review-2026-12.md"
+      "docs/reviews/ws04-remediation-r17-independent-review-2026-12.md",
+      "docs/reviews/ws04-remediation-r18-independent-review-2026-12.md"
     ],
-    "emptyRationale": "authoring-time pin==tip maka disclosure empty BY CONSTRUCTION — bukan failure; disclosure menjadi non-empty hanya saat keeper bergerak post-pin dan final-gate update berjalan. Machine-explicit accepted semantics, bukan deviation",
-    "semantics": "EXPECTED LAG bukan defect — byte-equal set-difference machine-checkable independent"
+    "nonEmptySemantics": "disclosure non-empty: byte-equal set-difference eval-vs-pin — EXPECTED LAG machine-checkable oleh verify-registry mode executor embedded; emptyRationale hanya empty case",
+    "semantics": "EXPECTED LAG bukan defect"
   },
   "manualVsMachineStatement": "exact: MACHINE-VERIFIED dari committed evidence — extraction verdicts (executor extract/verify), universe enumeration digest, probe suite, withdrawal scan strings. MANUAL — full regeneration authoring (evidence entries/blob digests/closure authoring dilakukan generator lane manual per pin advance deliberat), companion propagation editing. Tidak ada klaim machine atas bagian manual."
 }

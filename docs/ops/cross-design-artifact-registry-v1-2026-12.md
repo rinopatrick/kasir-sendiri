@@ -40,10 +40,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "9180503cb23b74ef1e3c044b76cc688479e9a930",
+    "integrationCommit": "bac54d8b03d761f3858cb5842ad52af2242c9b29",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes",
-    "refreshNote": "r9 micro-refresh: pin advanced f0c7d9c -> 7f7e1c8 (keeper tip re-read at execution with loop gate). Window contains only conveyor-status.md ledger movement — zero dependency document modification or addition — so all pre-existing blobSha256 values remain byte-exact valid; re-verified mechanically in this revision. Prior note: r8 refresh advanced 3f24ddd -> f0c7d9c with owner-surface semantic movement recomputed."
+    "refreshNote": "r12 refresh: pin advanced bertahap mengikuti keeper tip (9fcfeab -> 9180503 -> bac54d8b03d761f3858cb5842ad52af2242c9b29) dengan loop gate atomic re-read at execution. Window terkini berisi ledger movement + review integrations baru; seluruh digest recomputed byte-exact. Catatan koreksi R11-03: refreshNote sebelumnya stale (menyatakan window f0c7d9c -> 7f7e1c8 conveyor-only dari era r9) — refreshNote sekarang dinyatakan selalu merujuk integrationCommit current pada field yang sama dan wajib ditulis ulang setiap pin refresh."
   },
   "selfIdentity": {
     "candidateRevision": "r9",
@@ -96,12 +96,16 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "blockingDependencies": [
         "trust-custody remediation R3 independent review integrated at pin with verdict NEEDS-CHANGES (8 blockers R3-B01..B08)",
         "trust-custody round-4 independent review integrated at pin with verdict NEEDS-CHANGES",
-        "trust-custody round-9 correction completed at e1edb1f with independent recompute verification (protected-metadata defect confirmed fixed, quorum suite 6/6 PASS); 5/8 priority items remain open fail-closed; round-10 correction in flight unintegrated",
-        "signing-trust-custody crypto adversarial r2 owner disposition absent"
+        "trust-custody round-9 correction completed at e1edb1f with independent recompute verification (protected-metadata defect confirmed fixed, quorum suite 6/6 PASS); 5/8 priority items remain open fail-closed",
+        "trust-custody round-13 independent review integrated at pin with verdict NEEDS-CHANGES (Ed25519 milestone independently acknowledged; residual hard defects open); round-14 correction in flight unintegrated per keeper ledger at pin",
+        "signing scheme canonicalization/schema allocation/watcher-mode owner decisions remain undecided"
       ],
       "stateEvidenceRefs": [
-        "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence",
-        "docs/reviews/trust-custody-round4-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence"
+        "docs/reviews/signing-trust-custody-crypto-adversarial-r2-2026-12.md",
+        "docs/reviews/signing-trust-custody-r1-2026-12.md",
+        "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
+        "docs/reviews/trust-custody-round13-independent-review-2026-12.md",
+        "docs/reviews/trust-custody-round4-independent-review-2026-12.md"
       ]
     },
     {
@@ -111,18 +115,19 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "ws04 remediation R2 independent review integrated at pin with verdict NEEDS-CHANGES (7 blockers); review rejects transitional dataClass literals production-copy-pure/controlled-write-diagnostic",
         "ws04 remediation R3 independent review integrated at pin with verdict NEEDS-CHANGES (4 blockers R3-01..R3-04)",
         "ws04 remediation round-4 independent review integrated at pin with verdict NEEDS-CHANGES (R3-03 CLOSED-CONTRACT; R4-01/02/03 open)",
-        "ws04 remediation round-5 independent review integrated at pin with verdict NEEDS-CHANGES (substantive improvement; R4-01/02/03 not machine-exactly closed)",
-        "ws04 remediation round-6 independent review integrated at pin with verdict NEEDS-CHANGES (R5-01 PARTIAL/NOT-CLOSED A0 profile compatibility vacuous/non-constructible; R6-01 null edge ledgerEntryRefs)",
-        "ws04 remediation round-7 independent review integrated at pin with verdict NEEDS-CHANGES; round-8 correction in flight per keeper ledger at pin",
-        "rows remain explicitly blocked — identity inventory only, fail-closed consumption"
+        "ws04 remediation round-5 independent review integrated at pin with verdict NEEDS-CHANGES",
+        "ws04 remediation round-6 independent review integrated at pin with verdict NEEDS-CHANGES (R5-01 PARTIAL/NOT-CLOSED; R6-01 null edge)",
+        "ws04 remediation round-7 independent review integrated at pin with verdict NEEDS-CHANGES",
+        "ws04 remediation round-8 independent review integrated at pin (verdict per review canonical); rows remain explicitly blocked — identity inventory only, fail-closed consumption"
       ],
       "stateEvidenceRefs": [
-        "docs/reviews/ws04-remediation-independent-review-r2-2026-12.md",
+        "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
         "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
         "docs/reviews/ws04-remediation-r4-independent-review-2026-12.md",
         "docs/reviews/ws04-remediation-r5-independent-review-2026-12.md",
         "docs/reviews/ws04-remediation-r6-independent-review-2026-12.md",
-        "docs/reviews/ws04-remediation-r7-independent-review-2026-12.md"
+        "docs/reviews/ws04-remediation-r7-independent-review-2026-12.md",
+        "docs/reviews/ws04-remediation-r8-independent-review-2026-12.md"
       ]
     },
     {
@@ -137,7 +142,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "retention/dependency-order registry gate R4-REG-RETENTION-DEPENDENCY-ORDER-GATE unresolved"
       ],
       "stateEvidenceRefs": [
-        "docs/reviews/artifact-cas-independent-review-r2-2026-12.md",
+        "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md",
         "docs/reviews/artifact-cas-round3-independent-review-2026-12.md",
         "docs/reviews/artifact-cas-round4-independent-review-2026-12.md",
         "docs/reviews/artifact-cas-round5-independent-review-2026-12.md",
@@ -785,6 +790,16 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
           "path": "docs/reviews/trust-custody-round13-independent-review-2026-12.md",
           "blobSha256": "89fe8045c5258ead3beea1474b12af998512e1fb0b6deb4c43dd5929decd6574",
           "role": "integrated independent review trust-custody round-13 — verdict NEEDS-CHANGES (Ed25519 milestone acknowledged, residual defects open); rows XG-25 tetap conditional-deferred fail-closed"
+        },
+        {
+          "path": "docs/reviews/ws03-r4-independent-review-2026-12.md",
+          "blobSha256": "0ef71d3826f0596b24ff36fb7d02b73eb05c4964d4bb2566bdef6b75d95cdf52",
+          "role": "integrated independent review WS-03 registry round-4 — correction input exact untuk amendment R5 (completeness universal atas seluruh correction-input reviews R4/R5/R6/R9/R10); verdict NEEDS-CHANGES original yang mendrive amendment cycle"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r8-independent-review-2026-12.md",
+          "blobSha256": "67d9f1bbba8a819e6971418d6f31fe7cf11d840e096f48cc65256b7b90178bfa",
+          "role": "integrated independent review WS-04 round-8 — moving-lane evidence at pin; rows ws04-rehearsal-exact-artifacts tetap explicitly blocked"
         }
       ],
       "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored",
@@ -1827,13 +1842,13 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "artifact-cas: round-6 independent review integrated at pin with verdict NEEDS-CHANGES (6 mechanical blockers); round-7 correction in flight per keeper ledger at pin; family remains deferred-out-of-scope",
       "owner-packet: round-4 review integrated at pin READY-INTEGRATE; no newer integrated review at pin; rows remain conditional-deferred fail-closed"
     ],
-    "observationAt": "9180503cb23b74ef1e3c044b76cc688479e9a930"
+    "observationAt": "bac54d8b03d761f3858cb5842ad52af2242c9b29"
   },
   "dependencyManifestDigestSemantics": {
     "semanticsVersion": "dependency-digest-semantics.v1",
     "authoritativeDigestField": "blobSha256",
     "valueShape": "64 lowercase hex chars, no prefix",
-    "byteSemantics": "sha256 over the exact git blob bytes of documents[].path at the pinned integration commit provenancePin.commit; byte-content digest, not a git object id",
+    "byteSemantics": "sha256 over the exact git blob bytes of documents[].path at the pinned integration commit provenancePin.integrationCommit; byte-content digest, not a git object id",
     "uniformShapeRule": "every dependency manifest document object carries exactly {path, blobSha256} plus optional annotation role; no other digest fields permitted; unknown digest fields invalid",
     "precedenceRule": "blobSha256 is the sole authoritative pinned digest for revalidation; revalidation entries[].pinnedSha256 must be filled byte-equal from documents[].blobSha256 for the same path; any consumer that substitutes path-content hashes, tree hashes, or commit ids fails closed",
     "legacyNote": "revisions r5/r6 carried a duplicate field sha256 on 49 original documents. r7 verification against pin blob bytes proved it byte-identical for 46 documents but STALE/WRONG for 3 documents (docs/ops/ws01-scale-cost-fix-design-2026-12.md, docs/reviews/ws01-streaming-contract-r1-2026-12.md, docs/ops/em6-streaming-redesign-2026-12.md — the legacy field was not updated when WS-01 round-4 integration changed those blobs; blobSha256 was correct for all 57). The field is withdrawn in r7 as redundant and demonstrably dangerous: dual digest fields can silently disagree. The 8 review-evidence documents never carried it. Producers must not emit the legacy field; consumers encountering it in pre-r7 revisions must treat blobSha256 as authoritative and the legacy field as non-authoritative annotation"

@@ -2545,7 +2545,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "bothForms": 3,
     "neitherForm": 0,
     "unknownAfterV51": 0,
-    "executorReference": "embedded executor sha256:a0fa19dd46275c6d99f9d7ea9a319170b77ced5f64ef4a4a2b0b0289a0669121",
+    "executorReference": "embedded executor v5.2 sha256:ea9755c6f89886535acff68b23e8158eced98359ba7f058de2d1102031c218f7 (7776 bytes/131 lines) zero-triple-backtick fence-safe — GENERATED-FENCE atomic",
     "honestyNote": "counts machine-recomputed under literal v5.1 grammar pada pin declared — tidak ada klaim atas execution yang tidak dilakukan"
   },
   "pinSequencingProcedure": "pin-sequencing.v2 PIN-FREEZE doctrine exact (jalan (a) dipilih round-21 menggantikan regenerasi-total jalan (b) yang terbukti error-prone manual): (1) declared pin P beku — SEMUA machine facts dalam satu currency block WAJIB computed at P yang sama byte-exact; mixed-pin adalah violation `pin-coherence-violation: mixed-pin-facts`. (2) pin advance adalah keputusan deliberat infrequent, bukan chasing otomatis — advance hanya saat lane memilih, dengan regenerasi total dalam satu pass. (3) antara advances: post-pin additions di keeper adalah EXPECTED LAG — disclosure wajib dalam postPinAdditionsDisclosure machine field: set-difference(universe at evaluation, universe at P) byte-exact sorted; absence disclosure saat additions ada = invalidating `pin-sequencing-violation: undisclosed-post-pin-additions`. (4) final gate pre-commit: re-read tip; bila bergerak JANGAN regenerate — update HANYA postPinAdditionsDisclosure + observationAt; facts tetap at-P coherent. (5) step-9 wajib PASS pada declared pin P persis.",
@@ -2563,13 +2563,13 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "digest-all": true
     },
     "allPass": true,
-    "executorReference": "embedded executor sha256:a0fa19dd46275c6d99f9d7ea9a319170b77ced5f64ef4a4a2b0b0289a0669121 — verify mode re-computes universe digest+unknowns machine",
+    "executorReference": "embedded executor v5.2 sha256:ea9755c6f89886535acff68b23e8158eced98359ba7f058de2d1102031c218f7 (7776 bytes/131 lines) zero-triple-backtick fence-safe — GENERATED-FENCE atomic",
     "pinCoherence": "SEMUA facts computed at declaredPin byte-exact — pin-sequencing.v2"
   },
   "extractionProbesProof": {
     "grammarVersion": "v5.1",
     "computedAtPin": "90a2655bce40fae149d72fc0edbe5b25431988cc",
-    "executorReference": "embedded python-executor-v5 sha256:a0fa19dd46275c6d99f9d7ea9a319170b77ced5f64ef4a4a2b0b0289a0669121 — ENTRYPOINT NYATA: selftest/extract/verify modes, diuji lane pre-commit dengan transcript",
+    "executorReference": "embedded executor v5.2 sha256:ea9755c6f89886535acff68b23e8158eced98359ba7f058de2d1102031c218f7 (7776 bytes/131 lines) zero-triple-backtick fence-safe — GENERATED-FENCE atomic",
     "probes": {
       "bare-mention-fp": {
         "expected": "UNKNOWN",
@@ -3195,16 +3195,17 @@ Tidak ada auto-promotion. Evidence pada environment lebih rendah tidak pernah me
 
 Golden vector positive/negative wajib dibuat saat implementation lane dibuka, meliputi: schema valid, `.jsonl` suffix pada `artifactSchema` reject, `baseline-artifact.v1` alias reject, wrong role, wrong environment, fixture-as-production reject, missing snapshot binding, optional digest absent-vs-null confusion, compressed bytes mistaken for logical payload digest, basename collision, type confusion partition/reportRoute, ordinal manifest gap, complement substitution, evidence-state illegal promotion, exact artifact canonicalization-domain confusion (boundary vs report-federation), WS-01 owner-correction canonical-byte/noncanonical/ordering/hash/unused-correction negatives, WS-04 rehearsal-as-production promotion, absent deviation log falsely interpreted as zero deviations, invalidating deviation falsely accepted as valid evidence, WS-04 locatorHint substitution for content identity, registry currency trigger enum ignored atau revalidation absent, dependency digest/path mismatch, conditional/deferred family requested as authoritative, wrong exact signature domain, migration input/report substitution, authorization containing secret, exact envelope embedded/inline payload atau `payloadBytes` byte-count mismatch, first-write `proofPhase` absent/unknown/promoted, custody vocabulary unknown family/kind/role atau signing-key/packet shape confusion, custody catalog sequence/fingerprint rollback, custody event JSONL newline/digest framing error, witness transcript bare-label substitution, verification report `pass-with-gaps` invalid outcome, WS-04 `artifactPurpose` mapped incorrectly to generic `readiness`, legacy `production-copy` written by new artifact, deviation log JSONL/unsorted/zero-row digest mismatch, dan trusted fingerprint sourced from artifact-root/database-under-verify.
 
-## Canonical executor embedded (digest-pinned)
+## Canonical executor embedded (digest-pinned, GENERATED-FENCE protocol)
 
-Extraction instructions exact: ambil isi fenced block di bawah (tanpa fence lines), simpan sebagai executor.py, jalankan `python executor.py` — sha256 atas bytes exact: `a0fa19dd46275c6d99f9d7ea9a319170b77ced5f64ef4a4a2b0b0289a0669121` (5597 bytes, 101 lines). Executor ini adalah canonical implementation verdict-extraction v5.1; executable dari committed blob saja.
+Extraction instructions strict-boundary exact: program bytes adalah tepat bytes antara opening fence line dan closing fence line — tanpa trimming, tanpa charitable interpretation. Program: 7776 bytes, 131 lines, sha256 `ea9755c6f89886535acff68b23e8158eced98359ba7f058de2d1102031c218f7`. Modes: selftest | extract <pin> | verify <pin> | verify-registry <pin> <regpath>. Executor dijamin zero-triple-backtick sequence di dalam source (fence-boundary safe by construction).
 
 ```python-executor-v5
 #!/usr/bin/env python3
-# cross-design-artifact-registry canonical extraction executor v5.1 — COMMITTED, executable
-# usage: python executor.py selftest            -> runs embedded probes, prints JSON results
-#        python executor.py extract <pin-commit> -> re-executes extraction at pin, prints JSONL verdicts
-#        python executor.py verify <pin-commit>  -> closure checks step-9/10 subset machine, prints JSON
+# cross-design-artifact-registry canonical extraction executor v5.2 — COMMITTED, executable
+# usage: python executor.py selftest                          -> embedded probes, JSON results
+#        python executor.py extract <pin-commit>              -> JSONL verdicts per universe member
+#        python executor.py verify <pin-commit>               -> universe digest + unknown count
+#        python executor.py verify-registry <pin> <regpath>   -> pin coherence + lag disclosure byte-equality, FAIL nonzero on violation
 import json, re, subprocess, hashlib, sys
 NEG_CUES = ['belum ', 'tidak ', 'bukan ', 'not ', 'non-', 'no longer', 'belum pernah', 'bukanlah ']
 HIST_RX = re.compile(r'\br\d+\b|round\s*\d+|sebelumnya|terdahulu|was\b|previously|historis|lalu\b', re.I)
@@ -3260,6 +3261,9 @@ PROBES = [
     ('bare-mention-fp', '## Verdict\nLane menargetkan READY-INTEGRATE suatu hari nanti.', 'UNKNOWN'),
     ('historical-mention', '## Verdict\nNEEDS-CHANGES pada r15. Verdict round ini: READY-INTEGRATE', 'READY-INTEGRATE'),
     ('whole-line-punct-in-bold', '## Verdict\n**NEEDS-CHANGES.**', 'NEEDS-CHANGES'),
+    ('unbalanced-bold', '## Verdict\n**NEEDS-CHANGES', 'NEEDS-CHANGES'),
+    ('hidden-extraction-window', '## Pendahuluan\nVerdict lane READY-INTEGRATE disebut di sini tanpa heading verdict.\n\n## Ringkasan\nTidak ada verdict section.', 'UNKNOWN'),
+    ('backtick-mention', '## Verdict\nIstilah `READY-INTEGRATE` hanya contoh. Verdict: NEEDS-CHANGES', 'NEEDS-CHANGES'),
     ('verdict-label', '## 0. Verdict\nVerdict: READY-INTEGRATE dengan catatan.', 'READY-INTEGRATE'),
     ('verdict-label-historical', '## Verdict\nVerdict: NEEDS-CHANGES pada r15 lalu. Verdict: READY-INTEGRATE', 'READY-INTEGRATE'),
     ('negated-whole-line', '## Verdict\nbelum READY-INTEGRATE', 'UNKNOWN'),
@@ -3295,58 +3299,35 @@ def verify(pin):
     print(json.dumps({'mode': 'verify', 'pin': pin, 'universeCount': len(uni),
                       'enumeratedInputSetDigest': digest, 'unknownCount': unk}, indent=1))
     return 0
+def verify_registry(pin, regpath):
+    txt = open(regpath, encoding='utf-8').read()
+    BT = chr(96) * 3
+    m = re.search(BT + r'json\n(\{\n  "schema": "cross-design-artifact-registry-currency\.v3".*?\n\})\n' + BT, txt, re.S)
+    if not m:
+        print(json.dumps({'mode': 'verify-registry', 'error': 'machine block not found'})); return 2
+    block = json.loads(m.group(1))
+    declared = block['provenancePin']['integrationCommit']
+    uni_pin = universe_at(declared)
+    tip = subprocess.run(['git','rev-parse','integrate/keeper'],capture_output=True,text=True).stdout.strip()
+    uni_eval = universe_at(tip)
+    adds = sorted(set(uni_eval) - set(uni_pin))
+    disc = block.get('postPinAdditionsDisclosure', {})
+    disc_paths = sorted(disc.get('addedPaths', []))
+    failures = []
+    if declared != block.get('closureProof', {}).get('computedAtPin'): failures.append('mixed-pin-facts')
+    if disc_paths != adds: failures.append('lag-disclosure-mismatch')
+    digest = hashlib.sha256(''.join(p + '\n' for p in uni_pin).encode()).hexdigest()
+    if digest != block['completenessModel']['enumeratedInputSetDigest']['value']: failures.append('enumeratedInputSetDigest-mismatch')
+    out = {'mode': 'verify-registry', 'declaredPin': declared, 'evalTip': tip,
+           'pinUniverse': len(uni_pin), 'evalUniverse': len(uni_eval),
+           'postPinAdditions': len(adds), 'disclosed': len(disc_paths),
+           'failures': failures, 'pass': not failures}
+    print(json.dumps(out, indent=1))
+    return 0 if not failures else 1
 if __name__ == '__main__':
     if len(sys.argv) >= 2 and sys.argv[1] == 'selftest': sys.exit(selftest())
     if len(sys.argv) >= 3 and sys.argv[1] == 'extract': sys.exit(extract_at(sys.argv[2]))
     if len(sys.argv) >= 3 and sys.argv[1] == 'verify': sys.exit(verify(sys.argv[2]))
-    print('usage: executor.py selftest | extract <pin> | verify <pin>', file=sys.stderr); sys.exit(2)
-```python-executor-v5/,/```/p' <registry-doc> | sed '1d;$d' > executor.py && python executor.py <pin-commit>
-import json, re, subprocess, hashlib, sys
-NEG_CUES = ['belum ', 'tidak ', 'bukan ', 'not ', 'non-', 'no longer', 'belum pernah', 'bukanlah ']
-HIST_RX = re.compile(r'\br\d+\b|round\s*\d+|sebelumnya|terdahulu|was\b|previously|historis|lalu\b', re.I)
-TOKEN_RX = re.compile(r'\b(READY-INTEGRATE|NEEDS-CHANGES)\b')
-WHOLE_LINE_RX = re.compile(r'^\s*(?:[-*]\s*)?(?:\*\*|__)?(READY-INTEGRATE|NEEDS-CHANGES)[.:]?(?:\*\*|__)?\s*[.:]?\s*$')
-def segment_sentences(text):
-    segs = []; start = 0
-    for i, ch in enumerate(text):
-        if ch in '.!?;\n':
-            segs.append(text[start:i+1]); start = i+1
-    if start < len(text): segs.append(text[start:])
-    return segs
-def scan_assertions(window_text):
-    out = []
-    for line in window_text.split('\n'):
-        wm = WHOLE_LINE_RX.match(line)
-        if wm:
-            low = line.lower()
-            if not any(c in low[:low.find(wm.group(1).lower())] for c in NEG_CUES): out.append(wm.group(1))
-            continue
-        if re.match(r'^\s*[-*]?\s*Verdict\s*:', line, re.I):
-            low = line.lower()
-            for mm in TOKEN_RX.finditer(line):
-                if not any(c in low[:mm.start()] for c in NEG_CUES): out.append(mm.group(1))
-            continue
-        for seg in segment_sentences(line):
-            if HIST_RX.search(seg): continue
-            low = seg.lower()
-            if 'verdict' not in low: continue
-            for mm in TOKEN_RX.finditer(seg):
-                if any(c in low[:mm.start()] for c in NEG_CUES): continue
-                if seg[:mm.start()].count('`') % 2 == 1: continue
-                out.append(mm.group(1))
-    return out
-def extract_verdict(txt):
-    lines = txt.split('\n'); toks = []
-    for i, l in enumerate(lines[:80]):
-        if re.match(r'^#{1,3}\s+0?\.?\s*Verdict', l):
-            toks += scan_assertions('\n'.join(lines[i:i+40])); break
-    for l in lines[:30]:
-        mm = re.match(r'^Verdict:\s*\*\*(READY-INTEGRATE|NEEDS-CHANGES)\*\*', l)
-        if mm:
-            low = l.lower()
-            if not any(c in low[:low.find(mm.group(1).lower())] for c in NEG_CUES): toks.append(mm.group(1))
-            break
-    if 'NEEDS-CHANGES' in toks: return 'NEEDS-CHANGES'
-    if 'READY-INTEGRATE' in toks: return 'READY-INTEGRATE'
-    return 'UNKNOWN'
+    if len(sys.argv) >= 4 and sys.argv[1] == 'verify-registry': sys.exit(verify_registry(sys.argv[2], sys.argv[3]))
+    print('usage: executor.py selftest | extract <pin> | verify <pin> | verify-registry <pin> <regpath>', file=sys.stderr); sys.exit(2)
 ```

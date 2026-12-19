@@ -5506,7 +5506,368 @@ Transitive closure adalah fixpoint exact: initialize `transitiveDependencyIds[x]
 Golden synthetic objects berikut compact JSON documentation vectors, bukan production evidence. `GV-DEP-POS-001` expected all entries computable closed dan membuktikan dua hal sekaligus: `ADV-13` mempunyai typed `SATISFIED` coverage, serta static `blockingActivities=[PRODUCTION_GO]` pada rows `CLOSED` tidak menghasilkan active blocking tuple. `GV-DEP-MIX-001` expected downstream `DEP-B` `STILL_BLOCKED` karena transitive `DEP-A` blocked, dan blocked rows memakai STOP token exact section 15. `GV-DEP-BAD-001` expected schema/closure invalid karena non-DEP id masuk transitive closure. Stop token synthetic apapun invalid; positive rows memakai const `NONE` sesuai schema v1.
 
 ```json
-{"bad":{"dependencies":[{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":[],"dependencyId":"DEP-A","directDependencyIds":[],"exactStopToken":"STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED","finalReportStatus":"STILL_BLOCKED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[],"proofKinds":["NONE"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"HONESTLY_BLOCKED_UPSTREAM","transitiveDependencyIds":["ADV-13"],"upstreamProofCoverage":[{"coverageStatus":"BLOCKED","proofArtifactRef":{"present":false},"requirementId":"ADV-13"}],"upstreamRequirementIds":["ADV-13"],"validatorRefs":[]},{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":[],"dependencyId":"DEP-B","directDependencyIds":["DEP-A"],"exactStopToken":"STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED","finalReportStatus":"STILL_BLOCKED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[{"objectRef":"proof-dep-b","schemaName":"artifact-cas-synthetic-proof.v1","schemaVersion":"1","sha256":"1c8ecaf02691c0abdaa16387324c9484dee1eb6bb3b25c2438f75e5474a2519d"}],"proofKinds":["RATIFIED_AMENDMENT"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"CLOSED_MACHINE_EXACT","transitiveDependencyIds":["ADV-13","DEP-A"],"upstreamProofCoverage":[],"upstreamRequirementIds":[],"validatorRefs":[]}],"evaluatedCommit":{"present":false},"evaluatedIntegrationCommit":{"present":false},"generatedAtUtcMicros":"1","overallFixtureOutput":{"artifactPurpose":"contract-fixture","blockedDependencies":["DEP-A","DEP-B"],"coverageState":"NOT_IMPLEMENTED","dataClass":"synthetic","environment":"fixture","exactStopTokens":["STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED"],"productionEvidenceClaim":false,"schema":"artifact-cas-fixture-output.v1","testEvidenceRefs":[]},"registryReference":{"authorityState":"ABSENT","blobSha256":"0000000000000000000000000000000000000000000000000000000000000000","gitObject":"0000000000000000000000000000000000000000","path":"synthetic"},"schema":"artifact-cas-dependency-status.v1","statusSchemaVersion":"1","transitiveClosureDigest":"42a3fe623c37ff31682409681bc260d400c28c2d2f9455be771c03e7ebf66644"},"mixed":{"dependencies":[{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":[],"dependencyId":"DEP-A","directDependencyIds":[],"exactStopToken":"STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED","finalReportStatus":"STILL_BLOCKED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[],"proofKinds":["NONE"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"HONESTLY_BLOCKED_UPSTREAM","transitiveDependencyIds":[],"upstreamProofCoverage":[{"coverageStatus":"BLOCKED","proofArtifactRef":{"present":false},"requirementId":"ADV-13"}],"upstreamRequirementIds":["ADV-13"],"validatorRefs":[]},{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":[],"dependencyId":"DEP-B","directDependencyIds":["DEP-A"],"exactStopToken":"STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED","finalReportStatus":"STILL_BLOCKED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[{"objectRef":"proof-dep-b","schemaName":"artifact-cas-synthetic-proof.v1","schemaVersion":"1","sha256":"1c8ecaf02691c0abdaa16387324c9484dee1eb6bb3b25c2438f75e5474a2519d"}],"proofKinds":["RATIFIED_AMENDMENT"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"CLOSED_MACHINE_EXACT","transitiveDependencyIds":["DEP-A"],"upstreamProofCoverage":[],"upstreamRequirementIds":[],"validatorRefs":[]}],"evaluatedCommit":{"present":false},"evaluatedIntegrationCommit":{"present":false},"generatedAtUtcMicros":"1","overallFixtureOutput":{"artifactPurpose":"contract-fixture","blockedDependencies":["DEP-A","DEP-B"],"coverageState":"NOT_IMPLEMENTED","dataClass":"synthetic","environment":"fixture","exactStopTokens":["STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED"],"productionEvidenceClaim":false,"schema":"artifact-cas-fixture-output.v1","testEvidenceRefs":[]},"registryReference":{"authorityState":"ABSENT","blobSha256":"0000000000000000000000000000000000000000000000000000000000000000","gitObject":"0000000000000000000000000000000000000000","path":"synthetic"},"schema":"artifact-cas-dependency-status.v1","statusSchemaVersion":"1","transitiveClosureDigest":"016e3db5d46b39209655c2b5d96ef08d400703d7094752f81bb905cacb2443f5"},"positive":{"dependencies":[{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":["PRODUCTION_GO"],"dependencyId":"DEP-A","directDependencyIds":[],"exactStopToken":"NONE","finalReportStatus":"CLOSED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[{"objectRef":"proof-dep-a","schemaName":"artifact-cas-synthetic-proof.v1","schemaVersion":"1","sha256":"a15af5c50b1af338e2b6a3c23bc99254545284bb8552fa2212069ee9b36fe8f7"}],"proofKinds":["RATIFIED_AMENDMENT"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"CLOSED_MACHINE_EXACT","transitiveDependencyIds":[],"upstreamProofCoverage":[{"coverageStatus":"SATISFIED","proofArtifactRef":{"present":true,"value":{"objectRef":"proof-dep-a","schemaName":"artifact-cas-synthetic-proof.v1","schemaVersion":"1","sha256":"a15af5c50b1af338e2b6a3c23bc99254545284bb8552fa2212069ee9b36fe8f7"}},"requirementId":"ADV-13"}],"upstreamRequirementIds":["ADV-13"],"validatorRefs":[]},{"acceptanceRequirements":{"goldenVectorRequired":false,"independentAcceptanceRequired":false,"measurementRequired":false,"ownerDecisionRequired":false,"validatorRequired":false},"blockingActivities":["PRODUCTION_GO"],"dependencyId":"DEP-B","directDependencyIds":["DEP-A"],"exactStopToken":"NONE","finalReportStatus":"CLOSED","goldenVectorRefs":[],"independentAcceptanceRefs":[],"measurementEvidenceRefs":[],"ownerDecisionRefs":[],"proofArtifacts":[{"objectRef":"proof-dep-b","schemaName":"artifact-cas-synthetic-proof.v1","schemaVersion":"1","sha256":"1c8ecaf02691c0abdaa16387324c9484dee1eb6bb3b25c2438f75e5474a2519d"}],"proofKinds":["RATIFIED_AMENDMENT"],"requiredArtifactKinds":[],"sourceFindings":[],"status":"CLOSED_MACHINE_EXACT","transitiveDependencyIds":["DEP-A"],"upstreamProofCoverage":[],"upstreamRequirementIds":[],"validatorRefs":[]}],"evaluatedCommit":{"present":false},"evaluatedIntegrationCommit":{"present":false},"generatedAtUtcMicros":"1","overallFixtureOutput":{"artifactPurpose":"contract-fixture","blockedDependencies":[],"coverageState":"NOT_IMPLEMENTED","dataClass":"synthetic","environment":"fixture","exactStopTokens":[],"productionEvidenceClaim":false,"schema":"artifact-cas-fixture-output.v1","testEvidenceRefs":[]},"registryReference":{"authorityState":"ABSENT","blobSha256":"0000000000000000000000000000000000000000000000000000000000000000","gitObject":"0000000000000000000000000000000000000000","path":"synthetic"},"schema":"artifact-cas-dependency-status.v1","statusSchemaVersion":"1","transitiveClosureDigest":"a2ef9fc569beb586bbd99ca30925bc725ef6e48237319f0907e18e75c97a5813"}}
+{
+  "bad": {
+    "dependencies": [
+      {
+        "acceptanceRequirements": {
+          "goldenVectorRequired": false,
+          "independentAcceptanceRequired": false,
+          "measurementRequired": false,
+          "ownerDecisionRequired": false,
+          "validatorRequired": false
+        },
+        "blockingActivities": [],
+        "dependencyId": "DEP-A",
+        "directDependencyIds": [],
+        "exactStopToken": "STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED",
+        "finalReportStatus": "STILL_BLOCKED",
+        "goldenVectorRefs": [],
+        "independentAcceptanceRefs": [],
+        "measurementEvidenceRefs": [],
+        "ownerDecisionRefs": [],
+        "proofArtifacts": [],
+        "proofKinds": [
+          "NONE"
+        ],
+        "requiredArtifactKinds": [],
+        "sourceFindings": [],
+        "status": "HONESTLY_BLOCKED_UPSTREAM",
+        "transitiveDependencyIds": [
+          "ADV-13"
+        ],
+        "upstreamProofCoverage": [
+          {
+            "coverageStatus": "BLOCKED",
+            "proofArtifactRef": {
+              "present": false
+            },
+            "requirementId": "ADV-13"
+          }
+        ],
+        "upstreamRequirementIds": [
+          "ADV-13"
+        ],
+        "validatorRefs": []
+      },
+      {
+        "acceptanceRequirements": {
+          "goldenVectorRequired": false,
+          "independentAcceptanceRequired": false,
+          "measurementRequired": false,
+          "ownerDecisionRequired": false,
+          "validatorRequired": false
+        },
+        "blockingActivities": [],
+        "dependencyId": "DEP-B",
+        "directDependencyIds": [
+          "DEP-A"
+        ],
+        "exactStopToken": "STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED",
+        "finalReportStatus": "STILL_BLOCKED",
+        "goldenVectorRefs": [],
+        "independentAcceptanceRefs": [],
+        "measurementEvidenceRefs": [],
+        "ownerDecisionRefs": [],
+        "proofArtifacts": [
+          {
+            "objectRef": "proof-dep-b",
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "sha256": "1c8ecaf02691c0abdaa16387324c9484dee1eb6bb3b25c2438f75e5474a2519d"
+          }
+        ],
+        "proofKinds": [
+          "RATIFIED_AMENDMENT"
+        ],
+        "requiredArtifactKinds": [],
+        "sourceFindings": [],
+        "status": "CLOSED_MACHINE_EXACT",
+        "transitiveDependencyIds": [
+          "ADV-13",
+          "DEP-A"
+        ],
+        "upstreamProofCoverage": [],
+        "upstreamRequirementIds": [],
+        "validatorRefs": []
+      }
+    ],
+    "evaluatedCommit": {
+      "present": false
+    },
+    "evaluatedIntegrationCommit": {
+      "present": false
+    },
+    "generatedAtUtcMicros": "1",
+    "overallFixtureOutput": {
+      "artifactPurpose": "contract-fixture",
+      "blockedDependencies": [
+        "DEP-A",
+        "DEP-B"
+      ],
+      "coverageState": "NOT_IMPLEMENTED",
+      "dataClass": "synthetic",
+      "environment": "fixture",
+      "exactStopTokens": [
+        "STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED"
+      ],
+      "productionEvidenceClaim": false,
+      "schema": "artifact-cas-fixture-output.v1",
+      "testEvidenceRefs": []
+    },
+    "registryReference": {
+      "authorityState": "ABSENT",
+      "blobSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "gitObject": "0000000000000000000000000000000000000000",
+      "path": "synthetic"
+    },
+    "schema": "artifact-cas-dependency-status.v1",
+    "statusSchemaVersion": "1",
+    "transitiveClosureDigest": "8e9535e5db8d736667a376142a0ea4eab9c0d59d1e86dc5c5ffe92eea9d61a32"
+  },
+  "mixed": {
+    "dependencies": [
+      {
+        "acceptanceRequirements": {
+          "goldenVectorRequired": false,
+          "independentAcceptanceRequired": false,
+          "measurementRequired": false,
+          "ownerDecisionRequired": false,
+          "validatorRequired": false
+        },
+        "blockingActivities": [],
+        "dependencyId": "DEP-A",
+        "directDependencyIds": [],
+        "exactStopToken": "STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED",
+        "finalReportStatus": "STILL_BLOCKED",
+        "goldenVectorRefs": [],
+        "independentAcceptanceRefs": [],
+        "measurementEvidenceRefs": [],
+        "ownerDecisionRefs": [],
+        "proofArtifacts": [],
+        "proofKinds": [
+          "NONE"
+        ],
+        "requiredArtifactKinds": [],
+        "sourceFindings": [],
+        "status": "HONESTLY_BLOCKED_UPSTREAM",
+        "transitiveDependencyIds": [],
+        "upstreamProofCoverage": [
+          {
+            "coverageStatus": "BLOCKED",
+            "proofArtifactRef": {
+              "present": false
+            },
+            "requirementId": "ADV-13"
+          }
+        ],
+        "upstreamRequirementIds": [
+          "ADV-13"
+        ],
+        "validatorRefs": []
+      },
+      {
+        "acceptanceRequirements": {
+          "goldenVectorRequired": false,
+          "independentAcceptanceRequired": false,
+          "measurementRequired": false,
+          "ownerDecisionRequired": false,
+          "validatorRequired": false
+        },
+        "blockingActivities": [],
+        "dependencyId": "DEP-B",
+        "directDependencyIds": [
+          "DEP-A"
+        ],
+        "exactStopToken": "STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED",
+        "finalReportStatus": "STILL_BLOCKED",
+        "goldenVectorRefs": [],
+        "independentAcceptanceRefs": [],
+        "measurementEvidenceRefs": [],
+        "ownerDecisionRefs": [],
+        "proofArtifacts": [
+          {
+            "objectRef": "proof-dep-b",
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "sha256": "1c8ecaf02691c0abdaa16387324c9484dee1eb6bb3b25c2438f75e5474a2519d"
+          }
+        ],
+        "proofKinds": [
+          "RATIFIED_AMENDMENT"
+        ],
+        "requiredArtifactKinds": [],
+        "sourceFindings": [],
+        "status": "CLOSED_MACHINE_EXACT",
+        "transitiveDependencyIds": [
+          "DEP-A"
+        ],
+        "upstreamProofCoverage": [],
+        "upstreamRequirementIds": [],
+        "validatorRefs": []
+      }
+    ],
+    "evaluatedCommit": {
+      "present": false
+    },
+    "evaluatedIntegrationCommit": {
+      "present": false
+    },
+    "generatedAtUtcMicros": "1",
+    "overallFixtureOutput": {
+      "artifactPurpose": "contract-fixture",
+      "blockedDependencies": [
+        "DEP-A",
+        "DEP-B"
+      ],
+      "coverageState": "NOT_IMPLEMENTED",
+      "dataClass": "synthetic",
+      "environment": "fixture",
+      "exactStopTokens": [
+        "STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED"
+      ],
+      "productionEvidenceClaim": false,
+      "schema": "artifact-cas-fixture-output.v1",
+      "testEvidenceRefs": []
+    },
+    "registryReference": {
+      "authorityState": "ABSENT",
+      "blobSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "gitObject": "0000000000000000000000000000000000000000",
+      "path": "synthetic"
+    },
+    "schema": "artifact-cas-dependency-status.v1",
+    "statusSchemaVersion": "1",
+    "transitiveClosureDigest": "016e3db5d46b39209655c2b5d96ef08d400703d7094752f81bb905cacb2443f5"
+  },
+  "positive": {
+    "dependencies": [
+      {
+        "acceptanceRequirements": {
+          "goldenVectorRequired": false,
+          "independentAcceptanceRequired": false,
+          "measurementRequired": false,
+          "ownerDecisionRequired": false,
+          "validatorRequired": false
+        },
+        "blockingActivities": [
+          "PRODUCTION_GO"
+        ],
+        "dependencyId": "DEP-A",
+        "directDependencyIds": [],
+        "exactStopToken": "NONE",
+        "finalReportStatus": "CLOSED",
+        "goldenVectorRefs": [],
+        "independentAcceptanceRefs": [],
+        "measurementEvidenceRefs": [],
+        "ownerDecisionRefs": [],
+        "proofArtifacts": [
+          {
+            "objectRef": "proof-dep-a",
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "sha256": "a15af5c50b1af338e2b6a3c23bc99254545284bb8552fa2212069ee9b36fe8f7"
+          }
+        ],
+        "proofKinds": [
+          "RATIFIED_AMENDMENT"
+        ],
+        "requiredArtifactKinds": [],
+        "sourceFindings": [],
+        "status": "CLOSED_MACHINE_EXACT",
+        "transitiveDependencyIds": [],
+        "upstreamProofCoverage": [
+          {
+            "coverageStatus": "SATISFIED",
+            "proofArtifactRef": {
+              "present": true,
+              "value": {
+                "objectRef": "proof-dep-a",
+                "schemaName": "artifact-cas-synthetic-proof.v1",
+                "schemaVersion": "1",
+                "sha256": "a15af5c50b1af338e2b6a3c23bc99254545284bb8552fa2212069ee9b36fe8f7"
+              }
+            },
+            "requirementId": "ADV-13"
+          }
+        ],
+        "upstreamRequirementIds": [
+          "ADV-13"
+        ],
+        "validatorRefs": []
+      },
+      {
+        "acceptanceRequirements": {
+          "goldenVectorRequired": false,
+          "independentAcceptanceRequired": false,
+          "measurementRequired": false,
+          "ownerDecisionRequired": false,
+          "validatorRequired": false
+        },
+        "blockingActivities": [
+          "PRODUCTION_GO"
+        ],
+        "dependencyId": "DEP-B",
+        "directDependencyIds": [
+          "DEP-A"
+        ],
+        "exactStopToken": "NONE",
+        "finalReportStatus": "CLOSED",
+        "goldenVectorRefs": [],
+        "independentAcceptanceRefs": [],
+        "measurementEvidenceRefs": [],
+        "ownerDecisionRefs": [],
+        "proofArtifacts": [
+          {
+            "objectRef": "proof-dep-b",
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "sha256": "1c8ecaf02691c0abdaa16387324c9484dee1eb6bb3b25c2438f75e5474a2519d"
+          }
+        ],
+        "proofKinds": [
+          "RATIFIED_AMENDMENT"
+        ],
+        "requiredArtifactKinds": [],
+        "sourceFindings": [],
+        "status": "CLOSED_MACHINE_EXACT",
+        "transitiveDependencyIds": [
+          "DEP-A"
+        ],
+        "upstreamProofCoverage": [],
+        "upstreamRequirementIds": [],
+        "validatorRefs": []
+      }
+    ],
+    "evaluatedCommit": {
+      "present": false
+    },
+    "evaluatedIntegrationCommit": {
+      "present": false
+    },
+    "generatedAtUtcMicros": "1",
+    "overallFixtureOutput": {
+      "artifactPurpose": "contract-fixture",
+      "blockedDependencies": [],
+      "coverageState": "NOT_IMPLEMENTED",
+      "dataClass": "synthetic",
+      "environment": "fixture",
+      "exactStopTokens": [],
+      "productionEvidenceClaim": false,
+      "schema": "artifact-cas-fixture-output.v1",
+      "testEvidenceRefs": []
+    },
+    "registryReference": {
+      "authorityState": "ABSENT",
+      "blobSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "gitObject": "0000000000000000000000000000000000000000",
+      "path": "synthetic"
+    },
+    "schema": "artifact-cas-dependency-status.v1",
+    "statusSchemaVersion": "1",
+    "transitiveClosureDigest": "a2ef9fc569beb586bbd99ca30925bc725ef6e48237319f0907e18e75c97a5813"
+  }
+}
 ```
 
 

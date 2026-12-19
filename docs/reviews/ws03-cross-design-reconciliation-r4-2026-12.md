@@ -573,3 +573,7 @@ Propagation revisi registry machine candidate **r11** (correction round-17/18): 
 ## Addendum propagation R19
 
 Propagation revisi registry machine candidate **r12** (correction round-19) per companionPropagationRule exact: addendum ini append-only, tidak menulis ulang history. **Koreksi false history machine-explicit**: addendum R18 sebelumnya menyebut propagation "r11" — propagation aktual saat itu adalah r11→tetap-r11 (round-17/18 tidak increment companion heading dengan benar; round-19 increment r11→r12 adalah authoritative). Ledger revision companion: koreksi R9 (original) → propagated r10 (R14–R15) → propagated r11 (R17) → current r12 (R19). Companion tidak mengklaim koreksi independent atas substansi r12; review authoritative = independent review canonical di keeper.
+
+## Addendum propagation R20
+
+Coherence sweep machine round-20: status lines + title disapus merujuk revision lebih tua dari r12 kecuali histori explicitly-marked dalam addendum. Schema example "misal r12" sinkron machine. Tidak ada klaim koreksi independent atas substansi; review authoritative = independent review canonical di keeper.

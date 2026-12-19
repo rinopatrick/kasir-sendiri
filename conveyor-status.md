@@ -1065,3 +1065,10 @@ R4 r22 correction substantif (2 commit): executor program nyata entrypoint+3 CLI
 
 - Seam r5 NEEDS-CHANGES: R4-01 canonical escape CLOSED (8927 bytes re-canonicalize exact, 21/21 digest-pinned pointers pass); 2 blocker tersisa (disjoint predicates false constructively + fan-out/inventory grammar, replication fixtures bukan full validation evidence + refs tidak resolve). Correction round-6 dispatched mcp:0f8bdb06. Evidence verify PASS.
 - Running: ws04 r18 correction mcp:357638e1, r4 r22 review mcp:0241605c.
+
+---
+
+## 2026-12-19T15:10:24Z — ws04 r18 correction selesai, review r18 dispatched
+
+- WS-04 r18 correction selesai di canonical branch tip f1d885c (47 metric rows/10 atomic units, machine sweep pass, npm verify pass 1941/0). Independent review r18 mcp:f91656d2 thread x/review-ws04-r18-independent.
+- Running: seam r6 correction mcp:0f8bdb06, r4 r22 review mcp:0241605c.

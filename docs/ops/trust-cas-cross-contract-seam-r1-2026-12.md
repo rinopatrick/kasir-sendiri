@@ -1138,11 +1138,11 @@ Positive golden vectors wajib (binding construction valid; validator harus mener
 
 ### 3.6A Typed coverage artifact machine-resolvable `kasir-sendiri.lane25-r2-docs-contract-coverage.v1` (XCSEAM-R1-03 remediation)
 
-Independent review r1 menolak proof coverage `SATISFIED` pada `DEP-XG25-01` karena round-15 review blob tidak memuat satu pun exact requirement id `LANE25-R2-B01..B09` — prose verdict tidak machine-resolvable per requirement. Remediation lane ini adalah **typed coverage artifact** berikut; ia memetakan setiap exact requirement id ke digest-bound evidence yang machine-checkable. Artifact ini adalah canonical JSON object logical tunggal; pretty JSON di bawah adalah human-readable representation dan validator wajib parse lalu re-canonicalize mengikuti `kasir-sendiri-canonical-json-sha256-v1` (key sort UTF-16, no insignificant whitespace, no trailing newline), bukan mendigest whitespace markdown.
+Independent review r1 menolak proof coverage `SATISFIED` pada `DEP-XG25-01` karena round-15 review blob tidak memuat satu pun exact requirement id `LANE25-R2-B01..B09` — prose verdict tidak machine-resolvable per requirement. Remediation lane ini adalah **typed coverage artifact** berikut; ia memetakan setiap exact requirement id ke digest-bound evidence yang machine-checkable. Artifact ini adalah canonical JSON object logical tunggal; pretty JSON di bawah adalah human-readable representation dan validator wajib parse lalu re-canonicalize mengikuti `kasir-sendiri-canonical-json-sha256-v1` exact (key sort UTF-16, no insignificant whitespace, no trailing newline), bukan mendigest whitespace markdown. **String escape rule exact (round-5 correction)**: escape hanya untuk control characters U+0000-U+001F, quote, dan backslash sesuai suite; printable non-ASCII (misalnya em-dash U+2014 pada heading paths) diserialisasikan **raw UTF-8 bytes**, bukan escape unicode-hex — strings byte-preserving tanpa Unicode normalization. Canonicalization yang meng-escape printable non-ASCII menghasilkan digest berbeda dan invalid.
 
-Canonical object byte length `8987`; content digest:
+Canonical object byte length `8927`; content digest:
 
-`sha256:23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e`
+`sha256:603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f`
 
 ```json
 {
@@ -1187,7 +1187,7 @@ Canonical object byte length `8987`; content digest:
       "requirementDefinitionPointer": {
         "byteLength": 1535,
         "byteStart": 1469,
-        "headingPath": "R2-B01 \u2014 Small-JSON evidence digest identity is ambiguous/circular \u2014 critical",
+        "headingPath": "R2-B01 — Small-JSON evidence digest identity is ambiguous/circular — critical",
         "sectionSha256": "d27df35d4d9151793b35aaf0eaa52ce7177c154a9ec47b11e838e9e6e9db7c00",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
@@ -1213,7 +1213,7 @@ Canonical object byte length `8987`; content digest:
       "requirementDefinitionPointer": {
         "byteLength": 1709,
         "byteStart": 3004,
-        "headingPath": "R2-B02 \u2014 Canonical JSON is not yet byte-exact \u2014 critical",
+        "headingPath": "R2-B02 — Canonical JSON is not yet byte-exact — critical",
         "sectionSha256": "6d3731bc7793a30d981bd12a8da0e30fff17bb9ff8f06123aac764922cd87f9b",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
@@ -1239,7 +1239,7 @@ Canonical object byte length `8987`; content digest:
       "requirementDefinitionPointer": {
         "byteLength": 1745,
         "byteStart": 4713,
-        "headingPath": "R2-B03 \u2014 Signature can be stripped; signer metadata, signing time, and ceremony are outside the cryptographic binding \u2014 critical",
+        "headingPath": "R2-B03 — Signature can be stripped; signer metadata, signing time, and ceremony are outside the cryptographic binding — critical",
         "sectionSha256": "a63261b33ef21382898d145570875520d8f3897bc26759fe014eac65506314ad",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
@@ -1265,7 +1265,7 @@ Canonical object byte length `8987`; content digest:
       "requirementDefinitionPointer": {
         "byteLength": 1778,
         "byteStart": 6458,
-        "headingPath": "R2-B04 \u2014 `ownerDecisionRef` is forgeable/replayable and does not match R4 closure semantics \u2014 critical",
+        "headingPath": "R2-B04 — `ownerDecisionRef` is forgeable/replayable and does not match R4 closure semantics — critical",
         "sectionSha256": "0ca8e473a1aaf0dfc346e6c229b70999c20ee392a97c6eec1d1ee640f20425f6",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
@@ -1291,7 +1291,7 @@ Canonical object byte length `8987`; content digest:
       "requirementDefinitionPointer": {
         "byteLength": 1574,
         "byteStart": 8236,
-        "headingPath": "R2-B05 \u2014 Hash chains do not prevent rollback/truncation; incarnation/branch and chain heads are missing \u2014 critical",
+        "headingPath": "R2-B05 — Hash chains do not prevent rollback/truncation; incarnation/branch and chain heads are missing — critical",
         "sectionSha256": "dba74aa6cae4e860daac9017483d67847904cf6769ec7c4112b42a60955bfe9f",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
@@ -1317,7 +1317,7 @@ Canonical object byte length `8987`; content digest:
       "requirementDefinitionPointer": {
         "byteLength": 1303,
         "byteStart": 9810,
-        "headingPath": "R2-B06 \u2014 Key-copy lifecycle is internally inconsistent and not machine-checkable \u2014 major-blocking",
+        "headingPath": "R2-B06 — Key-copy lifecycle is internally inconsistent and not machine-checkable — major-blocking",
         "sectionSha256": "9b9946a871bd33df32e854a652591d273609a2948209e618362853c4c2a2d319",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
@@ -1343,7 +1343,7 @@ Canonical object byte length `8987`; content digest:
       "requirementDefinitionPointer": {
         "byteLength": 1521,
         "byteStart": 11113,
-        "headingPath": "R2-B07 \u2014 Secret scan can pass vacuously; false-negative/false-positive boundary is undefined \u2014 critical",
+        "headingPath": "R2-B07 — Secret scan can pass vacuously; false-negative/false-positive boundary is undefined — critical",
         "sectionSha256": "f0454fb216742816a8bb0bca477a6c51caf96d360e77cfea7e846749dc6bd70c",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
@@ -1369,7 +1369,7 @@ Canonical object byte length `8987`; content digest:
       "requirementDefinitionPointer": {
         "byteLength": 1506,
         "byteStart": 12634,
-        "headingPath": "R2-B08 \u2014 XG-23 replication quorum/degraded floor is absent from Lane-25 verification \u2014 critical",
+        "headingPath": "R2-B08 — XG-23 replication quorum/degraded floor is absent from Lane-25 verification — critical",
         "sectionSha256": "5cad8d7f8e807e4e6f8887f67f03b8b3e97c26868511c4c12996c87ee4c32cd7",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
@@ -1395,7 +1395,7 @@ Canonical object byte length `8987`; content digest:
       "requirementDefinitionPointer": {
         "byteLength": 1244,
         "byteStart": 14140,
-        "headingPath": "R2-B09 \u2014 Failure-code precedence and `not-applicable` semantics are nondeterministic \u2014 major-blocking",
+        "headingPath": "R2-B09 — Failure-code precedence and `not-applicable` semantics are nondeterministic — major-blocking",
         "sectionSha256": "e4b7ef24c6542a94676750e547b89b6cba779aa58b6d6955c836524600490be5",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
@@ -1409,7 +1409,7 @@ Canonical object byte length `8987`; content digest:
       "requirementDefinitionPointer": {
         "byteLength": 1558,
         "byteStart": 15384,
-        "headingPath": "R2-B10 \u2014 XG-25 is not machine-hard-gated on the executable release surface \u2014 critical operational gate gap",
+        "headingPath": "R2-B10 — XG-25 is not machine-hard-gated on the executable release surface — critical operational gate gap",
         "sectionSha256": "f663b00a317714aecb47a7d8ef07bb1809b3711d75f2c2f3629f4513336f3780",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },

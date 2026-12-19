@@ -149,7 +149,7 @@ Invalidation/currency matrix per pinned artifact yang berubah exact:
 | `docs/reviews/artifact-cas-retention-r1-2026-12.md` | `artifact-cas-retention-contract` / `family-fail-closed` untuk family `artifact-cas-retention` | `cb06c536031815069d8d216c14175198f293553ac9cc019dabb0618c82eb27bc` | konten sudah berubah; trigger digest mismatch yang sama. Self-review tidak boleh dipakai registry consumer sebagai evidence current; family tetap fail-closed sampai revalidation |
 | `lane-prompts/post-migration/26-artifact-cas-retention.md` | `lane-hard-gate-context` / `revalidation-required` untuk family `lane-dispatch-context` | `b159ecf1cd77b7637acbe4d88a5df954095672abeb6d8102f5ff5054cdb4a5d5` | konten sudah berubah; pinned lane context stale dan memerlukan revalidation. Ini tidak membuka dispatch lane; sebaliknya implementation dispatch tetap blocked sampai lane context/registry revalidated dan hard dependencies lain closed |
 
-Schema-versus-filename rule exact: `artifactSchema` adalah logical schema identifier dan tidak pernah memakai suffix filename/media seperti `.json` atau `.jsonl`. `copyforward-finalization-journal.v1` adalah schema logical **baru** untuk stream hash; spelling lama yang type-confusing adalah `copyforward-finalization-journal.v1.jsonl` dan tidak pernah menjadi alias. Compatibility rule: logical schema match memakai exact schema identifier saja; filename suffix hanya packaging hint dan tidak mengubah schema identity.-chained; `.jsonl` hanya canonical filename/media shorthand. Rule yang sama berlaku untuk semua stream artifacts rows/logical-lineage/key-highwater/idempotency/attachment/control-export. Consumer yang menemukan spelling lama `copyforward-finalization-journal.v1` harus memperlakukannya sebagai filename/media shorthand pre-amendment, bukan schema identity baru; bila binding digest schema logical tidak ada, consumer fail-closed.
+Schema-versus-filename compatibility rule exact: `artifactSchema` adalah logical schema identifier dan tidak pernah memakai suffix filename/media seperti `.json` atau `.jsonl`. `copyforward-finalization-journal.v1` adalah logical schema identifier baru untuk stream hash. Spelling `copyforward-finalization-journal.v1.jsonl` adalah spelling lama yang type-confusing: ia bukan logical schema identifier, bukan alias schema, dan hanya boleh muncul sebagai filename/media shorthand pada packaging pre-amendment. Logical schema matching memakai exact schema identifier saja. Consumer yang menemukan packaging lama `.jsonl` wajib memetakan filename/media shorthand itu ke logical schema identifier `copyforward-finalization-journal.v1` hanya bila binding digest schema logical authoritative ada; bila binding itu absent/stale/forked, consumer fail-closed. Rule yang sama berlaku untuk semua stream artifacts rows, logical-lineage, key-highwater, idempotency, attachment, dan control-export.
 
 Aturan anti-moving-target: bila central registry berubah lagi sebelum ratification, artifact-CAS tidak silently mengikuti. Implementer wajib membandingkan registry revision/content digest pada dependency-status artifact section 15.1; mismatch berarti `STILL_BLOCKED`, bukan pemilihan nama terbaru.
 
@@ -3595,20 +3595,25 @@ Byte-layout normative exact: pseudocode di atas adalah grammar, bukan literal wh
 
 Canonical object digest tidak ditambahkan sebagai self-referential field pada `artifact-cas-dependency-status.v1`; digest object runtime adalah digest canonical bytes artifact yang disimpan pada envelope/objectRef storage, bukan field dalam object itu sendiri. Embedded documentation vector hanya membuktikan closure digest, bukan artifact storage digest.
 
-R5/R6 validation-vector foundation exact. Canonical valid input `C` adalah byte sequence yang dibangkitkan strictly oleh byte grammar di atas dari embedded dependency object; expected digest `C` adalah embedded `transitiveClosureDigest`. Negative input didefinisikan sebagai byte mutation exact dari `C`, bukan prose layout:
+R5/R6/R7 validation-vector foundation exact. Canonical valid input `C` adalah byte sequence yang dibangkitkan strictly oleh byte grammar di atas dari embedded dependency object section G; expected digest `C` adalah embedded `transitiveClosureDigest`. Record decomposition exact: `C = H || R1 || R2 || ... || R15`, di mana `H` adalah header line termasuk LF dan setiap `Rn` adalah exactly four LF-terminated lines untuk satu dependency entry sorted canonical. Negative input didefinisikan sebagai byte mutation exact berikut, bukan prose layout:
 
 | vector | exact mutation dari `C` | expected result |
 |---|---|---|
-| `ND-DIG-BLANK-001` | insert one LF immediately after header | sha256 `5c7871d8ccdbfb474c0edcca6658840d2756ad6992a33a2620b0d2d3f7c036d9` (length `648`), must mismatch valid digest |
-| `ND-DIG-NOFINALNL-001` | remove final LF byte | sha256 `c1afabe7c3ad16f4b9564b52a1a03ade0f29b5690bf168e5972e3f575f963de6` (length `646`), must mismatch valid digest |
-| `ND-DIG-CRLF-001` | replace every LF with CRLF | sha256 `518d8bd1c15bff8fee37ecf22ed201d1e1a963dcc951cc2977492f168467eef3` (length `708`), must mismatch valid digest |
-| `ND-DIG-ORDER-001` | swap first two complete dependency entry records before concatenation | sha256 `8d77673a56e8d7447410701937a286328cc7664e55611f380eb3a130068ec3b1` (length `618`), must mismatch valid digest |
-| `ND-CJSON-KEYCASE-001` | canonical JSON object key `schema` diganti `Schema` sebelum canonicalization | reject `CANONICAL_JSON_KEY_CASE_INVALID`; no digest |
-| `ND-CJSON-ORDER-001` | dua sibling object keys ditulis tidak UTF-16 sorted | reject `CANONICAL_JSON_KEY_ORDER_INVALID`; no digest |
-| `ND-CJSON-WS-001` | insignificant whitespace ditambahkan pada canonical JSON bytes | reject `CANONICAL_JSON_INSIGNIFICANT_WHITESPACE`; no digest |
-| `ND-CJSON-NL-001` | trailing newline ditambahkan pada canonical single-object bytes | reject `CANONICAL_JSON_TRAILING_NEWLINE`; no digest |
+| `ND-DIG-BLANK-001` | concat(`H`, one LF, `R1`, ..., `R15`) (insert one LF immediately after header) | sha256 `5c7871d8ccdbfb474c0edcca6658840d2756ad6992a33a2620b0d2d3f7c036d9` (length `648`), must mismatch valid digest |
+| `ND-DIG-NOFINALNL-001` | remove exactly the final LF byte dari `C` | sha256 `c1afabe7c3ad16f4b9564b52a1a03ade0f29b5690bf168e5972e3f575f963de6` (length `646`), must mismatch valid digest |
+| `ND-DIG-CRLF-001` | replace every LF byte `0x0a` with two bytes CRLF `0x0d0a` | sha256 `518d8bd1c15bff8fee37ecf22ed201d1e1a963dcc951cc2977492f168467eef3` (length `708`), must mismatch valid digest |
+| `ND-DIG-ORDER-001` | concat(`H`, `R2`, `R1`, `R3`, ..., `R15`) (swap first two complete four-line dependency entry records) | sha256 `a319eef62613d2e1004cee795c472c188e510d03faa83b6aa1e14c2c21ee22b3` (length `647`), must mismatch valid digest |
 
-Digest values di atas dihitung atas mutated bytes persis; valid validator tidak pernah menyamakan mereka dengan digest `C`.
+Canonical-JSON machine vectors memakai test schema kecil dengan exact keys lowercase `a` dan `b`, integer decimal strings, no insignificant whitespace, key order sorted, dan no trailing newline. Valid baseline object bytes adalah hex `7b2261223a2231222c2262223a2232227d` (UTF-8 text `{"a":"1","b":"2"}`, length `17`, sha256 `21f76dfbfe6dfe21f762080ef484112cf2952974cef30741fd1931e1c6d92112`). Negative vector exact:
+
+| vector | exact mutated input bytes hex | expected result |
+|---|---|---|
+| `ND-CJSON-KEYCASE-001` | `7b2241223a2231222c2262223a2232227d` (`"a"` diganti `"A"`) | reject `CANONICAL_JSON_KEY_CASE_INVALID`; no digest |
+| `ND-CJSON-ORDER-001` | `7b2262223a2232222c2261223a2231227d` | reject `CANONICAL_JSON_KEY_ORDER_INVALID`; no digest |
+| `ND-CJSON-WS-001` | `7b202261223a2231222c2262223a2232227d` | reject `CANONICAL_JSON_INSIGNIFICANT_WHITESPACE`; no digest |
+| `ND-CJSON-NL-001` | `7b2261223a2231222c2262223a2232227d0a` | reject `CANONICAL_JSON_TRAILING_NEWLINE`; no digest |
+
+Digest values di atas dihitung atas mutated bytes persis; valid validator tidak pernah menyamakan mereka dengan digest `C` atau valid canonical-object baseline.
 
 Namespace/closure semantics exact: closure graph hanya berisi `DEP-*` entries. `upstreamRequirementIds[]` dan `sourceFindings[]` adalah provenance/evidence obligations yang dimiliki oleh dependency entry tersebut; mereka tidak membentuk recursive node tambahan. Requirement upstream dianggap `SATISFIED` untuk satu dependency hanya bila dependency owner-nya `CLOSED` dengan proof artifacts yang coverage-nya menyebut requirement id itu; selain itu `BLOCKED`. Karena semua proof coverage refs tetap object refs typed, tidak ada evaluasi prose. `sourceFindings[]` encoding exact adalah id individual uppercase/lowercase stable token; range notation seperti `WS04-B1..B10` dilarang dalam machine object dan harus sudah diexpand sebelum serialization.
 

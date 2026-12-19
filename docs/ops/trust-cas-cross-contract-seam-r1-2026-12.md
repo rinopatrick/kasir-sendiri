@@ -199,6 +199,8 @@ Scope resolver ini adalah unified seam index untuk F-TRC Lane-25 signed root obj
 | `XCSEAM_BINDING_ABSENT` | digest ada pada namespace yang diminta dalam scope F-TRC, tetapi binding exact tidak ada |
 | `XCSEAM_BINDING_INVALID` | binding shape/content/scope/digest/byte-size/recompute mismatch atau conflicting bindings ditemukan |
 | `XCSEAM_NAMESPACE_COLLISION` | digest sama terdaftar pada kedua namespace atau equality collision terdeteksi saat publication/resolution |
+| `XCSEAM_BINDING_CONFLICT` | query digest tercatat pada conflict record snapshot (`TRUST_DIGEST_AMBIGUOUS`/`STORAGE_DIGEST_AMBIGUOUS`/`PAIR_INCOHERENT`); resolver tidak memilih kandidat |
+| `XCSEAM_BINDING_INDEX_INVALID` | snapshot schema/digest/re-derivation/scope/epoch invalid atau index fork; tidak ada outcome resolution lain yang sah untuk input itu |
 
 Exact behavior:
 
@@ -234,6 +236,107 @@ Negative vectors wajib untuk validator/resolver implementation. Fixture index un
 | `XCSEAM-ID-NEG-010` | resolution tanpa unified binding index atau tanpa publication epoch/scope | `XCSEAM_RESOLUTION_INPUT_INCOMPLETE` |
 
 Vector negative tidak boleh dianggap pass hanya karena lookup mengembalikan tidak ada object. Validator harus membedakan exact outcome token di atas.
+
+### 1.9 Unified binding index machine contract (XCSEAM-R1-01 remediation)
+
+Setiap reference pada "unified binding index" di section 1.5/1.6/1.7 menunjuk exact logical schema versioned berikut. Index adalah **derived snapshot artifact**: ia tidak mempunyai authority sendiri, tidak menjadi trust anchor, dan seluruh isinya wajib re-derivable deterministik dari input set-nya. Dua validator independen yang diberi input sama wajib menghasilkan derived content identic bit-for-bit; bila tidak, snapshot invalid.
+
+#### 1.9.1 Schema strict `kasir-sendiri.trust-cas-binding-index.v1`
+
+```text
+trustCasBindingIndex = {
+  schema:"kasir-sendiri.trust-cas-binding-index.v1",
+  indexId:str(120),
+  artifactClassScope:"lane25-signed-root",
+  environment:"fixture"|"rehearsal"|"production",
+  installationId:str(120),
+  incarnationId:str(120),
+  branchSequence:decimalU64String,
+  publicationEpoch:decimalU64String,
+  snapshotCutUtcMicros:decimalU64String,
+  inventorySnapshotRef:taggedObjectRef,
+  inventoryCoverage:"COMPLETE_FOR_SCOPE"|"UNEVALUATED",
+  sourceBindingRefs:array<objectRef,0,256>,
+  entries:array<indexEntry,0,256>,
+  conflicts:array<indexConflict,0,256>
+}
+
+indexEntry = {
+  rootKind:"catalog"|"transcript"|"artifact-custody-event"|"verification-report",
+  trustRootDigest:hex64,
+  storageObjectDigest:hex64,
+  bindingSha256:hex64
+}
+
+indexConflict = {
+  conflictKind:"TRUST_DIGEST_AMBIGUOUS"|"STORAGE_DIGEST_AMBIGUOUS"|"NAMESPACE_COLLISION"|"PAIR_INCOHERENT",
+  digest:hex64,
+  bindingSha256s:array<hex64,2,16>
+}
+```
+
+Shape/canonicalization exact: canonicalization `kasir-sendiri-canonical-json-sha256-v1`; object content digest adalah SHA-256 canonical bytes (embedded pretty JSON adalah human-readable representation; validator parse lalu re-canonicalize, tidak mendigest whitespace markdown). Index **bukan** Lane-25 root object dan tidak pernah masuk namespace `XG25_TRUST_ROOT_SHA256_V1`. Objects closed; unknown key, wrong type/enum, malformed hex/decimal, duplicate key, atau inconsistent tagged presence membuat snapshot invalid.
+
+#### 1.9.2 Inclusion rule exact
+
+1. `sourceBindingRefs` adalah inclusion list eksplisit dan total: snapshot berisi exactly binding artifacts yang terdaftar di sana, tidak lebih tidak kurang. Tidak ada implicit inclusion dari scan/query/probe. Setiap ref di-sort unique by `(sha256,schemaName,schemaVersion,objectRef)` lexicographic byte order.
+2. Setiap ref wajib resolve ke `kasir-sendiri.trust-cas-identity-binding.v1` valid (section 1.4 validation) dengan `environment/installationId/incarnationId/branchSequence` equal index scope. Unresolvable ref, invalid binding, atau scope mismatch membuat snapshot input invalid — tidak ada partial exclusion silent.
+3. Relation ke `digestBindingRefs[]` CAS inventory: `inventoryCoverage="COMPLETE_FOR_SCOPE"` hanya sah bila `inventorySnapshotRef.present=true` dan mechanical scan atas inventory document yang direference menunjukkan setiap `kasir-sendiri.trust-cas-identity-binding.v1` ref pada F-TRC rows 40/41/43/44 dalam scope ini termuat exact (by sha256) pada `sourceBindingRefs`. `UNEVALUATED` berarti tidak ada completeness claim terhadap inventory; resolution tetap total tetapi coverage-nya hanya sebatas inclusion list. `inventorySnapshotRef.present=false` wajib berpasangan dengan `UNEVALUATED`.
+4. `publicationEpoch` adalah monotonic unsigned integer per scope tuple `(environment,installationId,incarnationId,branchSequence,artifactClassScope)`. Dua snapshot same-scope valid: epoch lebih besar supersede epoch lebih kecil; same epoch dengan digest berbeda adalah index fork — fail-closed, tidak ada merge. `snapshotCutUtcMicros` adalah observation timestamp construction saja dan tidak dipakai untuk ordering antar snapshot; ordering hanya oleh `publicationEpoch`. Freshness/max-age policy adalah consumer policy di luar seam ini.
+
+#### 1.9.3 Derivation algorithm exact (total function)
+
+Validator wajib re-derive `entries`/`conflicts` dari validated bindings dan membandingkan exact terhadap snapshot; deviation apa pun => `XCSEAM_BINDING_INDEX_INVALID`.
+
+1. Untuk setiap binding valid, bentuk candidate pair `(rootKind, trustRoot.digest, storageObject.digest, sha256(binding canonical bytes))`.
+2. Exact duplicate pairs (semua empat field sama) dedupe menjadi satu candidate.
+3. Conflict detection total:
+   - `NAMESPACE_COLLISION`: digest yang sama muncul sebagai `trustRoot.digest` pada satu candidate dan sebagai `storageObject.digest` pada candidate lain, atau equality dalam satu candidate yang sama.
+   - `TRUST_DIGEST_AMBIGUOUS`: dua atau lebih candidates distinct berbagi `trustRoot.digest` tetapi berbeda `storageObject.digest`/byte-size/scope/rootKind.
+   - `STORAGE_DIGEST_AMBIGUOUS`: dua atau lebih candidates distinct berbagi `storageObject.digest` tetapi berbeda `trustRoot.digest`/byte-size/scope/rootKind.
+   - `PAIR_INCOHERENT`: candidates dengan digest pair sama tetapi byte sizes, rootKind, atau scope tidak mutually equal setelah dedupe.
+   `digest` pada conflict record adalah digest yang ambiguous/colliding; `bindingSha256s` memuat semua binding digest partisipan, sorted unique, minimal 2.
+4. Candidates yang berpartisipasi dalam conflict apa pun **tidak** masuk `entries` — tidak ada partial resolution atas digest conflicted.
+5. `entries` = candidates non-conflicted, sorted by `trustRootDigest` ascending lexicographic hex; uniqueness `trustRootDigest` dan `storageObjectDigest` masing-masing enforced oleh langkah 3.
+6. `conflicts` sorted by `(conflictKind,digest)` lexicographic ascending.
+
+#### 1.9.4 Resolution input total dan membership semantics
+
+Resolution input machine-exact adalah tuple berikut; absence salah satu field => `XCSEAM_RESOLUTION_INPUT_INCOMPLETE`:
+
+```text
+resolutionInput = {
+  queryNamespace:"CAS_STORED_BYTES_SHA256_V1"|"XG25_TRUST_ROOT_SHA256_V1",
+  queryDigest:hex64,
+  indexRef:{objectRef:string, sha256:hex64}
+}
+```
+
+Wire identifier `cas-sha256:<hex64>`/`xg25-root-sha256:<hex64>` adalah exact sugar untuk `(queryNamespace,queryDigest)`; bare hex64 tetap `XCSEAM_NAMESPACE_UNQUALIFIED`. Resolution algorithm total:
+
+1. Resolve `indexRef` ke snapshot bytes; recompute SHA-256 canonical equality dengan `indexRef.sha256`; validate schema section 1.9.1; re-derive section 1.9.3. Kegagalan apa pun => `XCSEAM_BINDING_INDEX_INVALID` dan tidak ada outcome lain yang boleh dikeluarkan untuk input itu.
+2. Collision precedence: bila `queryDigest` muncul pada conflict `NAMESPACE_COLLISION`, atau muncul sebagai trust digest pada satu entry dan storage digest pada entry lain, outcome `XCSEAM_NAMESPACE_COLLISION` untuk query namespace apa pun.
+3. Bila `queryDigest` muncul pada conflict kind lain (`TRUST_DIGEST_AMBIGUOUS`/`STORAGE_DIGEST_AMBIGUOUS`/`PAIR_INCOHERENT`), outcome `XCSEAM_BINDING_CONFLICT`; resolver tidak memilih kandidat.
+4. Positive membership: `queryDigest` ada pada namespace side yang diminta (trust side untuk `XG25_TRUST_ROOT_SHA256_V1`, storage side untuk `CAS_STORED_BYTES_SHA256_V1`) di `entries` — lanjut retrieval+recompute section 1.6; hasil akhir `RESOLVED` atau `XCSEAM_BINDING_INVALID`.
+5. Negative membership exact: bila absent pada namespace yang diminta tetapi present pada namespace lawan di `entries` => `XCSEAM_WRONG_NAMESPACE`; absent pada keduanya => `XCSEAM_OBJECT_NOT_FOUND`. Kedua outcome ini **snapshot-relative exact**: verdict valid hanya terhadap `(scope, publicationEpoch, indexRef.sha256)` dan resolution output wajib membawa triple itu. Verdict not-found/wrong-namespace tanpa indexRef sahih adalah non-evidence.
+6. `XCSEAM_BINDING_ABSENT` tetap berlaku untuk digest yang diketahui berada dalam F-TRC scope (misalnya melalui inventory row) tetapi binding-nya tidak termuat pada inclusion list snapshot — tidak ada fallback scan.
+
+Karena derivation adalah total function atas inclusion list yang digest-pinned, dua validator independen pada input sama tidak dapat berbeda verdict.
+
+#### 1.9.5 Index negative vectors
+
+| vector | exact input/mutation | expected outcome |
+|---|---|---|
+| `XCSEAM-IDX-NEG-001` | snapshot valid-shape tetapi `entries` menghilangkan satu pair yang derivable dari `sourceBindingRefs` | `XCSEAM_BINDING_INDEX_INVALID` |
+| `XCSEAM-IDX-NEG-002` | dua conflicting bindings dalam inclusion list, `conflicts` kosong dan salah satu pair tetap di `entries` | `XCSEAM_BINDING_INDEX_INVALID` |
+| `XCSEAM-IDX-NEG-003` | `indexRef.sha256` tidak match canonical bytes snapshot yang disajikan | `XCSEAM_BINDING_INDEX_INVALID` |
+| `XCSEAM-IDX-NEG-004` | dua snapshot same-scope same-`publicationEpoch` dengan digest berbeda dipresentasikan sebagai current | index fork fail-closed; resolution apapun `XCSEAM_BINDING_INDEX_INVALID` |
+| `XCSEAM-IDX-NEG-005` | query terhadap digest yang tercatat pada conflict `TRUST_DIGEST_AMBIGUOUS` | `XCSEAM_BINDING_CONFLICT`, no bytes, no candidate selection |
+| `XCSEAM-IDX-NEG-006` | resolution input tanpa `indexRef` atau tanpa `sha256` | `XCSEAM_RESOLUTION_INPUT_INCOMPLETE` |
+| `XCSEAM-IDX-NEG-007` | binding dalam inclusion list dengan scope berbeda dari snapshot scope tetapi tetap dimasukkan entries | `XCSEAM_BINDING_INDEX_INVALID` |
+| `XCSEAM-IDX-NEG-008` | `inventoryCoverage="COMPLETE_FOR_SCOPE"` tetapi inventory document memuat satu binding row 40/41/43/44 yang absent dari `sourceBindingRefs` | `XCSEAM_BINDING_INDEX_INVALID` |
+
+`XCSEAM-ID-NEG-010` pada section 1.8 sekarang terdefinisi exact: input resolution tanpa `indexRef` snapshot schema-valid adalah `XCSEAM_RESOLUTION_INPUT_INCOMPLETE`; dengan snapshot invalid adalah `XCSEAM_BINDING_INDEX_INVALID`.
 
 ## 2. Status SEAM-1
 

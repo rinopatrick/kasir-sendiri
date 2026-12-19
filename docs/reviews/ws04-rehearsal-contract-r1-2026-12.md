@@ -666,6 +666,47 @@ No Addendum headings/authority; §2.2A self-contained single canonical authority
 
 Pass ini docs-only: tidak rehearsal/production copy/implementation/registry shadow/push/merge/PR/owner gates. Semua disposition `CORRECTION ATTEMPTED` adalah claim lane yang belum dikonfirmasi independent re-review round-17. U1/U2 acceptance, B8 trust/time-authority infrastructure, dan R2-06 tetap upstream constraints sebagaimana status existing. WS-04 tetap **NOT_DISPATCHABLE**.
 
+
+## 7S. Remediation independent review R17 round-18 — mechanical blocker correction — 2026-12
+
+Input pass ini independent review R17 (`docs/reviews/ws04-remediation-r17-independent-review-2026-12.md`, verdict NEEDS-CHANGES) atas range round-17 `0e64f817cd825f4436739c4078cde1b5979d17d1..32792f0fdaf6691ebf828bffcd28c0c5a293f203`. Tiga blocker exact review ditangani tanpa menambah scope rehearsal/implementation. Status authoritative pass ini: **ROUND-18 CORRECTION ATTEMPTED AT DOCS LEVEL — NOT_CONFIRMED by independent re-review round-18 — TETAP NOT_DISPATCHABLE**. Structural positives round-16 dan round-17 yang reviewer validasi dipertahankan: zero Addendum authority, §2.2A single canonical authority, upstream-adoption withdrawal, domain matrix round-17, ledger digest constructions, checkpoint operand derivations, cadence anti-backdating predicates, dan honest upstream-partial recovery mapping.
+
+### Precedence/withdrawal map machine-explicit round-18
+
+1. §7R tetap historical correction authority untuk input round-17, tetapi semua rows-nya sudah membaca `CORRECTION ATTEMPTED — NOT_CONFIRMED`; independent review R17 menunjukkan tiga mechanical gaps substantif yang sekarang ditangani di §7S. Tidak ada row lama yang dinaikkan menjadi closed.
+2. Active correction authority untuk blocker round-18 adalah closure map §7S ini. Ia tidak mengklaim independent confirmation, implementation proof, machine validator, golden vectors, owner approval, production GO, rehearsal execution, atau end-to-end upstream closure.
+3. Positives round-16/17 tetap authoritative dan tidak diregresikan; `proofSignature` tetap absent; ledger digest domain rows tetap; checkpoint digest/time-authority derivation equalities tetap; upstream `GATES_PASSED`/`INCOMPLETE` tetap bukan journal states; U1/U2/B8/R2-06 tetap blocked upstream sebagaimana berlaku.
+4. Tidak ada domain separator baru pada round-18: measured-value union, host grammar closure, dan `signingStateAtAbort` adalah schema/value/validation corrections dalam object types yang sudah ada; `WS04-WITNESS-ABORT-DIGEST-V1` dan `WS04-WITNESS-ABORT-SIGN-V1` tetap domain authority untuk abort record/signature.
+
+### Closure map blocker round-18 — honest per blocker, belum independent-confirmed
+
+| Blocker R17 | Disposition round-18 honest | Koreksi exact | Residual jujur |
+|---|---|---|---|
+| R17-01 canonical value totality incoherent | **CORRECTION ATTEMPTED at docs level — NOT_CONFIRMED** | `measured_value` sekarang closed discriminated tagged union exact berfields hanya `valueKind`,`unit`,`value`; `valueKind` closed enum `exactInteger\|exactQuantity\|exactHexDigest\|exactBoolean`; variant-unit matrix total memetakan `bytes/rows/count/ops` ke exactInteger, `duration_ms/ratio/bytes_per_sec/rows_per_sec` ke exactQuantity, `hex_sha256` ke exactHexDigest lowercase 64-hex, dan `boolean` ke exactBoolean; machine sweep lane atas 47 register rows menemukan 10 atomic units dan zero uncovered units; exactQuantity tetap rational-only dengan numerator/denominator int64 dan nilai non-rational yang tidak reducible explicitly invalid | Belum ada schema implementation, machine validator, golden vectors, atau independent property tests; reviewer harus menguji semantic appropriateness variant-unit matrix dan batas int64/rational terhadap metric production nyata |
+| R17-02 hostCanonicalForm grammar not byte-exact/total | **CORRECTION ATTEMPTED at docs level — NOT_CONFIRMED** | DNS branch sekarang positive closed LDH grammar machine regex exact `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$` per label setelah ASCII casefold/exactly-one-root-dot strip; regex menolak empty label, `$`, slash, `@`, underscore, colon, whitespace, control ASCII, punctuation lain, non-ASCII, leading/trailing hyphen, dan label >63 bytes; total output <=253 bytes; machine branch regex exact `^machine:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$` dengan lexical 8-4-4-4-12 lowercase dan explicit policy bahwa version/variant bits tidak divalidasi; machine sweep lane menerima positive probes dan menolak negative probes reviewer | Version/variant UUID intentionally lexical-only; Unicode/IDNA semantic validation sengaja di luar scope karena non-ASCII rejected dan A-label diperlakukan LDH; belum ada golden vectors independent; restriction ini dapat mengubah deployment assumptions dan harus dinilai reviewer |
+| R17-03 witness occurrence schema not machine-consistent | **CORRECTION ATTEMPTED at docs level — NOT_CONFIRMED** | `witnessEntries[]` dan `witnessOccurrenceRecords[]` sekarang di-join exact byte-level: identity multiset entries sama dengan records yang observation-ref non-null; untuk setiap identity exactly one pair dengan `witnessSignatureRef` byte-equal `witnessSignatureRefOrNull` dan `witnessObservationEvidenceRef` byte-equal `witnessObservationEvidenceRefOrNull`, plus converse; duplicate identity/orphan/divergent refs invalid; uniqueness exact melarang dua distinct observation/signature identities untuk tuple `(witnessIdentity,runId,outputArtifactId,observationWindowStartUtc,observationWindowEndUtc)`; abort schema menambah signed closed enum `signingStateAtAbort` (`no-observation-signature-before-abort`/`observation-signature-before-abort`) yang masuk abort digest+signature tuple; cabang pre-signing mewajibkan both refs null, no witnessEntries row, dan zero-count machine scan atas resolved evidence closure; cabang post-signing mewajibkan refs/pair non-null byte-equal dan `observationTimestamp <= abortTimestampUtc` | Machine scan absence hanya decidable atas resolved evidence closure, bukan bukti completeness dunia nyata; completeness/collusion tetap residual evidence-boundary; schema masih memperlakukan observation/signature refs sebagai pair pada outcome valid dan independent review harus menilai apakah intermediate operational states perlu representation tambahan; belum ada executable validator/golden vectors |
+
+### Checkpoint commits round-18
+
+| Checkpoint | Scope | Commit SHA |
+|---|---|---|
+| 1 | measured-value closed tagged union dan total register-unit coverage | `a834165b1666ddfd7e5788d0a01ece75779b860f` |
+| 2 | hostCanonicalForm positive DNS/UUID regex grammar closure | `78d7a3b40adcfc05591180489a47be9f6fa21a31` |
+| 3 | witness cross-channel byte equality, scope uniqueness, abort ordering predicate | `449e986b25a2c3c20bdf394ea20cb2c2f5c3f9b3` |
+| 4 | closure-map propagation round-18 ini | retrospective — SHA recorded only after commit; tidak dipakai sebagai evidence closure |
+
+### Positives round-16/17 yang dipertahankan exact
+
+No Addendum headings/authority; §2.2A self-contained single canonical authority; upstream canonical suite explicitly informational/provenance only; `proofSignature` absent; ledger digest constructions/domain rows unchanged; checkpoint signed-payload operand derivations unchanged; digest representation in framed/signature payloads remains lowercase-hex canonical JSON string with sole raw32 detached witness input exception; signature object representation exact; stale production/observation `attestationId` uses absent; upstream success/failure journal states enumerated exact; recovery mapping remains adapter-local and honestly not upstream-normative; cadence/timestamp-equality predicates continue rejecting honest-authority batch-backdated construction; no end-to-end upstream closure claim.
+
+### Verification round-18 docs-only lane
+
+Verification final round-18 akan dicatat exact setelah `npm run verify` dijalankan pada final tree. Tidak ada claim machine-validation atas schema WS-04, rehearsal evidence, independent confirmation, production readiness, atau owner approval sebelum output tersebut ada.
+
+### Batas round-18
+
+Pass ini docs-only: tidak rehearsal/production copy/implementation/registry shadow/push/merge/PR/owner gates. Semua disposition `CORRECTION ATTEMPTED` adalah claim lane yang belum dikonfirmasi independent re-review round-18. U1/U2 acceptance, B8 trust/time-authority infrastructure, dan R2-06 tetap upstream constraints sebagaimana status existing. WS-04 tetap **NOT_DISPATCHABLE**.
+
 ## 8. Verification lane docs-only
 
 Catatan historis berikut berasal dari pass verification sebelum remediation adversarial round-2. Pada pass round-2, round-3, dan round-4 lane ini **tidak** menjalankan `npm run verify` penuh sesuai instruksi parent; verification round-2/round-3/round-4 hanya scope check exact dan `git diff --check`. Historisnya, `npm run verify` dijalankan pada worktree ini setelah dependency workspace lokal dipasang dengan `npm ci --ignore-scripts` (manifest/lockfile tidak diubah), diulang setelah substantive contract edits final pass pertama, integration-correction edits final pass kedua, dan blocker-correction edits final pass ketiga (B1/B2/B3). Ringkasan output akhir exact historis (run pass ketiga):

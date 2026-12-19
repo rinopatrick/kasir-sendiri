@@ -1035,3 +1035,7 @@ R4 r21 klaim closure struktural: executor embedded digest-pinned dalam dokumen (
 ## 2026-12-19T13:43:09Z — R4 r21 correction selesai, review r21 di-dispatch
 
 R4 r21 klaim closure struktural: executor embedded digest-pinned dalam dokumen (kelas boolean-tanpa-executor tertutup permanen), pin-freeze doctrine single-pin coherence step-9 allPass, extraction v5.1 single regex, honest sweep sungguhan + pengakuan false-claim r20, universe 51. Residual honest: full-regeneration logic tidak embedded. Review r21 thread mcp:4f007137-ea4e-4aa3-886b-b05d2ac32cc8 (x/review-ws03-r21-independent) keeper base 90a2655. Tiga lane: ws04 r16 review (mcp:9c49d3b9), seam r4 review (mcp:ce691b4c), r4 r21 review.
+
+## 2026-12-19T13:49:19Z — Seam r4 review terintegrasi, correction r5 berjalan
+
+Seam r4 NEEDS-CHANGES nol regresi, defect makin halus: R4-01 canonical escape rule (printable non-ASCII harus raw UTF-8 bukan \uXXXX escape -- digest extraction gagal), R4-02 conflict predicates overlap tanpa precedence (satu input multi-kind), R4-03 replication vectors bukan full schema-valid + mayoritas masih prose. Correction r5 terkirim mcp:0f8bdb06. Verify PASS. Berjalan: ws04 r16 review (mcp:9c49d3b9), r4 r21 review (mcp:4f007137), seam r5 correction.

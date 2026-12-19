@@ -1,7 +1,7 @@
 # Review/self-audit amendment candidate R4/R5/R6/R7/R8/R9/R10 — 2026-12
 
 Tanggal: 2026-12
-Status: **self-review lane koreksi R11; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
+Status: **self-review lane koreksi R13; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
 
 Dokumen ini menilai dua artifact candidate yang ditulis lane yang sama:
 
@@ -198,7 +198,7 @@ R5 verification scope note: sesuai instruksi parent serial, lane koreksi docs-on
 
 R4/R5 registry candidate lebih konsisten sebagai **design amendment candidate** dan kini menjawab enam blocker independent pada level contract atau fail-closed deferral exact. Mereka belum authoritative, belum implementation-ready, dan belum production evidence. XG-25, WS-01, WS-04, owner-packet, CAS, EM7+, partition generated bindings, dan negative-drill schema tetap conditional/deferred sesuai registry section 0A/2.8. Rekomendasi self-review R5: ajukan ulang ke independent adversarial/owner review dengan fokus pada closure map section 1A, residual upstream dependencies, dan decision checklist section 6. Jangan membuka Lane 28 sebelum owner unfreeze/ratification eksplisit.
 
-## Self-review addendum koreksi R12/R11 (2026-12)
+## Self-review addendum koreksi R13/R11 (2026-12)
 
 - **R9-01 closure propagation:** closure row R6-03 lama (artifactRole machine fields) tetap benar tetapi nuance exact-nya disupersede R10: canonical wire role tidak byte-equal matrix cell bila annotations ada — `artifactRole` kebab-case tanpa annotations adalah satu-satunya validation authority; `roleAnnotations` machine-only; `matrixRoleText` provenance-only. Validator yang membandingkan wire role terhadap annotated matrix text adalah defect persis yang ditutup R10.
 - **R9-02/R10-03:** revision policy increment exact; machine revision r9 supersedes r8; residual example r8 pada revalidation schema dikoreksi current-exact di R11.
@@ -222,3 +222,7 @@ Propagation revisi registry machine candidate **r12** (correction round-19) per 
 ## Addendum propagation R20
 
 Coherence sweep machine round-20: status lines + title disapus merujuk revision lebih tua dari r12 kecuali histori explicitly-marked dalam addendum. Schema example "misal r12" sinkron machine. Tidak ada klaim koreksi independent atas substansi; review authoritative = independent review canonical di keeper.
+
+## Addendum propagation R21
+
+Sweep sungguhan machine-executed round-21: 2 lines dikoreksi di luar section addendum (history-marked exempt). Revision current r13. Klaim ini reproducible: scan regex koreksi R1[012] di luar addendum sections pada parent commit menghasilkan count yang sama.

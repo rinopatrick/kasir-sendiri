@@ -1695,7 +1695,7 @@ Historical mode wajib `historicalPrefixProofs[]` untuk setiap ledger yang presen
 
 #### 5.2D.5 Scan dan replication evidence exact
 
-Scan coverage projection registry closed: selain `digestRef`/`evidenceRef`/`artifactObject`, proyeksikan `catalogSnapshotRef.catalogRef`, `witnessTranscriptRef.transcriptRef`, `scanAttestation.subjectRef`, `scannerImplementationRef`, `ruleSetRef`, checkpoint/closure/native/verifier-log/negative-drill refs sesuai `scanRefKind`. Scanner implementation dan ruleset **included** dalam coverage ketika dipakai untuk scan pass; exclusion sah hanya untuk scan yang tidak mengevaluasi scanner itu sendiri dan harus dinyatakan sebagai rule id. `scanAttestation` menutup final-report/consumer-intake boundary; production reliance tanpa scan attestation final report = `XG25_SECRET_SCAN_INCOMPLETE`.
+Scan coverage projection registry closed: selain `digestRef`/`evidenceRef`/`artifactObject`, proyeksikan `catalogSnapshotRef.catalogRef`, `witnessTranscriptRef.transcriptRef`, `scanAttestation.subjectRef`, `scannerImplementationRef`, `ruleSetRef`, checkpoint/closure/native/verifier-log/negative-drill refs sesuai `scanRefKind`. Scanner implementation dan ruleset **included** dalam coverage ketika dipakai untuk scan pass; positive control, negative control, dan canary drill evidence refs juga **included** ketika dipakai untuk membenarkan verdict pass karena mereka adalah verification-input evidence. Exclusion sah hanya untuk scan yang tidak mengevaluasi scanner/control itu sendiri dan harus dinyatakan sebagai rule id. `scanAttestation` menutup final-report/consumer-intake boundary; production reliance tanpa scan attestation final report = `XG25_SECRET_SCAN_INCOMPLETE`.
 
 Replication exactness:
 

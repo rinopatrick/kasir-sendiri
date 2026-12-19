@@ -1,0 +1,455 @@
+# Independent review — trust/signing custody remediation round 13
+
+Date: 2026-12
+Reviewer lane: independent, git-aware, docs-only, read-only with respect to the reviewed branch
+Target branch: `x/plan-trust-custody-remediation-r3`
+Target tip reviewed: `fd2d7baef7f9d6d6bfd4e5909656e1d253070e87`
+
+## Verdict exact
+
+**NEEDS-CHANGES.**
+
+Round 13 is a substantial mechanical improvement over the pre-R13 placeholder vectors: the 25 objects in runbook §5.2D.18 are parseable canonical JSON, their published canonical byte lengths/digests and terminal digests recompute exactly, the bundle has no repeating-single-character hex placeholder, the digest references resolve byte-exactly inside the bundle, and the three Ed25519 signatures are cryptographically valid over the declared domain-separated preimages.
+
+That is not sufficient for **READY-INTEGRATE**. Independent recomputation also shows that the bundle is semantically invalid under its own authoritative contract:
+
+1. the signature-ceremony binding is wrong even though the raw Ed25519 verification passes;
+2. the baseline transcript declares `secretScan.result:"pass"` with null scanner implementation/ruleset/coverage/control evidence and an empty scan set;
+3. the verification report uses 12 check identifiers outside the closed canonical check registry, omits the corresponding registry checks, and is not in canonical check order;
+4. the report scan closure is internally consistent but does not cover at least seven nested verification-input evidence refs required by the recursive coverage recipe;
+5. one round-11/12 full-mutation package is not even valid JSON and, after only an in-memory quote repair for diagnosis, still uses the superseded array-style scan coverage closure;
+6. the final-report scan boundary is not closed by the scan attestation: the attestation subject is the fixture artifact payload, not the final verification report, and `consumerIntakeRef` is null.
+
+The deferred per-ND matrix, exhaustive negative mutation matrix, and full key-copy transition matrix are not the reason this bundle fails. The bundle fails before reaching that deferred scope. Those deferred items still block broader negative-oracle readiness, but they do not excuse the defects above.
+
+This review is not implementation authorization, not an owner decision, not a production decision, and not production GO. R2-B10 remains open exactly as documented: there is still no executable XG-25 machine hard gate.
+
+## Evidence basis
+
+No semantic evidence was taken from the mutable main worktree. The reviewed source was read from git objects at the exact target tip, then extracted to a temporary read-only review directory for mechanical parsing.
+
+Git evidence:
+
+| item | object/id |
+|---|---|
+| reviewed commit | `fd2d7baef7f9d6d6bfd4e5909656e1d253070e87` |
+| reviewed tree | `1d0b72e01d1b026056a4447e8000250dadcd475a` |
+| `docs/ops/signing-trust-custody-runbook-2026-12.md` blob | `71969d65f04718a28b31798aea0b201096bac483` |
+| `docs/reviews/signing-trust-custody-r1-2026-12.md` blob | `5b01c534a9d1d50e264a275f2690fc75f4ae9a8b` |
+| `docs/reviews/signing-trust-custody-crypto-adversarial-r2-2026-12.md` blob | `5ee1833df82b011ff42ced86c2dbc4638ca786a4` |
+
+Relevant exact source locations in the runbook blob:
+
+- signature ceremony binding validation: lines 1259-1275;
+- secret scan coverage recipe: §5.2C.8, lines 1371-1425;
+- executable hard-gate dependency: §5.2C.12, lines 1496-1504;
+- final shape registry: §5.2D.2, lines 1592-1642;
+- scan/replication evidence exactness: §5.2D.5, lines 1694-1705;
+- malformed scan full-mutation package: `XG25-V-FULLMUT-SCANATTESTATION-SCAN-RESULT`, line 2289 ff.;
+- round-13 baseline bundle: §5.2D.18, line 2306 ff.
+
+Round-13 lane commits reviewed:
+
+```text
+f354db4ab100060c6af4ea2259460afbdd02d8c1 docs: publish cross-linked trust custody baseline vectors
+055f5d25aa1a912c4d87f0ecacd9b045317131f2 docs: complete baseline custody evidence links
+543826a115320cd4fd949fbe5eae759aa9b88f01 docs: close baseline scan and replication evidence
+fd2d7baef7f9d6d6bfd4e5909656e1d253070e87 docs: record round thirteen baseline status
+```
+
+The lane diff `ee857ca..fd2d7ba` touches only:
+
+```text
+M docs/ops/signing-trust-custody-runbook-2026-12.md
+M docs/reviews/signing-trust-custody-r1-2026-12.md
+```
+
+## Independent mechanical recomputation
+
+An independent Python canonicalizer was written for this review rather than trusting the lane's claimed self-recompute. It implemented sorted-key canonical JSON, exact UTF-8 byte length/hash measurement, terminal-digest stripping, digest-ref resolution, protected-metadata recomputation, SPKI fingerprint derivation, Ed25519 verification, coverage-closure recomputation, exact closed-key shape comparison, scan-pass requirements, and ceremony-binding checks.
+
+### Positive mechanical results
+
+The following results passed independently:
+
+| check | independent result |
+|---|---|
+| object count in §5.2D.18 | 25 objects |
+| canonical metadata | all 25 published one-line JSON objects match declared `canonicalBytesLength` and `canonicalBytesSha256` |
+| canonical round trip | all 25 parse and reserialize byte-exactly under the independent canonicalizer |
+| terminal digest recompute | all terminal digest fields recompute exactly |
+| placeholder scan inside §5.2D.18 | 240 64-hex occurrences, 0 repeating-single-character occurrences, 37 unique values |
+| digest reference resolution | 66/66 `contentId`/`digest`/`byteSize` references resolve inside the bundle |
+| reference `contentId` consistency | 0 mismatches |
+| reference `byteSize` consistency | 0 mismatches |
+| exact closed-key shape comparison | 56/56 checked root/nested object shapes have exactly the final registry key sets |
+| scan closure internal consistency | `coverageClosureDigest` equals SHA-256 of the versioned wrapper over the published `scannedRefs` |
+| public key fingerprint | SHA-256(SPKI DER) = `a050837d85070582ccf7394b0988847cc312cb88259b894899f6f239cf1791a5` |
+| protected metadata | exact 10-field object for transcript/catalog/report |
+| Ed25519 cryptographic verification | pass for transcript, catalog, and verification report |
+| report `failureReasons` derivation | internally consistent with zero failed checks |
+
+Terminal digest recomputation results:
+
+| object | terminal field | independently recomputed digest |
+|---|---|---|
+| `XG25-BASELINE-TRANSCRIPT` | `transcriptDigest` | `3462c5cae88198b7fb3620012804ffcae009914279185f140c1a2e67a77be5da` |
+| `XG25-BASELINE-CATALOG` | `catalogDigest` | `f8504afcbdef1bd72cd2f0c37cc1e3ab20e2fa73d07049924944cf5585b37597` |
+| `XG25-BASELINE-SCAN-ATTESTATION` | `attestationDigest` | `20b09053b0224db3a9b1e3eab8e56c5836ad64c1f32e28614ca1d3009c911cb3` |
+| `XG25-BASELINE-WRITE-OUTCOME` | `outcomeDigest` | `a68fe27e0d946d38640288a57175185d6b97a938c71dd6b1f274a335fcccaf9e` |
+| `XG25-BASELINE-INDEPENDENCE-PROOF-A` | `assertionDigest` | `ae63bf2647174d1742b4f7f1c9434d1cc170c842ddefbbb2bf675e34e94515b0` |
+| `XG25-BASELINE-INDEPENDENCE-PROOF-B` | `assertionDigest` | `13732f39858fd31bcdcd0316a06b65775490749f4692a9e406690f5dce5016a0` |
+| `XG25-BASELINE-VERIFICATION-REPORT` | `reportDigest` | `69d5def6d6d0efa1bf6b23b4f6d9f056c27536deb98063b08ec5f7b1017d94f9` |
+
+Signature verification details:
+
+| signed object | protected metadata digest | Ed25519 result |
+|---|---|---|
+| transcript | `a7497cfef5076a2f5bc608bf6f5e7ed61b2087d78657fcdac41c1954f6ac12d4` | cryptographic pass |
+| catalog | `51b95b8edf53f1caa9b482373631c7f55694b7a094915dd5de86b2057d4fb613` | cryptographic pass |
+| verification report | `f67730597f74d637d5a7818266a725e24f1a5f3d42fefe145242ae98d03f2242` | cryptographic pass |
+
+The canonical object evidence table is:
+
+| object | bytes | canonical SHA-256 | terminal field/value |
+|---|---:|---|---|
+| `XG25-BASELINE-UPSTREAM-SNAPSHOT` | 138 | `db626ec47f13179baa26ba1697dc3ae33b9c05cfc0f915b67111c80095d4a679` | — |
+| `XG25-BASELINE-LINEAGE-PROOF` | 186 | `41ae3184bcffd6774bf570098adaca9c5a3ccd0af4ce55773d6465704eff166c` | — |
+| `XG25-BASELINE-PROCEDURE-DOCUMENT` | 148 | `7c0a350482f24925025efa5dcd2c3e84c059f282c3301329f4662ea84a19cf27` | — |
+| `XG25-BASELINE-KEY-GENERATION-OBSERVATION` | 161 | `59f3ff7ee02f0065880abea62adc4869ee7e8193184338e94f55ce7de6adead9` | — |
+| `XG25-BASELINE-KEY-INVENTORY-RECORD` | 267 | `1666871b50cc16ff37fcefd7ddb7a8721b40e95f6c5701a1a25714aa67fb60c4` | — |
+| `XG25-BASELINE-TRANSCRIPT` | 4587 | `ad7de23ca6e97a13c71c7c8f6bb9b73bb893a994c624c5c27b6b25fc4318032a` | `3462c5cae88198b7fb3620012804ffcae009914279185f140c1a2e67a77be5da` |
+| `XG25-BASELINE-CATALOG` | 3367 | `3f00f5facfb81e3b2badafd6995b39c7955e138d30be7440bb90b38b848bfd50` | `f8504afcbdef1bd72cd2f0c37cc1e3ab20e2fa73d07049924944cf5585b37597` |
+| `XG25-BASELINE-BASELINE-ARTIFACT-PAYLOAD` | 239 | `8c11278abad1bf9b8d66fba0c8aba96b7dc9eaa2b72917ccfc10fe1b7df7c6c5` | — |
+| `XG25-BASELINE-SCAN-NEGATIVE-DRILL` | 92 | `7b154decaf2654b6092f06389b92653cc9844f97443e4a455164fb892587b5db` | — |
+| `XG25-BASELINE-SCAN-POSITIVE-CONTROL` | 98 | `31cc77e112c6395ecf0eb7e054d49d96f14da22d3226c829aeb416c6587e3f22` | — |
+| `XG25-BASELINE-SCAN-NEGATIVE-CONTROL` | 98 | `e4d7743b278797cbabed2ffea87a048990488a47dca502c5bd9bbb5ecde93624` | — |
+| `XG25-BASELINE-SCANNER-RULESET` | 99 | `bf45fa468da05344dec6f553a5a864de1d73e06b4b3ac5075e06b09498e8c2d0` | — |
+| `XG25-BASELINE-SCANNER-IMPLEMENTATION` | 103 | `7655769c26c8bea732b703d8efbd1c52d6e90be34a4665de3bba8f1b06386714` | — |
+| `XG25-BASELINE-SCAN-ATTESTATION` | 4077 | `8ec97bc1b517fd142abcc088f9df9106a754ae3aeb07ce72455b8d53f1415654` | `20b09053b0224db3a9b1e3eab8e56c5836ad64c1f32e28614ca1d3009c911cb3` |
+| `XG25-BASELINE-RESTORE-POLICY` | 85 | `d64b8318388f4e6c9d5d943bd7c40412d02e145d1af3e3416dbe54d95673fe72` | — |
+| `XG25-BASELINE-WRITE-WITNESS` | 159 | `acceeba68e91bb84d92426683bdebac89dbff626bb834ab7f20c117aa1f4eb93` | — |
+| `XG25-BASELINE-WRITE-OUTCOME` | 359 | `670a09152393d2b6cc1ee4b5b8dd9151b265ead4c99eab02ef6ea14887e92394` | `a68fe27e0d946d38640288a57175185d6b97a938c71dd6b1f274a335fcccaf9e` |
+| `XG25-BASELINE-INDEPENDENCE-EVIDENCE-A` | 201 | `671f4f7d7c3fbe499d96230db2f52ea7ae0b7e22b7e22d0bd0cc21aee13e6804` | — |
+| `XG25-BASELINE-INDEPENDENCE-EVIDENCE-B` | 201 | `b4e8a01cb5ca94c8755eb637d0b1500421ff622889a6ee8716ec95b724eebdca` | — |
+| `XG25-BASELINE-INDEPENDENCE-PROOF-A` | 293 | `50d4e54509517bdfd3cac9b06bda62e637cd052c2ff61a1510871dca2189a998` | `ae63bf2647174d1742b4f7f1c9434d1cc170c842ddefbbb2bf675e34e94515b0` |
+| `XG25-BASELINE-INDEPENDENCE-PROOF-B` | 293 | `886325be8cebaf139bb4d2ecc4e30533ad4798b42faae3ac5597a22c1b036b1c` | `13732f39858fd31bcdcd0316a06b65775490749f4692a9e406690f5dce5016a0` |
+| `XG25-BASELINE-REPLICATION-QUORUM` | 2962 | `61bf33a23384b923e2ec6bc97c2c4a760652222eea71eee4190145ee9964ac99` | — |
+| `XG25-BASELINE-CHECKPOINT-CUSTODY-PROOF` | 143 | `fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad` | — |
+| `XG25-BASELINE-CHAIN-HEAD-CHECKPOINT` | 1669 | `a4fef8603c790f4ccb4cd7622dbbcbcd342cc4f1b29eff38252282798502f56b` | — |
+| `XG25-BASELINE-VERIFICATION-REPORT` | 14995 | `b82edb74774e2c67c19d76f71f45979a0fa2f936475a9d8edadf90bd95b8203d` | `69d5def6d6d0efa1bf6b23b4f6d9f056c27536deb98063b08ec5f7b1017d94f9` |
+
+## Blocking findings
+
+### R13-B01 — Signature-ceremony binding is invalid despite valid Ed25519 mathematics — critical
+
+The raw signatures verify, but the ceremony evidence required by the contract does not exist.
+
+The authoritative validation requires:
+
+- for a transcript root, `signature.signingTranscriptRef` must be `null`;
+- for every non-transcript root, `signingTranscriptRef` must point to a transcript whose `ceremonyKind` is `sign-artifact`;
+- that transcript must contain a passing `xg25-signature-binding` step whose expected and observed digests equal the signed root digest;
+- a participant with role `owner` or `operator` must have the exact `signerLabel`.
+
+Observed facts:
+
+1. `XG25-BASELINE-TRANSCRIPT.signature.signingTranscriptRef` is non-null and points back to transcript digest `3462c5cae88198b7fb3620012804ffcae009914279185f140c1a2e67a77be5da` — the same transcript. This violates the transcript-root rule.
+2. `XG25-BASELINE-CATALOG.signature.signingTranscriptRef` and `XG25-BASELINE-VERIFICATION-REPORT.signature.signingTranscriptRef` both point to `XG25-BASELINE-TRANSCRIPT`.
+3. That transcript has `ceremonyKind:"generate-key"`, not `sign-artifact`.
+4. Its steps are only `generate-key-material` and `inventory-pass`; there is no `xg25-signature-binding` step for either the catalog digest or report digest.
+5. Its only participant is `{label:"owner",role:"owner"}`; neither signature's `signerLabel:"baseline-signer"` appears as an owner/operator participant.
+
+Disposition: **blocking**. The signatures prove control of the public test seed key over the bytes, but they do not prove the required ceremony binding. This alone prevents end-to-end validation and READY-INTEGRATE.
+
+### R13-B02 — Baseline transcript scan `pass` is impossible under the scan contract — critical
+
+`XG25-BASELINE-TRANSCRIPT.secretScan` has:
+
+```text
+result = pass
+scanner = xg25-baseline-scanner
+scannerVersion = 0
+scannerImplementationRef = null
+ruleSetRef = null
+coverageClosureDigest = null
+positiveControlRef = null
+negativeControlRef = null
+canaryNegativeDrillRef = null
+scannedRefs = []
+```
+
+The shared invariant and §5.2C.8 require scanner/version/implementation/ruleset/coverage to be non-null for `pass`, positive and negative controls to be non-null for `pass`, and `pass` additionally requires a valid canary drill and exact coverage. The recipe also requires scan coverage to be constructed from the object being scanned; this transcript contains step evidence and lineage/upstream references, so an empty `scannedRefs` cannot be exact coverage.
+
+Disposition: **blocking**. The transcript's scan claim is false under the contract. Because the transcript is a root object in the bundle, the bundle cannot be a valid baseline.
+
+### R13-B03 — Verification report check registry/order is invalid — critical
+
+The exact canonical check registry/order is:
+
+```text
+canonical-schema
+artifact-content-binding
+artifact-existence-sidecars
+trusted-fingerprint-source
+fingerprint-recompute
+catalog-chain
+epoch-lifecycle
+witness-transcript
+owner-decision-binding
+domain-signature
+custody-chain
+native-evidence-binding
+policy-binding
+negative-drill-currency
+secret-scan
+environment-binding
+boundary-semantic-input
+replication-quorum
+```
+
+The baseline report instead uses:
+
+```text
+canonical-schema
+digest-binding
+trust-source
+fingerprint
+epoch-validity
+epoch-monotonicity
+environment
+witness
+owner-decision
+catalog-chain
+custody-chain
+artifact-content
+native-evidence
+policy
+negative-drill
+secret-scan
+domain-signature
+replication-quorum
+```
+
+Independent comparison:
+
+- check IDs not in the registry: `digest-binding`, `trust-source`, `fingerprint`, `epoch-validity`, `epoch-monotonicity`, `environment`, `witness`, `owner-decision`, `artifact-content`, `native-evidence`, `policy`, `negative-drill`;
+- required registry checks missing: `artifact-content-binding`, `artifact-existence-sidecars`, `trusted-fingerprint-source`, `fingerprint-recompute`, `epoch-lifecycle`, `witness-transcript`, `owner-decision-binding`, `native-evidence-binding`, `policy-binding`, `negative-drill-currency`, `environment-binding`, `boundary-semantic-input`;
+- canonical order exact: false.
+
+Disposition: **blocking**. `canonical-schema` itself must fail closed for an unknown/invalid check registry; a report containing these IDs cannot be a valid pass report or a golden baseline.
+
+### R13-B04 — Report scan closure is internally consistent but coverage is incomplete — critical
+
+The closure wrapper itself is correct in form:
+
+```text
+scanCoverageVersion = xg25-secret-scan-coverage/v1
+coverageClosureDigest = 085c2a36fc8f59e639d9d62ac7311af53523b96ead634838736dedefd0784839
+```
+
+That digest recomputes exactly over the published `scannedRefs` sorted list. However, §5.2C.8 does not merely require internal consistency; it requires the published refs to be the exact schema-aware required set.
+
+A recursive projection of the unsigned report after excluding only the report root digest, signature, and the `secretScan` subtree finds at least these nested verification-input refs that are absent from `scannedRefs`:
+
+| missing evidence object | digest | bytes | where it appears |
+|---|---|---:|---|
+| independence proof A | `50d4e54509517bdfd3cac9b06bda62e637cd052c2ff61a1510871dca2189a998` | 293 | quorum copy A `independenceProofRef` |
+| independence proof B | `886325be8cebaf139bb4d2ecc4e30533ad4798b42faae3ac5597a22c1b036b1c` | 293 | quorum copy B `independenceProofRef` |
+| write outcome | `670a09152393d2b6cc1ee4b5b8dd9151b265ead4c99eab02ef6ea14887e92394` | 359 | quorum `writeOutcomeProofRef` |
+| scan attestation | `8ec97bc1b517fd142abcc088f9df9106a754ae3aeb07ce72455b8d53f1415654` | 4077 | report `scanAttestationRefs` |
+| chain-head checkpoint | `a4fef8603c790f4ccb4cd7622dbbcbcd342cc4f1b29eff38252282798502f56b` | 1669 | chain-head assertion `sourceRef` |
+| restore policy | `d64b8318388f4e6c9d5d943bd7c40412d02e145d1af3e3416dbe54d95673fe72` | 85 | quorum `policyRef` |
+| checkpoint custody proof | `fcc18aebe6d7b5760ff747746c7921e4d8b83e0e2f20f3053d8fe484205022ad` | 143 | chain-head assertion `checkpointCustodyProofRef` |
+
+Even without adjudicating every additional logical input ref, one missing required ref makes coverage non-exact. Here there are seven.
+
+Disposition: **blocking**. The versioned object-wrapper formula is correct, but the coverage set is not. The round-13 claim that scan coverage closure is valid end-to-end is not supported.
+
+### R13-B05 — Final-report scan boundary is not closed — major
+
+The scan attestation has:
+
+```text
+subjectRef = sha256:8c11278abad1bf9b8d66fba0c8aba96b7dc9eaa2b72917ccfc10fe1b7df7c6c5
+```
+
+That is the fixture baseline artifact payload, not verification report digest `69d5def6d6d0efa1bf6b23b4f6d9f056c27536deb98063b08ec5f7b1017d94f9` nor the canonical report bytes digest `b82edb74774e2c67c19d76f71f45979a0fa2f936475a9d8edadf90bd95b8203d`. `consumerIntakeRef` is null.
+
+For a fixture-only candidate this does not create production reliance by itself, and the report is explicitly not production evidence. But it means the scan attestation cannot be treated as external evidence that the final report is clean. The final report still self-certifies its scan/check outcome for this bundle.
+
+Disposition: **blocking for baseline-bundle integration** because the bundle is being offered as the cross-linked scan/verification baseline. If the intended scope is narrower, the report and lane text must say explicitly that final-report scan closure is absent rather than implying scan/verification integration is complete.
+
+### R13-B06 — Round-11/12 scan full-mutation package is malformed and stale — critical regression
+
+`XG25-V-FULLMUT-SCANATTESTATION-SCAN-RESULT` at runbook line 2289 begins:
+
+```text
+{baseVectorId":"XG25-V-SCAN-TOPOLOGY-001",...
+```
+
+`baseVectorId` is not quoted, so the package is not valid JSON. Independent parse result:
+
+```text
+Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+```
+
+Its published metadata also does not match the actual bytes:
+
+```text
+published canonicalSha256   = 900a6431e356029d801af85cb7cddbd467f7be5d03795877e8e8d766af475024
+recomputed raw-byte SHA-256 = f54ebaa82c42cf316e97e7ac7edae04fcd69a2602b787cae00e459760909a488
+published canonicalBytesLength = 2885
+actual byte length             = 2884
+```
+
+For diagnosis only, the missing quotes were repaired in memory; this was not treated as a valid vector. The repaired object then showed:
+
+- mutated scan refs are unchanged from the base scan-topology vector;
+- correct versioned-wrapper closure recompute = `90feb2e5095bb7a903e0820baeb05ee125a0a56a2bae0b83927745ca266bf3da`;
+- published mutated closure = `d4f7d40b36109829da455f5b21ae2893161e82626184e1ad82008984112eea7e`;
+- that published value equals the superseded array-style closure, not the object-wrapper closure;
+- the mutated terminal `attestationDigest` does recompute correctly after the diagnostic repair.
+
+Disposition: **blocking regression**. Round-11/12 did not actually correct this semantic vector family. It must be regenerated, not patched by consumers.
+
+### R13-B07 — Key-copy creation-method/ceremony evidence remains contradictory or underspecified — major
+
+The round-10 create vector has:
+
+```text
+beforeState = absent
+ceremonyKind = generate-key
+after.creationMethod = exported-copy
+```
+
+The earlier exact mapping says `exported-copy` corresponds to `export-key`, while `generated-inline` corresponds to `generate-key`. The final §5.2D transition table permits `(absent,generate-key)->sealed-offline`, and the vector's closed shape/nullability passes, but it does not explain how a copy created by an absent copy becomes `exported-copy` in a `generate-key` ceremony whose required step sequence has no export step.
+
+The open/close vectors correctly retain the historical `creationMethod` from creation; they are not independently defective merely because their current ceremony is open/close. The specific blocker/ambiguity is the creation row and the absence of an authoritative final restatement of the creation-method binding inside the self-contained §5.2D oracle.
+
+Disposition: **requires correction or explicit amendment**. Either change the vector to a semantically coherent creation method/ceremony pair or amend §5.2D with exact rules that make the current pair valid, including required export evidence.
+
+### R13-B08 — Replication/quorum evidence is digest-linked but substantively shallow — major evidence-quality limitation
+
+The replication object passes mechanical linkage checks:
+
+- two distinct `copyId` values and domains;
+- copy ordering correct;
+- quorum state/availability nullability correct;
+- verification freshness within the stated max age;
+- write outcome and independence proof references resolve byte-exactly;
+- artifact digest and byte count match.
+
+However, the underlying evidence objects are fixture assertions with minimal payloads, for example:
+
+```json
+{"copyId":"copy-offsite-a","evidenceKind":"replica-domain-independence","replicaDomain":"offsite-a","schemaVersion":"kasir-sendiri.fixture-independence-evidence.v1","storageSystem":"offsite-a-fixture"}
+```
+
+and the checkpoint custody proof is only:
+
+```json
+{"proofId":"checkpoint-proof-baseline-001","readerLabel":"baseline-reader","schemaVersion":"kasir-sendiri.fixture-checkpoint-custody-proof.v1"}
+```
+
+These are real canonical objects in the byte-digest sense, but they are not independent operational evidence of two real copies, independent read paths, scanner behavior, or checkpoint custody. They are adequate only as fixture-shaped topology once the schema defects are fixed; they are not evidence of operational truth.
+
+Disposition: **not a separate cryptographic blocker in a fixture-only oracle, but blocking if the lane intends "real" to mean substantive scan/replication evidence rather than merely real digest-linked fixture objects.** The wording must remain precise.
+
+## Regression verification for rounds 8-12
+
+Independent regression checks produced 8 passes and 5 failures out of 13 targeted checks.
+
+Passed:
+
+1. root-vector protected metadata exactly 10 fields;
+2. root-vector protected metadata digest, root digest, domain label, Ed25519 signature, and preimage hex all recompute for catalog/transcript/artifact-event/report candidates;
+3. key-copy vectors have exact closed key shape with no missing/extra keys;
+4. key-copy transition rows match the four published transition tuples;
+5. backup-copied nullability requirements pass in the published backup vector;
+6. parseable full-mutation terminal digests recompute correctly;
+7. parseable full-mutation expected serialized outputs are internally consistent;
+8. serialized failure vectors derive `failureReasons` exactly from failed checks in order.
+
+Failed:
+
+1. pre-R13 JSON parse sweep — one invalid JSON object, namely the scan full-mutation package;
+2. pre-R13 byte-vector metadata sweep — the same package has wrong hash/length metadata;
+3. key-copy creation-method/ceremony binding — the create row is contradictory/underspecified as described in R13-B07;
+4. full-mutation parse requirement — the scan full-mutation package fails;
+5. scan full-mutation diagnostic — after in-memory quote repair, it still uses the stale array-style coverage closure.
+
+The regression evidence therefore does **not** show a broad rounds-8-12 collapse. Protected metadata and key-copy shape/nullability mostly hold. But the scan mutation regression is exact and severe because it is both malformed and semantically stale.
+
+## Placeholder isolation and honesty framing
+
+Independent count over the runbook before §5.2D.18:
+
+```text
+64-hex occurrences total:              363
+repeating-single-character occurrences: 252
+unique repeating values:                10
+```
+
+Inside §5.2D.18:
+
+```text
+64-hex occurrences total:              240
+repeating-single-character occurrences: 0
+unique values:                          37
+```
+
+The lane's numerical honesty claim is therefore accurate: exactly 252 repeating-placeholder occurrences remain in pre-R13 material and none remain inside the new section.
+
+The separation framing is also explicit enough for a careful consumer: round-13 text says the pre-R13 placeholder-backed vectors do not satisfy the baseline cross-link requirement and must not be used as integrated baseline evidence. That part passes.
+
+The honesty problem is narrower but important: the claim of “self-recompute semantic PASS” is not accurate for the semantic checks that matter. The lane apparently recomputed bytes/digests and some cross-links, but it did not correctly enforce signature ceremony binding, scan-pass nullability, canonical check IDs, or schema-aware scan coverage. Thus the old/new placeholder separation is honest, while the semantic PASS claim is overbroad.
+
+Disposition: **partial pass** — isolation wording is adequate; semantic status wording must be corrected.
+
+## Deferred-scope assessment
+
+Deferred items explicitly declared by the lane:
+
+1. per-ND exact binding, one byte package per drill;
+2. exhaustive owner/scan/lineage negative mutation matrix;
+3. full key-copy transition matrix including incident/destruction.
+
+Assessment:
+
+- These omissions mean the bundle cannot yet serve as the complete negative-drill oracle or complete lifecycle oracle.
+- They do **not** by themselves make the 25-object bundle mechanically unvalidatable. The bundle is small enough to parse, hash, cross-link, and verify end-to-end.
+- The reason end-to-end validation currently fails is not deferred scope; it is the active defects R13-B01 through R13-B06 inside the bundle and published regression vectors.
+
+Disposition: deferred scope is acceptable as deferred only after the baseline itself is corrected. It cannot be used as a rationale for READY-INTEGRATE now.
+
+## Hidden implementation / hard-gate regression assessment
+
+No hidden implementation authorization was found in the round-13 lane diff. The lane changed only the runbook and the R1 review/status document. It did not edit `src/`, `scripts/`, `package.json`, `package-lock.json`, workflows, or executable release surfaces.
+
+The hard gate remains explicitly open, not falsely closed:
+
+- runbook line 5 says implementation freeze remains closed and the document is not owner approval, implementation-ready, or production GO;
+- §5.2C.12 says XG-25 is not machine-hard-gated and no executable XG-25 references exist on the release surface;
+- the round-13 status text says the bundle is fixture-only candidate, not implementation readiness, owner decision, production evidence, or production GO.
+
+Disposition: **pass**. There is no hidden production authorization regression. R2-B10 remains a hard blocker outside this docs-only lane.
+
+## Required correction order
+
+The next lane must correct the defects in this order because later digests depend on earlier semantic structure:
+
+1. **Fix the signature-ceremony topology first.** Create proper `sign-artifact` transcript evidence with passing `xg25-signature-binding` steps and participant labels matching each signer, or change the authoritative model explicitly. Set transcript-root `signingTranscriptRef` according to the contract. Do not reuse the `generate-key` transcript as a signing transcript.
+2. **Fix scan semantics before regenerating digests.** Either make transcript scan `not-run` with the required null shape or populate valid scanner implementation/ruleset/coverage/control/canary evidence. Build `scannedRefs` schema-aware from the object and its input evidence, not as an ad hoc subset.
+3. **Close the final-report scan boundary honestly.** Either add a subsequent scan attestation/consumer intake object that actually scans the final report, or state explicitly that the fixture bundle does not close that boundary. Do not use an artifact-payload scan as evidence of final-report cleanliness.
+4. **Replace the verification-report check array with the exact closed registry IDs in canonical order.** Add missing applicable checks or valid machine-readable not-applicable proofs. Derive `failureReasons` from the corrected checks. Evidence refs may remain nullable only where schema permits, but pass claims needed for validation should point to concrete evidence.
+5. **Regenerate the malformed scan full-mutation package as valid canonical JSON.** Correct its canonical byte metadata, use the versioned object-wrapper coverage closure, recompute terminal digest, and republish expected serialized output.
+6. **Resolve key-copy creation-method/ceremony binding in the self-contained §5.2D oracle.** Either correct the create vector or add exact authoritative rules/evidence making the current pair valid.
+7. **Only then regenerate all dependent terminal digests, canonical object bytes, signatures, scan closures, quorum/report references, and review metadata.** Because root digests feed signatures, scan refs, chain heads, quorum/report embedding, and metadata, piecemeal patching will recreate exactly the inconsistency class seen here.
+8. **After the corrected baseline passes independent recomputation, expand the deferred matrices** — per-ND exact packages, exhaustive negative mutation matrix, and full lifecycle matrix. Do not present those expansions as a substitute for fixing the baseline.
+
+## Bottom line
+
+Round 13 proves that the lane can now construct byte-consistent canonical fixture objects and real Ed25519 signatures. That is meaningful progress. It does not prove a valid cross-linked baseline under the contract. The bundle's most important semantic links — signature ceremony, scan truth, check registry, and scan coverage — are wrong.
+
+Final disposition: **NEEDS-CHANGES**. No READY-INTEGRATE, no implementation authorization, no owner decision, no production GO.

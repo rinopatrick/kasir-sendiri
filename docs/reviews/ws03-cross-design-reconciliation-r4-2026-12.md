@@ -581,3 +581,7 @@ Coherence sweep machine round-20: status lines + title disapus merujuk revision 
 ## Addendum propagation R21
 
 Sweep sungguhan machine-executed round-21: 2 lines dikoreksi di luar section addendum (history-marked exempt). Revision current r13. Klaim ini reproducible: scan regex koreksi R1[012] di luar addendum sections pada parent commit menghasilkan count yang sama.
+
+## Addendum propagation R22
+
+Pengakuan explicit: addendum R20 mengklaim coherence sweep yang tidak benar-benar dilakukan — false claim, dikoreksi di sini machine-explicit. Sweep R22 sungguhan executable embedded-executor verified. Revision current r13.

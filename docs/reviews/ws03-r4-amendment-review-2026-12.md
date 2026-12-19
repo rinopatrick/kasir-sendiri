@@ -197,3 +197,11 @@ R5 verification scope note: sesuai instruksi parent serial, lane koreksi docs-on
 ## 8. Kesimpulan self-review
 
 R4/R5 registry candidate lebih konsisten sebagai **design amendment candidate** dan kini menjawab enam blocker independent pada level contract atau fail-closed deferral exact. Mereka belum authoritative, belum implementation-ready, dan belum production evidence. XG-25, WS-01, WS-04, owner-packet, CAS, EM7+, partition generated bindings, dan negative-drill schema tetap conditional/deferred sesuai registry section 0A/2.8. Rekomendasi self-review R5: ajukan ulang ke independent adversarial/owner review dengan fokus pada closure map section 1A, residual upstream dependencies, dan decision checklist section 6. Jangan membuka Lane 28 sebelum owner unfreeze/ratification eksplisit.
+
+## Self-review addendum koreksi R10/R11 (2026-12)
+
+- **R9-01 closure propagation:** closure row R6-03 lama (artifactRole machine fields) tetap benar tetapi nuance exact-nya disupersede R10: canonical wire role tidak byte-equal matrix cell bila annotations ada — `artifactRole` kebab-case tanpa annotations adalah satu-satunya validation authority; `roleAnnotations` machine-only; `matrixRoleText` provenance-only. Validator yang membandingkan wire role terhadap annotated matrix text adalah defect persis yang ditutup R10.
+- **R9-02/R10-03:** revision policy increment exact; machine revision r9 supersedes r8; residual example r8 pada revalidation schema dikoreksi current-exact di R11.
+- **R10-01:** recurrence kelas R6-06 (state machine at-pin vs integrated evidence) ditutup struktural di R11 — ketiga machine fields byte-consisten; window note exact membedakan whitespace cleanup/absolute-path sanitization/point-fixture updates.
+- **R10-02:** correction-input completeness rule explicit; ws03-r9/ws03-r10 reviews masuk manifest.
+- Honest self-assessment: kelas defect yang berulang (R6-06 → R10-01) adalah stale-at-pin machine states; mitigasi struktural sekarang: completeness rule + reconciliation ketiga fields + final-refresh gate. Tetap non-authoritative, Lane 28 hard-blocked, bukan production GO.

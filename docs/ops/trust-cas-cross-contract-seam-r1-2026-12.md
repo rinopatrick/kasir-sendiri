@@ -708,75 +708,301 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
 
 ```json
 {
+  "artifactIdentity": {
+    "casArtifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "casStorageObjectDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "identityClass": "BYTE_IDENTICAL",
+    "trustArtifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "trustArtifactDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
   "casEvidence": {
+    "aggregateState": "AVAILABLE",
     "bytesAvailable": "2",
+    "copiesVerified": "3",
     "copyStates": [
       {
+        "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "copyId": "copy-1",
         "copyState": "AVAILABLE_COPY",
+        "independenceEvidenceRefs": [
+          "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        ],
+        "publishEvidenceRefs": [
+          "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        ],
         "replicaDomainId": "offsite-a",
-        "staleMarker": "NONE"
+        "staleMarker": "NONE",
+        "verificationEvidenceRefs": [
+          "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        ]
       },
       {
+        "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "copyId": "copy-2",
         "copyState": "AVAILABLE_COPY",
+        "independenceEvidenceRefs": [
+          "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        ],
+        "publishEvidenceRefs": [
+          "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        ],
         "replicaDomainId": "offsite-a",
-        "staleMarker": "NONE"
+        "staleMarker": "NONE",
+        "verificationEvidenceRefs": [
+          "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        ]
       },
       {
+        "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "copyId": "copy-1",
         "copyState": "AVAILABLE_COPY",
+        "independenceEvidenceRefs": [
+          "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        ],
+        "publishEvidenceRefs": [
+          "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        ],
         "replicaDomainId": "offsite-b",
-        "staleMarker": "NONE"
+        "staleMarker": "NONE",
+        "verificationEvidenceRefs": [
+          "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        ]
       }
     ],
+    "evaluatedAtUtcMicros": "2000",
     "requiredQuorum": "2"
   },
-  "expectedCorrespondenceClasses": [
-    "POSITIVE_COUNTED",
-    "POSITIVE_COUNTED",
-    "POSITIVE_COUNTED"
+  "copyCorrespondence": [
+    {
+      "casContentSha256": {
+        "present": true,
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "casCopyState": "AVAILABLE_COPY",
+      "casPositiveCounted": "YES",
+      "casPresence": "PRESENT",
+      "copyId": "copy-1",
+      "correspondenceClass": "POSITIVE_COUNTED",
+      "replicaDomainId": "offsite-a",
+      "trustCopyState": "AVAILABLE",
+      "trustPositiveCounted": "YES",
+      "trustPresence": "PRESENT",
+      "trustRecomputedContentDigest": {
+        "present": true,
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "casContentSha256": {
+        "present": true,
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "casCopyState": "AVAILABLE_COPY",
+      "casPositiveCounted": "YES",
+      "casPresence": "PRESENT",
+      "copyId": "copy-2",
+      "correspondenceClass": "POSITIVE_COUNTED",
+      "replicaDomainId": "offsite-a",
+      "trustCopyState": "AVAILABLE",
+      "trustPositiveCounted": "YES",
+      "trustPresence": "PRESENT",
+      "trustRecomputedContentDigest": {
+        "present": true,
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "casContentSha256": {
+        "present": true,
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "casCopyState": "AVAILABLE_COPY",
+      "casPositiveCounted": "YES",
+      "casPresence": "PRESENT",
+      "copyId": "copy-1",
+      "correspondenceClass": "POSITIVE_COUNTED",
+      "replicaDomainId": "offsite-b",
+      "trustCopyState": "AVAILABLE",
+      "trustPositiveCounted": "YES",
+      "trustPresence": "PRESENT",
+      "trustRecomputedContentDigest": {
+        "present": true,
+        "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
   ],
-  "expectedScalarDedupe": "bytesAvailable counts distinct replicaDomainId only: 3 positive copies over 2 domains => scalar 2, never 3",
-  "expectedVerdict": "VALID_STRUCTURE",
+  "expectedVerdict": "XCSEAM2_REPLICATION_BINDING_VALID",
   "fixtureId": "XCSEAM2-REP-POS-001",
-  "note": "duplicate-domain valid binding: two copies same domain positive both sides plus one other domain",
+  "observationRelation": "INDEPENDENT_PARALLEL",
+  "scalarDedupeNote": "3 positive copies over 2 distinct replicaDomainId => scalar 2 domain-dedupe, never copy count 3",
   "schema": "kasir-sendiri.trust-cas-replication-binding-fixture.v1",
   "trustEvidence": {
+    "availabilityBoundary": "availability-valid",
     "copies": [
       {
         "copyId": "copy-1",
         "copyState": "AVAILABLE",
+        "independenceProofRef": {
+          "present": true,
+          "value": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
         "replicaDomain": "offsite-a",
-        "verificationResult": "pass"
+        "verification": {
+          "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "result": "pass",
+          "verifiedAtUtcMicros": "1900"
+        }
       },
       {
         "copyId": "copy-2",
         "copyState": "AVAILABLE",
+        "independenceProofRef": {
+          "present": true,
+          "value": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
         "replicaDomain": "offsite-a",
-        "verificationResult": "pass"
+        "verification": {
+          "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "result": "pass",
+          "verifiedAtUtcMicros": "1900"
+        }
       },
       {
         "copyId": "copy-1",
         "copyState": "AVAILABLE",
+        "independenceProofRef": {
+          "present": true,
+          "value": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
         "replicaDomain": "offsite-b",
-        "verificationResult": "pass"
+        "verification": {
+          "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "result": "pass",
+          "verifiedAtUtcMicros": "1900"
+        }
       }
     ],
+    "evaluatedAtUtcMicros": "2100",
+    "maxVerificationAgeMicros": "1000",
+    "quorumState": "AVAILABLE",
     "requiredIndependentCopies": "2",
     "verifiedIndependentCopyCount": "2"
   }
 }
 ```
 
-Canonical fixture digest dihitung validator setelah re-canonicalization; fixture negative mirror:
+Canonical fixture digest atas bytes re-canonicalized: `f301455f802e86868910af82153d75c2af242b2995ed767ba2d3e301744e9620` (5138 bytes). Positive outcome token exact adalah `XCSEAM2_REPLICATION_BINDING_VALID` — satu-satunya positive token dalam closed vocabulary; `VALID_STRUCTURE` bukan token sah dan tidak boleh dipakai validator.
 
-| vector | machine mutation exact atas fixture POS-001 | expected verdict |
+Mutation semantics exact: ops vocabulary tertutup `removeArrayElement` (match object equality pada array path), `setField` (path dengan selector `[key=value,...]`), `synthesizeUnionPairs` (menambah distinct synthetic pairs hingga count exact). Mutations diterapkan berurutan atas base fixture bytes logical object; validator menjalankan full validation atas hasil dan harus memperoleh `expectedVerdict` exact. Sweep test wajib: setiap vector pass/fail reproduce dari canonical bytes, bukan prose construction.
+
+Negative mutation machine rows exact:
+
+```json
+[
+  {
+    "baseFixture": "XCSEAM2-REP-POS-001",
+    "exactReason": "one-sided union row",
+    "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
+    "mutations": [
+      {
+        "match": {
+          "copyId": "copy-2",
+          "replicaDomain": "offsite-a"
+        },
+        "op": "removeArrayElement",
+        "path": "trustEvidence.copies"
+      },
+      {
+        "op": "setField",
+        "path": "copyCorrespondence[replicaDomainId=offsite-a,copyId=copy-2].trustPresence",
+        "value": "ABSENT"
+      },
+      {
+        "op": "setField",
+        "path": "copyCorrespondence[replicaDomainId=offsite-a,copyId=copy-2].trustCopyState",
+        "value": "ABSENT"
+      },
+      {
+        "op": "setField",
+        "path": "copyCorrespondence[replicaDomainId=offsite-a,copyId=copy-2].trustPositiveCounted",
+        "value": "NO"
+      },
+      {
+        "op": "setField",
+        "path": "copyCorrespondence[replicaDomainId=offsite-a,copyId=copy-2].correspondenceClass",
+        "value": "ONE_SIDED"
+      },
+      {
+        "op": "setField",
+        "path": "trustEvidence.verifiedIndependentCopyCount",
+        "value": "1"
+      }
+    ],
+    "vectorId": "XCSEAM2-REP-NEG-007"
+  },
+  {
+    "baseFixture": "XCSEAM2-REP-POS-001",
+    "exactReason": "row trustPositiveCounted YES fabricated against recomputed predicate false",
+    "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
+    "mutations": [
+      {
+        "op": "setField",
+        "path": "trustEvidence.copies[replicaDomain=offsite-a,copyId=copy-1].verification.result",
+        "value": "fail"
+      }
+    ],
+    "vectorId": "XCSEAM2-REP-NEG-012"
+  },
+  {
+    "baseFixture": "XCSEAM2-REP-POS-001",
+    "exactReason": "row casPositiveCounted YES fabricated; FORKED copy predicate false",
+    "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
+    "mutations": [
+      {
+        "op": "setField",
+        "path": "casEvidence.copyStates[replicaDomainId=offsite-a,copyId=copy-1].staleMarker",
+        "value": "FORKED"
+      }
+    ],
+    "vectorId": "XCSEAM2-REP-NEG-013"
+  },
+  {
+    "baseFixture": "XCSEAM2-REP-POS-001",
+    "exactReason": "union distinct pairs 257 > binding max 256",
+    "expectedVerdict": "XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED",
+    "mutations": [
+      {
+        "count": "257",
+        "op": "synthesizeUnionPairs"
+      }
+    ],
+    "vectorId": "XCSEAM2-REP-NEG-014"
+  },
+  {
+    "baseFixture": "XCSEAM2-REP-POS-001",
+    "exactReason": "freshness recompute 2100-900=1200 > maxVerificationAgeMicros 1000; row YES fabricated",
+    "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
+    "mutations": [
+      {
+        "op": "setField",
+        "path": "trustEvidence.copies[replicaDomain=offsite-a,copyId=copy-1].verification.verifiedAtUtcMicros",
+        "value": "900"
+      }
+    ],
+    "vectorId": "XCSEAM2-REP-NEG-015"
+  }
+]
+```
+
+| vector | canonical mutation digest | expected verdict exact |
 |---|---|---|
-| `XCSEAM2-REP-NEG-007` | hapus copy `(offsite-a,copy-2)` dari `trustEvidence.copies` saja; rows union memuatnya dengan `trustPresence="ABSENT"`/`correspondenceClass="ONE_SIDED"` | `XCSEAM2_REPLICATION_COPY_MISMATCH` |
-| `XCSEAM2-REP-NEG-012` | row fabricated: set row `(offsite-a,copy-1)` `trustPositiveCounted="YES"` tetapi trust evidence copy `verificationResult="fail"` | `XCSEAM2_REPLICATION_COPY_MISMATCH` (recompute mismatch, row tidak dipercaya) |
-| `XCSEAM2-REP-NEG-013` | row `casPositiveCounted="YES"` atas CAS copy `staleMarker="FORKED"` | `XCSEAM2_REPLICATION_COPY_MISMATCH` |
-| `XCSEAM2-REP-NEG-014` | union cardinality 257 distinct pairs | `XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED` |
+| `XCSEAM2-REP-NEG-007` | `921c8e3404cd524ca7058a503e5dbc06ae1c172ffdcc03d41f01c6e0cc2d2ed8` (855 bytes) | embedded in mutation object |
+| `XCSEAM2-REP-NEG-012` | `3981996fe6ca4150befb88357547591646d7c875a0173fcc3006de6dd947bcde` (351 bytes) | embedded in mutation object |
+| `XCSEAM2-REP-NEG-013` | `69c2fd02c49e0f146f32b663d66814ae37c4de1fb58c5d8789996a69d32cf306` (341 bytes) | embedded in mutation object |
+| `XCSEAM2-REP-NEG-014` | `c8c9faef968140cc899fe6f0e50e173a72ca9a970a55312db3f11451e9120973` (248 bytes) | embedded in mutation object |
+| `XCSEAM2-REP-NEG-015` | `7a0e4b2376e7a733430fbde7e02ec68a22fdd3d68fd5b96b87b45adc551780cb` (374 bytes) | embedded in mutation object |
+
+
 
 ### 3.4 Destruction binding schema strict
 
@@ -861,6 +1087,7 @@ Closed outcome tokens untuk evaluasi binding:
 | `XCSEAM2_REPLICATION_COVERAGE_ABSENT` | verification report tidak memiliki applicable quorum entry |
 | `XCSEAM2_UNDERLYING_EVIDENCE_INVALID` | underlying replication evidence object invalid pada kontraknya sendiri, termasuk duplicate `(replicaDomain,copyId)` pair dalam satu copy list; binding validator tidak melanjutkan correspondence evaluation |
 | `XCSEAM2_REPLICATION_COPY_MISMATCH` | copy pair/state/countability tidak bijective atau inconsistent |
+| `XCSEAM2_REPLICATION_BINDING_VALID` | satu-satunya positive outcome: semua validation rules pass, rows reproduce dari underlying evidence, scalar/consistency exact; tetap bukan production GO |
 | `XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED` | union distinct copy pairs underlying evidence melebihi binding max 256; construction impossible, fail-closed tanpa truncation |
 | `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` | required quorum atau verified/available count tidak equal |
 | `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE` | CAS blocked/fail-closed evidence dipakai untuk positive trust availability claim |

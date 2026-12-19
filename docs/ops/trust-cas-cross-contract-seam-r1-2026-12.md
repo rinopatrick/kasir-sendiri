@@ -747,13 +747,14 @@ Positive golden vectors wajib (binding construction valid; validator harus mener
 
 Independent review r1 menolak proof coverage `SATISFIED` pada `DEP-XG25-01` karena round-15 review blob tidak memuat satu pun exact requirement id `LANE25-R2-B01..B09` — prose verdict tidak machine-resolvable per requirement. Remediation lane ini adalah **typed coverage artifact** berikut; ia memetakan setiap exact requirement id ke digest-bound evidence yang machine-checkable. Artifact ini adalah canonical JSON object logical tunggal; pretty JSON di bawah adalah human-readable representation dan validator wajib parse lalu re-canonicalize mengikuti `kasir-sendiri-canonical-json-sha256-v1` (key sort UTF-16, no insignificant whitespace, no trailing newline), bukan mendigest whitespace markdown.
 
-Canonical object byte length `8634`; content digest:
+Canonical object byte length `8987`; content digest:
 
-`sha256:0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc`
+`sha256:23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e`
 
 ```json
 {
   "assessmentClass": "docs-contract-coverage",
+  "byteOffsetSemantics": "ZERO_BASED_BYTE_OFFSETS_INTO_GIT_BLOB_BYTES",
   "coverageId": "LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
   "nonClaims": [
     "NOT_EXECUTABLE_VERIFICATION",
@@ -764,21 +765,21 @@ Canonical object byte length `8634`; content digest:
     "objectRef": "docs/reviews/signing-trust-custody-crypto-adversarial-r2-2026-12.md",
     "schemaName": "adversarial-review-document",
     "schemaVersion": "signing-trust-custody-crypto-adversarial-r2-2026-12",
-    "sha256": "4f1810093ba2d01f383f8e2e91d4d2f99c160ce0d5a35ac9d7c5ddf5486b0bce"
+    "sha256": "85a1d6409b8dbdcb3e9128cd1aa4542700e182f23b2c3384276bfdc6c3efb43b"
   },
   "requirements": [
     {
       "closureEvidencePointers": [
         {
           "byteLength": 1519,
-          "byteStart": 79346,
+          "byteStart": 79434,
           "headingPath": "5.2C.3 Root object v2",
           "sectionSha256": "610a22af3a26f66da5df92d7ad58434dd5a60ebcf94e13d4b34bd812f970fa10",
           "sourceRef": "TRUST_RUNBOOK"
         },
         {
           "byteLength": 7913,
-          "byteStart": 71433,
+          "byteStart": 71521,
           "headingPath": "5.2C.2 Shape pengganti penuh",
           "sectionSha256": "30440ec2189072dcb37e7ca61ff7fd6d852974f86b08a018031be1c3642bc493",
           "sourceRef": "TRUST_RUNBOOK"
@@ -791,10 +792,10 @@ Canonical object byte length `8634`; content digest:
         "NOT_REGISTRY_RATIFIED"
       ],
       "requirementDefinitionPointer": {
-        "byteLength": 1539,
-        "byteStart": 1479,
+        "byteLength": 1535,
+        "byteStart": 1469,
         "headingPath": "R2-B01 \u2014 Small-JSON evidence digest identity is ambiguous/circular \u2014 critical",
-        "sectionSha256": "0fdfafd5c53c383a45d0bf1e668d23b5ddc5e4edb4d8b80454d63b106d83427b",
+        "sectionSha256": "d27df35d4d9151793b35aaf0eaa52ce7177c154a9ec47b11e838e9e6e9db7c00",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
       "requirementId": "LANE25-R2-B01",
@@ -804,7 +805,7 @@ Canonical object byte length `8634`; content digest:
       "closureEvidencePointers": [
         {
           "byteLength": 1030,
-          "byteStart": 108446,
+          "byteStart": 108544,
           "headingPath": "5.2C.11 Canonicalization vectors wajib",
           "sectionSha256": "44c36e45431a9e8e42c78b491379c961f00658ac5404bb0e1780b5e1ad2e04e7",
           "sourceRef": "TRUST_RUNBOOK"
@@ -818,9 +819,9 @@ Canonical object byte length `8634`; content digest:
       ],
       "requirementDefinitionPointer": {
         "byteLength": 1709,
-        "byteStart": 3018,
+        "byteStart": 3004,
         "headingPath": "R2-B02 \u2014 Canonical JSON is not yet byte-exact \u2014 critical",
-        "sectionSha256": "be82264cd389a50a42e75a1bdb13b2695c5e5aaf3b59048ff20668bb629dfd6a",
+        "sectionSha256": "6d3731bc7793a30d981bd12a8da0e30fff17bb9ff8f06123aac764922cd87f9b",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
       "requirementId": "LANE25-R2-B02",
@@ -830,7 +831,7 @@ Canonical object byte length `8634`; content digest:
       "closureEvidencePointers": [
         {
           "byteLength": 7498,
-          "byteStart": 80865,
+          "byteStart": 80953,
           "headingPath": "5.2C.4 Signature, signer metadata, dan ceremony binding",
           "sectionSha256": "54844cf95ec7abdf66a0e0c65bd73ba90e0b81d6ad2d30485466648fbd4dd920",
           "sourceRef": "TRUST_RUNBOOK"
@@ -844,9 +845,9 @@ Canonical object byte length `8634`; content digest:
       ],
       "requirementDefinitionPointer": {
         "byteLength": 1745,
-        "byteStart": 4727,
+        "byteStart": 4713,
         "headingPath": "R2-B03 \u2014 Signature can be stripped; signer metadata, signing time, and ceremony are outside the cryptographic binding \u2014 critical",
-        "sectionSha256": "2ed38dfad3e2b4891323261c46f89057fe1d2e2b18a352e4fe04ff3bcedcabb7",
+        "sectionSha256": "a63261b33ef21382898d145570875520d8f3897bc26759fe014eac65506314ad",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
       "requirementId": "LANE25-R2-B03",
@@ -855,8 +856,8 @@ Canonical object byte length `8634`; content digest:
     {
       "closureEvidencePointers": [
         {
-          "byteLength": 2742,
-          "byteStart": 88363,
+          "byteLength": 2743,
+          "byteStart": 88451,
           "headingPath": "5.2C.5 Owner decision anti-forge/replay",
           "sectionSha256": "32f34452b7245b56f7a0d112493519e3220435aad9ee6a82052f51b55b7b6f16",
           "sourceRef": "TRUST_RUNBOOK"
@@ -870,9 +871,9 @@ Canonical object byte length `8634`; content digest:
       ],
       "requirementDefinitionPointer": {
         "byteLength": 1778,
-        "byteStart": 6472,
+        "byteStart": 6458,
         "headingPath": "R2-B04 \u2014 `ownerDecisionRef` is forgeable/replayable and does not match R4 closure semantics \u2014 critical",
-        "sectionSha256": "6216c0e68d9d8f25b00a7438a8d35c667469e36e27e6fc11b2b92cb38cde6cac",
+        "sectionSha256": "0ca8e473a1aaf0dfc346e6c229b70999c20ee392a97c6eec1d1ee640f20425f6",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
       "requirementId": "LANE25-R2-B04",
@@ -881,8 +882,8 @@ Canonical object byte length `8634`; content digest:
     {
       "closureEvidencePointers": [
         {
-          "byteLength": 2217,
-          "byteStart": 91105,
+          "byteLength": 2218,
+          "byteStart": 91194,
           "headingPath": "5.2C.6 Chain head, rollback, truncation, dan fork",
           "sectionSha256": "c41c4dbb5501bcfa408bc356c0e77c5f47975932af52691ac928d0e47b156291",
           "sourceRef": "TRUST_RUNBOOK"
@@ -895,10 +896,10 @@ Canonical object byte length `8634`; content digest:
         "NOT_REGISTRY_RATIFIED"
       ],
       "requirementDefinitionPointer": {
-        "byteLength": 1578,
-        "byteStart": 8250,
+        "byteLength": 1574,
+        "byteStart": 8236,
         "headingPath": "R2-B05 \u2014 Hash chains do not prevent rollback/truncation; incarnation/branch and chain heads are missing \u2014 critical",
-        "sectionSha256": "0930aba8170e9fa682bf8742cca5b49cf7b0434a3394ff155db89668380d1a19",
+        "sectionSha256": "dba74aa6cae4e860daac9017483d67847904cf6769ec7c4112b42a60955bfe9f",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
       "requirementId": "LANE25-R2-B05",
@@ -907,8 +908,8 @@ Canonical object byte length `8634`; content digest:
     {
       "closureEvidencePointers": [
         {
-          "byteLength": 4402,
-          "byteStart": 93322,
+          "byteLength": 4410,
+          "byteStart": 93412,
           "headingPath": "5.2C.7 Key-copy lifecycle machine-checkable",
           "sectionSha256": "013ce02e99794b33b648d7d7a9c70cd57b20c2883493310594e31d9bde9e70ab",
           "sourceRef": "TRUST_RUNBOOK"
@@ -921,10 +922,10 @@ Canonical object byte length `8634`; content digest:
         "NOT_REGISTRY_RATIFIED"
       ],
       "requirementDefinitionPointer": {
-        "byteLength": 1307,
-        "byteStart": 9828,
+        "byteLength": 1303,
+        "byteStart": 9810,
         "headingPath": "R2-B06 \u2014 Key-copy lifecycle is internally inconsistent and not machine-checkable \u2014 major-blocking",
-        "sectionSha256": "44bc2f24876ca5246f66175c7ac8a5220459d1362849561aa430653d9c692004",
+        "sectionSha256": "9b9946a871bd33df32e854a652591d273609a2948209e618362853c4c2a2d319",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
       "requirementId": "LANE25-R2-B06",
@@ -934,7 +935,7 @@ Canonical object byte length `8634`; content digest:
       "closureEvidencePointers": [
         {
           "byteLength": 3457,
-          "byteStart": 97724,
+          "byteStart": 97822,
           "headingPath": "5.2C.8 Secret scan boundary dan coverage closure",
           "sectionSha256": "6221b992240ea1644a24c51e6862491a3d55ea0eeb2294f8a7bd161bcb140604",
           "sourceRef": "TRUST_RUNBOOK"
@@ -947,10 +948,10 @@ Canonical object byte length `8634`; content digest:
         "NOT_REGISTRY_RATIFIED"
       ],
       "requirementDefinitionPointer": {
-        "byteLength": 1525,
-        "byteStart": 11135,
+        "byteLength": 1521,
+        "byteStart": 11113,
         "headingPath": "R2-B07 \u2014 Secret scan can pass vacuously; false-negative/false-positive boundary is undefined \u2014 critical",
-        "sectionSha256": "4cfbee5c63d64364b3123dc650b26f60828a67880e26748863fc2d340300f532",
+        "sectionSha256": "f0454fb216742816a8bb0bca477a6c51caf96d360e77cfea7e846749dc6bd70c",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
       "requirementId": "LANE25-R2-B07",
@@ -960,7 +961,7 @@ Canonical object byte length `8634`; content digest:
       "closureEvidencePointers": [
         {
           "byteLength": 1048,
-          "byteStart": 101181,
+          "byteStart": 101279,
           "headingPath": "5.2C.9 Replication quorum/degraded floor",
           "sectionSha256": "fbeced29f454d869ee6f9f6a9d869c82d29870ca495841659fd489503598d859",
           "sourceRef": "TRUST_RUNBOOK"
@@ -973,10 +974,10 @@ Canonical object byte length `8634`; content digest:
         "NOT_REGISTRY_RATIFIED"
       ],
       "requirementDefinitionPointer": {
-        "byteLength": 1510,
-        "byteStart": 12660,
+        "byteLength": 1506,
+        "byteStart": 12634,
         "headingPath": "R2-B08 \u2014 XG-23 replication quorum/degraded floor is absent from Lane-25 verification \u2014 critical",
-        "sectionSha256": "b6990be442f97237a7d8fce157e0c5a8f132a3c1ff5b995374f3acb3ce717149",
+        "sectionSha256": "5cad8d7f8e807e4e6f8887f67f03b8b3e97c26868511c4c12996c87ee4c32cd7",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
       "requirementId": "LANE25-R2-B08",
@@ -986,7 +987,7 @@ Canonical object byte length `8634`; content digest:
       "closureEvidencePointers": [
         {
           "byteLength": 6217,
-          "byteStart": 102229,
+          "byteStart": 102327,
           "headingPath": "5.2C.10 Failure-code v2, applicability, precedence",
           "sectionSha256": "6de469a03fceefea74b9750b900613996cab43936f1aa23f61f067d277452f4c",
           "sourceRef": "TRUST_RUNBOOK"
@@ -999,10 +1000,10 @@ Canonical object byte length `8634`; content digest:
         "NOT_REGISTRY_RATIFIED"
       ],
       "requirementDefinitionPointer": {
-        "byteLength": 1248,
-        "byteStart": 14170,
+        "byteLength": 1244,
+        "byteStart": 14140,
         "headingPath": "R2-B09 \u2014 Failure-code precedence and `not-applicable` semantics are nondeterministic \u2014 major-blocking",
-        "sectionSha256": "3bf5cf664d18fbba7116b1917a569ad37c18496b9bebe51f686ab142839d1ad1",
+        "sectionSha256": "e4b7ef24c6542a94676750e547b89b6cba779aa58b6d6955c836524600490be5",
         "sourceRef": "R2_ADVERSARIAL_REVIEW"
       },
       "requirementId": "LANE25-R2-B09",
@@ -1012,14 +1013,20 @@ Canonical object byte length `8634`; content digest:
       "closureEvidencePointers": [],
       "coverageStatus": "BLOCKED",
       "nonClaims": [],
-      "requirementDefinitionPointer": null,
+      "requirementDefinitionPointer": {
+        "byteLength": 1558,
+        "byteStart": 15384,
+        "headingPath": "R2-B10 \u2014 XG-25 is not machine-hard-gated on the executable release surface \u2014 critical operational gate gap",
+        "sectionSha256": "f663b00a317714aecb47a7d8ef07bb1809b3711d75f2c2f3629f4513336f3780",
+        "sourceRef": "R2_ADVERSARIAL_REVIEW"
+      },
       "requirementId": "LANE25-R2-B10",
       "verdictEvidence": "NONE"
     }
   ],
   "reviewConclusionPointer": {
-    "byteLength": 4433,
-    "byteStart": 12201,
+    "byteLength": 4443,
+    "byteStart": 12246,
     "headingPath": "Round-14 blocker closure tests",
     "sectionSha256": "ad707ba17af82aef37fdca151ca6e5bfb617c413e518282b5a306b50a082e20a",
     "sourceRef": "ROUND15_REVIEW"
@@ -1045,7 +1052,7 @@ Extraction/resolution rule exact untuk objectRef `embedded-canonical:docs/ops/tr
 Machine-checkable semantics exact:
 
 1. `requirements[]` memuat exactly one row per exact requirement id `LANE25-R2-B01..LANE25-R2-B10`, sorted, unique. DEP-XG25-01 `upstreamProofCoverage[]` entry machine-resolves bila `proofArtifactRef` menunjuk artifact ini **dan** artifact memuat row dengan `requirementId` exactly equal entry `upstreamRequirementId` dengan `coverageStatus="SATISFIED_DOCS_CONTRACT"`.
-2. Untuk setiap row `SATISFIED_DOCS_CONTRACT` (round-3 digest-bound): `requirementDefinitionPointer` menunjuk exact section dalam `r2AdversarialReviewRef` blob digest-pinned (sha256 `4f181009…`) di mana requirement itu didefinisikan; setiap `closureEvidencePointers[]` entry menunjuk exact section dalam `trustRunbookRef` blob digest-pinned (sha256 `74202eb8…`). Validation mechanical exact: locate `headingPath` line exact pada `byteStart` dalam blob, slice `byteLength` bytes hingga heading berikutnya level <= current, recompute SHA-256 atas slice, bandingkan `sectionSha256`. Digest match membuktikan evidence section exact yang membahas requirement itu ada byte-identical — bukan substring field-name shallow. `reviewConclusionPointer` menunjuk closure-test section digest-bound dalam round-15 review blob. Semantic sufficiency tetap bersumber dari verdict round-15 READY-INTEGRATE docs-contract; mechanical pinning membuktikan evidence location/addressability exact per requirement.
+2. Untuk setiap row `SATISFIED_DOCS_CONTRACT` (round-3 digest-bound): `requirementDefinitionPointer` menunjuk exact section dalam `r2AdversarialReviewRef` blob digest-pinned (sha256 `85a1d640…`) di mana requirement itu didefinisikan; setiap `closureEvidencePointers[]` entry menunjuk exact section dalam `trustRunbookRef` blob digest-pinned (sha256 `74202eb8…`). Validation mechanical exact (round-4 byte-exactness): evidence bytes authoritative adalah **git blob bytes exact** (LF, sebagaimana tersimpan di object database) — bukan checkout working-tree bytes. `byteStart`/`byteLength` adalah **zero-based byte offsets/counts ke dalam raw blob bytes**, bukan Unicode character offsets (blob memuat multi-byte UTF-8 seperti em-dash; character indexing divergen). Validator mengambil blob bytes dari object database atau merekonstruksinya checkout/platform-independent (misalnya `git cat-file blob`, bukan membaca file checkout yang dapat CRLF-expanded), slice raw bytes `[byteStart, byteStart+byteLength)`, recompute SHA-256 atas raw slice bytes, bandingkan `sectionSha256`. Digest blob-level `sha256` pada refs juga dihitung atas raw blob bytes. Slice dimulai pada awal heading line termasuk prefix `#` markdown; `headingPath` adalah heading text tanpa prefix dan berfungsi cross-check, digest adalah authoritative. Digest match membuktikan evidence section exact yang membahas requirement itu ada byte-identical — bukan substring field-name shallow. `reviewConclusionPointer` menunjuk closure-test section digest-bound dalam round-15 review blob. Semantic sufficiency tetap bersumber dari verdict round-15 READY-INTEGRATE docs-contract; mechanical pinning membuktikan evidence location/addressability exact per requirement.
 3. Status token sengaja distinct: `SATISFIED_DOCS_CONTRACT` bukan executable satisfaction. `nonClaims` konstan `NOT_EXECUTABLE_VERIFICATION`, `NOT_PRODUCTION_GO`, `NOT_REGISTRY_RATIFIED` berlaku untuk setiap row satisfied dan artifact overall. Artifact ini tidak mengklaim XG-25 machine hard gate, tidak mengklaim production readiness, dan tidak mengubah `OWNER_DECISION_ABSENT`/`STILL_BLOCKED` status DEP-XG25-01.
 4. `LANE25-R2-B10` tetap `BLOCKED` dengan `closureEvidencePointers` kosong dan `verdictEvidence="NONE"` — executable hard gate memang belum ada; tidak ada fake closure.
 5. Artifact ini bukan Lane-25 root object, tidak masuk namespace `XG25_TRUST_ROOT_SHA256_V1`, dan tidak mengubah dependency closure digest grammar CAS (coverage adalah evidence-validation input di luar digest byte grammar v1).

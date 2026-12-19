@@ -6860,7 +6860,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
               "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
               "schemaVersion": "1",
               "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
-              "sha256": "0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc"
+              "sha256": "23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e"
             }
           }
         },
@@ -6873,7 +6873,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
               "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
               "schemaVersion": "1",
               "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
-              "sha256": "0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc"
+              "sha256": "23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e"
             }
           }
         },
@@ -6886,7 +6886,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
               "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
               "schemaVersion": "1",
               "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
-              "sha256": "0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc"
+              "sha256": "23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e"
             }
           }
         },
@@ -6899,7 +6899,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
               "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
               "schemaVersion": "1",
               "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
-              "sha256": "0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc"
+              "sha256": "23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e"
             }
           }
         },
@@ -6912,7 +6912,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
               "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
               "schemaVersion": "1",
               "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
-              "sha256": "0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc"
+              "sha256": "23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e"
             }
           }
         },
@@ -6925,7 +6925,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
               "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
               "schemaVersion": "1",
               "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
-              "sha256": "0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc"
+              "sha256": "23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e"
             }
           }
         },
@@ -6938,7 +6938,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
               "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
               "schemaVersion": "1",
               "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
-              "sha256": "0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc"
+              "sha256": "23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e"
             }
           }
         },
@@ -6951,7 +6951,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
               "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
               "schemaVersion": "1",
               "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
-              "sha256": "0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc"
+              "sha256": "23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e"
             }
           }
         },
@@ -6964,7 +6964,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
               "schemaName": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
               "schemaVersion": "1",
               "objectRef": "embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
-              "sha256": "0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc"
+              "sha256": "23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e"
             }
           }
         },
@@ -7071,7 +7071,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
 }
 ```
 
-DEP-XG25-01 proof coverage resolution exact (XCSEAM-R1-03 remediation): `LANE25-R2-B01..B09` coverage entries menunjuk typed coverage artifact `kasir-sendiri.lane25-r2-docs-contract-coverage.v1` (canonical digest `0794af4cfda20f5dff40803d14cd71327bf711c83b9778af72041e7fb1e955fc`, embedded machine object di `docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md` section 3.6A). Artifact itu memetakan setiap exact requirement id ke digest-pinned trust runbook evidence tokens + round-15 review ref, sehingga coverage machine-resolvable per requirement — bukan prose verdict. Status artifact `SATISFIED_DOCS_CONTRACT` adalah docs-contract coverage saja dengan non-claims eksplisit (`NOT_EXECUTABLE_VERIFICATION`/`NOT_PRODUCTION_GO`/`NOT_REGISTRY_RATIFIED`); ia tidak mengubah `OWNER_DECISION_ABSENT`/`STILL_BLOCKED` status dependency ini, dan `LANE25-R2-B10`/`XG-25` tetap `BLOCKED` tanpa proof ref.
+DEP-XG25-01 proof coverage resolution exact (XCSEAM-R1-03 remediation): `LANE25-R2-B01..B09` coverage entries menunjuk typed coverage artifact `kasir-sendiri.lane25-r2-docs-contract-coverage.v1` (canonical digest `23e145fa94d3a5af3f08e143859f952c5dd243aabfaf5c4c43fc302dbfd0814e`, embedded machine object di `docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md` section 3.6A). Artifact itu memetakan setiap exact requirement id ke digest-pinned trust runbook evidence tokens + round-15 review ref, sehingga coverage machine-resolvable per requirement — bukan prose verdict. Status artifact `SATISFIED_DOCS_CONTRACT` adalah docs-contract coverage saja dengan non-claims eksplisit (`NOT_EXECUTABLE_VERIFICATION`/`NOT_PRODUCTION_GO`/`NOT_REGISTRY_RATIFIED`); ia tidak mengubah `OWNER_DECISION_ABSENT`/`STILL_BLOCKED` status dependency ini, dan `LANE25-R2-B10`/`XG-25` tetap `BLOCKED` tanpa proof ref.
 
 DEP-REG current precondition R4 exact: registry R5 candidate reference boleh dicatat dengan `authorityState=AMENDMENT_CANDIDATE_NON_AUTHORITATIVE`; finalReportStatus wajib `STILL_BLOCKED`. Digest artifact-CAS lama yang dipin registry tidak lagi current setelah amendment ini; refresh registry/revalidation artifact adalah prerequisite proof, bukan optional note.
 

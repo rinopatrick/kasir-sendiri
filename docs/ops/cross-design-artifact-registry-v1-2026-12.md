@@ -44,7 +44,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "79c679587e755d095a894edfd786810f8cd2d48c",
+    "integrationCommit": "a44538ec37af47136b44f70c9a84059904905186",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes",
     "refreshNote": "r14 refresh: pin advanced mengikuti keeper tip ke 79c679587e755d095a894edfd786810f8cd2d48c dengan loop gate atomic re-read at execution; seluruh digest recomputed byte-exact. refreshNote wajib merujuk integrationCommit current pada field yang sama setiap refresh (rule dari r12)."
@@ -345,7 +345,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/signing-trust-custody-runbook-2026-12.md",
-          "blobSha256": "16dabed3ceece4387965e134835de0f4f5e1e44886730d90dd933ef7a853dbe6"
+          "blobSha256": "74202eb89b1fd3d7961d267bb6442160faa37a241e883b738c8866b9c3d294a5"
         }
       ]
     },
@@ -360,7 +360,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/signing-trust-custody-r1-2026-12.md",
-          "blobSha256": "7b4ea9ddd188f97f477129f9bcd883027519353c7fee0b57616a0db79fdd0589"
+          "blobSha256": "fd2c1a1a3f4aa93a559a03a6c51381eb6488c806a3fff15f39e7d8592f0f30c8"
         }
       ]
     },
@@ -606,7 +606,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         },
         {
           "path": "lane-prompts/post-migration/25-signing-trust-custody.md",
-          "blobSha256": "008b1eaf0397d89ba05f09fff619ca2ec972f4d49e9ddeba357409d65df97462"
+          "blobSha256": "7563d9b50bca68e84d0dca9b470883a7acdc72cb21f35e92f59742a65d876d6b"
         },
         {
           "path": "lane-prompts/post-migration/26-artifact-cas-retention.md",
@@ -684,157 +684,236 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         {
           "path": "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md",
           "blobSha256": "bdc93c69c17eeea1a1d3e315c1fafaea53dfd49fae5db1adb971f504fe5272ae",
-          "role": "artifact-CAS R2 review NEEDS-CHANGES 7 blockers incl cross-lane naming conflicts"
+          "lane": "artifact-cas",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane artifact-cas — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         },
         {
           "path": "docs/reviews/artifact-cas-round3-independent-review-2026-12.md",
           "blobSha256": "4966036d2062eaf92ef7966b76938e7ffb3bf6034f8a71864657bf7fbed0018c",
-          "role": "artifact-CAS round-3 independent review NEEDS-CHANGES integrated at pin (git blob 367c0011e75e7b9735eb9c5e21120b313ebdfd71); round-4 correction dispatched at pin"
+          "lane": "artifact-cas",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane artifact-cas — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         },
         {
           "path": "docs/reviews/artifact-cas-round4-independent-review-2026-12.md",
           "blobSha256": "575baf559bd27e84f91efe95131b37bd71031ca45e48347a0bdc19b04ff6983f",
-          "role": "artifact-CAS round-4 independent review NEEDS-CHANGES integrated at pin"
-        },
-        {
-          "path": "docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md",
-          "blobSha256": "4b86169f2d7a0fed7da15fb72f7a24ddf63dc3333da39322ac70ab21a5bffcbe",
-          "role": "owner surface R1 review NEEDS-CHANGES 9 blockers"
-        },
-        {
-          "path": "docs/reviews/owner-surface-round2-independent-review-2026-12.md",
-          "blobSha256": "dcd506f3b35cc73d215cec958f0e7d879d5e74d5d0495dbb4f57af356d5f6f7f",
-          "role": "owner round-2 review NEEDS-CHANGES blockers R2-B-01..04"
-        },
-        {
-          "path": "docs/reviews/owner-surface-round3-independent-review-2026-12.md",
-          "blobSha256": "50b9adcb968e809df77e66c0a8199405d985e7b77fa82fea9e8b9e35a88f0300",
-          "role": "owner surface round-3 independent review NEEDS-CHANGES integrated at pin; R2-B-02/03/04 CLOSED, R2-B-01 residual (evidenceEnvironment case pinning, decisionBinding type/domain)"
-        },
-        {
-          "path": "docs/reviews/owner-surface-round4-independent-review-2026-12.md",
-          "blobSha256": "0dc305e80d9dfbb1b82f8e1590baf1d75d72185ecccbc0d3b71c5d79f93c94e7",
-          "role": "owner surface round-4 independent review READY-INTEGRATE integrated at pin; R2-B-01 closed machine-exact (evidenceEnvironment lowercase final, decisionBinding two-state)"
-        },
-        {
-          "path": "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
-          "blobSha256": "733794dc97f3246c1795b4069c49fc73c05cf3b5ab43c8685d02af2626624a02",
-          "role": "trust-custody R3 review NEEDS-CHANGES 8 blockers R3-B01..B08"
-        },
-        {
-          "path": "docs/reviews/trust-custody-round4-independent-review-2026-12.md",
-          "blobSha256": "2f8df9b6d8a27e795f2332a8da431684633dc9abef67a878cc480f9e61695d8a",
-          "role": "trust-custody round-4 independent review NEEDS-CHANGES integrated at pin"
-        },
-        {
-          "path": "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md",
-          "blobSha256": "c03d63da4a15d67b8dae583ef38a4e7eaae5f1a4f736fa36dd85b928ea389362",
-          "role": "ws01 round-4 independent review READY-INTEGRATE; contract semantics integrated"
-        },
-        {
-          "path": "docs/reviews/ws03-r5-independent-review-2026-12.md",
-          "blobSha256": "f762c29add20905cf2bb2283406e088361be92f2dd706ce06361f371cf989bda",
-          "role": "registry R5 independent review NEEDS-CHANGES blockers R5-01..04; this candidate correction input"
-        },
-        {
-          "path": "docs/reviews/ws03-r6-independent-review-2026-12.md",
-          "blobSha256": "d8b0da8fbf0dfc1d3665d57fa4f54f6c2119b6cf4e2c5cdc83295395f9626491",
-          "role": "registry R6 independent review NEEDS-CHANGES blockers R6-01..06 integrated at pin; drives this r7 correction"
-        },
-        {
-          "path": "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
-          "blobSha256": "ecf90badd6f9fb54ad1347746d7aa9c05486e3a54bed579318ee131515e75bf1",
-          "role": "ws04 remediation R2 review NEEDS-CHANGES 7 blockers; rejects transitional dataClass literals"
-        },
-        {
-          "path": "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
-          "blobSha256": "8b415ef6e5aa9740f5dd88dde8e071cad273b0623c5e775cfbcacd0103ef76c3",
-          "role": "ws04 remediation R3 review NEEDS-CHANGES 4 blockers R3-01..04"
-        },
-        {
-          "path": "docs/reviews/ws04-remediation-r4-independent-review-2026-12.md",
-          "blobSha256": "e26cc01add09fbc86f43a85cb9a858afcac1be10dc7aaef1af25b6fbfbbae82c",
-          "role": "ws04 remediation round-4 independent review NEEDS-CHANGES integrated at pin; R3-03 CLOSED-CONTRACT, R4-01/02/03 open"
-        },
-        {
-          "path": "docs/reviews/ws04-remediation-r5-independent-review-2026-12.md",
-          "blobSha256": "fb3a368b2c2e923d0575413a04e520e7280ddd663ded7a03f63b495929fa7b2e",
-          "role": "ws04 remediation round-5 independent review NEEDS-CHANGES integrated at pin; substantive improvement but R4-01/02/03 not machine-exactly closed"
+          "lane": "artifact-cas",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane artifact-cas — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         },
         {
           "path": "docs/reviews/artifact-cas-round5-independent-review-2026-12.md",
           "blobSha256": "870ff3a68aa900ce44da4be409c8f2d7f8d6b71acd00753f3828de9b9fe42dbd",
-          "role": "integrated independent review artifact-CAS round-5 — verdict NEEDS-CHANGES dengan 3 blocker R5-B1..B3 (review commit 72820ca terintegrasi); CAS round-5 correction 14019bc tidak menutup lane; family artifact-cas-retention tetap deferred-out-of-scope"
-        },
-        {
-          "path": "docs/reviews/ws04-remediation-r6-independent-review-2026-12.md",
-          "blobSha256": "b411142fff8b062f89640075ab0e7acaca34eefb57eb8d5f512b3484957a9907",
-          "role": "integrated independent review WS-04 round-6 — verdict NEEDS-CHANGES: R5-01 tetap PARTIAL/NOT-CLOSED (A0 profile compatibility vacuous/non-constructible), R5-02/R5-03 open, plus R6-01 null edge ledgerEntryRefs; rows ws04-rehearsal-exact-artifacts tetap explicitly blocked"
-        },
-        {
-          "path": "docs/reviews/ws03-r9-independent-review-2026-12.md",
-          "blobSha256": "570d55fcd9c65b57f60426f794ab2b01675cbf08a0048c1200d1fcf9817248f8",
-          "role": "integrated independent review WS-03 registry round-9 — correction input exact untuk revision r9/R10 (blockers R9-01 artifactRole contradiction, R9-02 identity/provenance); verdict NEEDS-CHANGES"
-        },
-        {
-          "path": "docs/reviews/ws03-r10-independent-review-2026-12.md",
-          "blobSha256": "3cdc9542e3ded81e0128f732a0a2ef98d3538dcc2b86706a26399216f59e155e",
-          "role": "integrated independent review WS-03 registry round-10 — correction input exact untuk revision round-11 ini (blockers R10-01..R10-04); verdict NEEDS-CHANGES"
+          "lane": "artifact-cas",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane artifact-cas — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         },
         {
           "path": "docs/reviews/artifact-cas-round6-independent-review-2026-12.md",
           "blobSha256": "357bb4802b05c0c660973e1f93c17f172aa753df03581816efec02b12880d956",
-          "role": "integrated independent review artifact-CAS round-6 — verdict NEEDS-CHANGES (6 mechanical blockers); family artifact-cas-retention tetap deferred-out-of-scope"
-        },
-        {
-          "path": "docs/reviews/ws04-remediation-r7-independent-review-2026-12.md",
-          "blobSha256": "76c5738832b9fe7156c4195aaaa020ed7182f071dc2642b1e3cd7bdc6fb5dd8b",
-          "role": "integrated independent review WS-04 round-7 — verdict NEEDS-CHANGES; rows ws04-rehearsal-exact-artifacts tetap explicitly blocked"
-        },
-        {
-          "path": "docs/reviews/trust-custody-round13-independent-review-2026-12.md",
-          "blobSha256": "89fe8045c5258ead3beea1474b12af998512e1fb0b6deb4c43dd5929decd6574",
-          "role": "integrated independent review trust-custody round-13 — verdict NEEDS-CHANGES (Ed25519 milestone acknowledged, residual defects open); rows XG-25 tetap conditional-deferred fail-closed"
-        },
-        {
-          "path": "docs/reviews/ws03-r4-independent-review-2026-12.md",
-          "blobSha256": "0ef71d3826f0596b24ff36fb7d02b73eb05c4964d4bb2566bdef6b75d95cdf52",
-          "role": "integrated independent review WS-03 registry round-4 — correction input exact untuk amendment R5 (completeness universal atas seluruh correction-input reviews R4/R5/R6/R9/R10); verdict NEEDS-CHANGES original yang mendrive amendment cycle"
-        },
-        {
-          "path": "docs/reviews/ws04-remediation-r8-independent-review-2026-12.md",
-          "blobSha256": "67d9f1bbba8a819e6971418d6f31fe7cf11d840e096f48cc65256b7b90178bfa",
-          "role": "integrated independent review WS-04 round-8 — moving-lane evidence at pin; rows ws04-rehearsal-exact-artifacts tetap explicitly blocked"
+          "lane": "artifact-cas",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane artifact-cas — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         },
         {
           "path": "docs/reviews/artifact-cas-round7-independent-review-2026-12.md",
           "blobSha256": "caf3222949e603b44fad24646779f2d5f330320be7fbda4b5fb0f400b6930140",
-          "role": "integrated independent review — correction-input/moving-lane evidence at pin per completeness.v2 generative enumeration"
+          "lane": "artifact-cas",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane artifact-cas — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/artifact-cas-round8-independent-review-2026-12.md",
+          "blobSha256": "5da2d2d44f198290c4994093b69105d331577b17c43237055802556a15130c28",
+          "lane": "artifact-cas",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane artifact-cas — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/artifact-cas-round9-independent-review-2026-12.md",
+          "blobSha256": "59d7c39a2552b62a1b857f40826c7daede4e53cc2bac2675a0f8f5f0b371030d",
+          "lane": "artifact-cas",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane artifact-cas — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md",
+          "blobSha256": "4b86169f2d7a0fed7da15fb72f7a24ddf63dc3333da39322ac70ab21a5bffcbe",
+          "lane": "owner-surface",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane owner-surface — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/owner-surface-round2-independent-review-2026-12.md",
+          "blobSha256": "dcd506f3b35cc73d215cec958f0e7d879d5e74d5d0495dbb4f57af356d5f6f7f",
+          "lane": "owner-surface",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane owner-surface — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/owner-surface-round3-independent-review-2026-12.md",
+          "blobSha256": "50b9adcb968e809df77e66c0a8199405d985e7b77fa82fea9e8b9e35a88f0300",
+          "lane": "owner-surface",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane owner-surface — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/owner-surface-round4-independent-review-2026-12.md",
+          "blobSha256": "0dc305e80d9dfbb1b82f8e1590baf1d75d72185ecccbc0d3b71c5d79f93c94e7",
+          "lane": "owner-surface",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane owner-surface — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
+          "blobSha256": "733794dc97f3246c1795b4069c49fc73c05cf3b5ab43c8685d02af2626624a02",
+          "lane": "trust-custody",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane trust-custody — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/trust-custody-round13-independent-review-2026-12.md",
+          "blobSha256": "89fe8045c5258ead3beea1474b12af998512e1fb0b6deb4c43dd5929decd6574",
+          "lane": "trust-custody",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane trust-custody — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         },
         {
           "path": "docs/reviews/trust-custody-round14-independent-review-2026-12.md",
           "blobSha256": "46881518e84290159d4ee84bbed299a113d5276c4e7146652f0fa84532727fe3",
-          "role": "integrated independent review — correction-input/moving-lane evidence at pin per completeness.v2 generative enumeration"
+          "lane": "trust-custody",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane trust-custody — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/trust-custody-round15-independent-review-2026-12.md",
+          "blobSha256": "9135d8de7c6260dad8ca253039fee6e0061db5e345822b00cb915145f13f0fdd",
+          "lane": "trust-custody",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane trust-custody — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/trust-custody-round4-independent-review-2026-12.md",
+          "blobSha256": "2f8df9b6d8a27e795f2332a8da431684633dc9abef67a878cc480f9e61695d8a",
+          "lane": "trust-custody",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane trust-custody — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws01-streaming-contract-r1-2026-12.md",
+          "blobSha256": "9e6e96417c3f651e642b037f0f5fa51fec5198a819b181c7999e0d570fc49915",
+          "lane": "ws01-streaming",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws01-streaming — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws01-streaming-round3-independent-review-2026-12.md",
+          "blobSha256": "be11c815a6a5651f727adc745423ac32581027c3f4c1d731ef0d7c88ecbd26af",
+          "lane": "ws01-streaming",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws01-streaming — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md",
+          "blobSha256": "c03d63da4a15d67b8dae583ef38a4e7eaae5f1a4f736fa36dd85b928ea389362",
+          "lane": "ws01-streaming",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws01-streaming — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws03-r10-independent-review-2026-12.md",
+          "blobSha256": "3cdc9542e3ded81e0128f732a0a2ef98d3538dcc2b86706a26399216f59e155e",
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws03-registry — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         },
         {
           "path": "docs/reviews/ws03-r11-independent-review-2026-12.md",
           "blobSha256": "7a674d30470a2aef434b03fdf96c8cb02116cc183038c1b3157e2eb0f22d1160",
-          "role": "integrated independent review — correction-input/moving-lane evidence at pin per completeness.v2 generative enumeration"
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws03-registry — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         },
         {
           "path": "docs/reviews/ws03-r12-independent-review-2026-12.md",
           "blobSha256": "1ffa183cb3a08092073c3e48d9a889672c00500f17309850caa7fa3c458223fc",
-          "role": "integrated independent review — correction-input/moving-lane evidence at pin per completeness.v2 generative enumeration"
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws03-registry — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         },
         {
           "path": "docs/reviews/ws03-r13-independent-review-2026-12.md",
           "blobSha256": "490608840d8a91dad4b79181b9e0ed4bcc5ca0591a9591d47cc4cbb41c6ad770",
-          "role": "integrated independent review — completeness.v2 generative enumeration at pin"
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws03-registry — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws03-r14-independent-review-2026-12.md",
+          "blobSha256": "195172068ecee38fa9775e6b9d9197134f70cb941d6b381a17954811f35eaba4",
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws03-registry — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws03-r4-independent-review-2026-12.md",
+          "blobSha256": "0ef71d3826f0596b24ff36fb7d02b73eb05c4964d4bb2566bdef6b75d95cdf52",
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws03-registry — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws03-r5-independent-review-2026-12.md",
+          "blobSha256": "f762c29add20905cf2bb2283406e088361be92f2dd706ce06361f371cf989bda",
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws03-registry — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws03-r6-independent-review-2026-12.md",
+          "blobSha256": "d8b0da8fbf0dfc1d3665d57fa4f54f6c2119b6cf4e2c5cdc83295395f9626491",
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws03-registry — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws03-r9-independent-review-2026-12.md",
+          "blobSha256": "570d55fcd9c65b57f60426f794ab2b01675cbf08a0048c1200d1fcf9817248f8",
+          "lane": "ws03-registry",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws03-registry — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r10-independent-review-2026-12.md",
+          "blobSha256": "ef0131404b47fa62f86a9d632c9ef8ff2b82ee3f7d2c4147d5032b78202bb9ed",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws04-remediation — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r11-independent-review-2026-12.md",
+          "blobSha256": "65b9f1f02b014791fda9bead9d091c85762a2577d7d2736315b67eb39174946c",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws04-remediation — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
+          "blobSha256": "ecf90badd6f9fb54ad1347746d7aa9c05486e3a54bed579318ee131515e75bf1",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws04-remediation — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
+          "blobSha256": "8b415ef6e5aa9740f5dd88dde8e071cad273b0623c5e775cfbcacd0103ef76c3",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws04-remediation — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r4-independent-review-2026-12.md",
+          "blobSha256": "e26cc01add09fbc86f43a85cb9a858afcac1be10dc7aaef1af25b6fbfbbae82c",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws04-remediation — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r5-independent-review-2026-12.md",
+          "blobSha256": "fb3a368b2c2e923d0575413a04e520e7280ddd663ded7a03f63b495929fa7b2e",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws04-remediation — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r6-independent-review-2026-12.md",
+          "blobSha256": "b411142fff8b062f89640075ab0e7acaca34eefb57eb8d5f512b3484957a9907",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws04-remediation — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r7-independent-review-2026-12.md",
+          "blobSha256": "76c5738832b9fe7156c4195aaaa020ed7182f071dc2642b1e3cd7bdc6fb5dd8b",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws04-remediation — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r8-independent-review-2026-12.md",
+          "blobSha256": "67d9f1bbba8a819e6971418d6f31fe7cf11d840e096f48cc65256b7b90178bfa",
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws04-remediation — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         },
         {
           "path": "docs/reviews/ws04-remediation-r9-independent-review-2026-12.md",
           "blobSha256": "7e88e7675ba49280deac9c196955f72791dddaa95e6741b5c65e31ebd9dbcfba",
-          "role": "integrated independent review — completeness.v2 generative enumeration at pin"
+          "lane": "ws04-remediation",
+          "role": "machine-generated per completeness-model.v3: integrated independent review lane ws04-remediation — correction-input/moving-lane evidence at pin (enumerated-input-set member)"
         }
       ],
       "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored",
@@ -1891,7 +1970,60 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "dependencyManifestVersionNote": "explicit decision r9: this field is a FORMAT version of the dependency manifest shape (groups/documents/digest semantics), NOT a pin stamp and NOT a candidate-revision stamp; pin provenance lives in provenancePin.integrationCommit and revision identity in registryCandidateRevision. The prior value r6-pin-2026-12-v1 was a stale misnomer surviving from r6; it is corrected here. Format unchanged since r5 — value remains v1.",
   "revisionPolicy": "revision-policy.v1 exact: substantive corrections yang mengubah machine model, wire schema, validation rule, atau digest semantics WAJIB increment registryCandidateRevision (r9 adalah substantive increment karena R9-01 mengubah artifactRole machine model); non-substantive errata murni pin-facts/title-label yang tidak mengubah machine semantics boleh mempertahankan revision dengan note eksplisit. Setiap increment wajib menyelaraskan machine revision, document title, status line, dan companion documents dalam satu kesatuan.",
   "stateManifestConsistencyRule": "state-manifest-consistency.v1 NORMATIVE MACHINE CONTRACT: untuk setiap moving-lane independent review yang ada sebagai entry dalam dependencyManifest pada pinned integrationCommit, family blockingDependencies/stateEvidenceRefs/postPinObservations yang menyatakan review sama sebagai in-flight/dispatched-not-integrated adalah INVALID — state-inconsistent-with-manifest. Mechanical check: validator intersect manifest review paths per lane dengan stateEvidenceRefs family terkait; setiap manifest review wajib direferensikan stateEvidenceRefs dan tidak boleh dideskripsikan unintegrated. Violation menginvalidasi currency block dengan failureReason exact `state-inconsistent-with-manifest: <review-path>`.",
-  "pointInTimeSemanticsContract": "point-in-time-semantics.v2 NORMATIVE MACHINE CONTRACT (promoted dari informational note): seluruh moving-lane states dalam currency block adalah fakta exact AT-PIN integrationCommit — validity byte-bound pada pin, bukan klaim keeper masa depan. Staleness post-pin BUKAN defect; defect hanya (1) fakta salah AT-PIN, atau (2) internal inconsistency pada observationAt sama, atau (3) state-inconsistent-with-manifest per state-manifest-consistency.v1. Consumer wajib menilai freshness terhadap pin exact; contract ini bagian machine-validation semantics."
+  "pointInTimeSemanticsContract": "point-in-time-semantics.v2 NORMATIVE MACHINE CONTRACT (promoted dari informational note): seluruh moving-lane states dalam currency block adalah fakta exact AT-PIN integrationCommit — validity byte-bound pada pin, bukan klaim keeper masa depan. Staleness post-pin BUKAN defect; defect hanya (1) fakta salah AT-PIN, atau (2) internal inconsistency pada observationAt sama, atau (3) state-inconsistent-with-manifest per state-manifest-consistency.v1. Consumer wajib menilai freshness terhadap pin exact; contract ini bagian machine-validation semantics.",
+  "completenessModel": {
+    "modelVersion": "completeness-model.v3-machine-closed",
+    "generationRule": "dependency evidence entries untuk lane reviews adalah MACHINE-GENERATED dari enumerasi universe at pin; manual patching dilarang — generator ini adalah satu-satunya authoring path",
+    "generatorVersion": "r15-generative-enumerator.v1",
+    "universe": {
+      "definition": "exact: seluruh blob path di bawah docs/reviews/ pada pinned integrationCommit yang match salah satu lanePatterns",
+      "lanePatterns": [
+        {
+          "lane": "ws03-registry",
+          "regex": "^docs/reviews/ws03-r\\d+-independent-review-2026-12\\.md$",
+          "inclusion": "all-integrated-independent-reviews-including-superseded-as-correction-input-evidence-chain"
+        },
+        {
+          "lane": "ws01-streaming",
+          "regex": "^docs/reviews/ws01-streaming-(contract-r\\d+|round\\d+-independent-review)-2026-12\\.md$",
+          "inclusion": "all-integrated-independent-reviews-including-superseded-as-correction-input-evidence-chain"
+        },
+        {
+          "lane": "ws04-remediation",
+          "regex": "^docs/reviews/ws04-remediation-r\\d+-independent-review-2026-12\\.md$",
+          "inclusion": "all-integrated-independent-reviews-including-superseded-as-correction-input-evidence-chain"
+        },
+        {
+          "lane": "artifact-cas",
+          "regex": "^docs/reviews/artifact-cas-(remediation-r\\d+|round\\d+)-independent-review-2026-12\\.md$",
+          "inclusion": "all-integrated-independent-reviews-including-superseded-as-correction-input-evidence-chain"
+        },
+        {
+          "lane": "trust-custody",
+          "regex": "^docs/reviews/trust-custody-(remediation-r\\d+|round\\d+)-independent-review-2026-12\\.md$",
+          "inclusion": "all-integrated-independent-reviews-including-superseded-as-correction-input-evidence-chain"
+        },
+        {
+          "lane": "owner-surface",
+          "regex": "^docs/reviews/owner-surface-(remediation-r\\d+|round\\d+)-independent-review-2026-12\\.md$",
+          "inclusion": "all-integrated-independent-reviews-including-superseded-as-correction-input-evidence-chain"
+        }
+      ],
+      "exclusionRule": "exact: adversarial/amendments/characterization/self-review documents bukan independent review artifact dan dikecualikan; superseded independent reviews INCLUDED sebagai correction-input evidence chain; tidak ada exclusion lain; ws01-streaming included karena ws01-owner-correction-wire family rows registry-covered",
+      "enumerationAlgorithm": "git ls-tree <provenancePin.integrationCommit> docs/reviews/ --name-only lalu filter per lanePatterns; output diurutkan byte-wise ascending per lane"
+    },
+    "enumeratedInputSetDigest": {
+      "algorithm": "sha256 atas concatenation byte-exact: setiap path UTF-8 diurutkan ascending global, masing-masing diikuti single LF 0x0A",
+      "value": "e0d729d52d973c5438bbc84bc67c0c7aa168c6bf71b1b73a30544617bea76c1f",
+      "pathCount": 39,
+      "pinSemantics": "enumerasi dilakukan exactly at provenancePin.integrationCommit — pin-vs-evaluated ambiguity dilarang: validator menggunakan integrationCommit dari artifact yang dievaluasi, bukan keeper tip saat evaluasi"
+    },
+    "goldenVectors": {
+      "positive": "enumeratedInputSetDigest.value di atas adalah positive vector — recompute identik at pin",
+      "negativeOmission": "NV-COMP-1: hilangkan satu member universe dari dependencyManifest entries (misal docs/reviews/ws01-streaming-round3-independent-review-2026-12.md) — revalidation step-9 FAIL failureReason exact \"completeness-violation: enumerated-universe-member-absent-from-manifest: <path>\"; digest mismatch pada enumeratedInputSetDigest recompute",
+      "negativeExtraneous": "NV-COMP-2: tambahkan path non-universe sebagai lane-review entry — FAIL failureReason \"completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>\""
+    }
+  }
 }
 ```
 
@@ -1967,7 +2099,7 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 
 ### 0B.7 Validation order machine
 
-Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules; (8) mengevaluasi family effects terhadap trigger enum section 0A; (9) **completeness machine check wajib** — validator mechanically enumerate seluruh independent review blobs pada pinned integrationCommit via ls-tree atas pola correction-input/moving-lane review paths, lalu verify setiap path ada dalam dependencyManifest entries; omission apapun = artifact invalid total dengan failureReason exact `completeness-violation: integrated-review-at-pin-absent-from-manifest: <path>`. Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity. Counterexample proof test (lane-authored, machine-executed, round-14): pre-fix validation order (steps 1-8 tanpa completeness): artifact dengan omission docs/reviews/ws03-r11-independent-review-2026-12.md TETAP VALID melewati seluruh 8 steps — omission invisible ||| post-fix step-9 completeness check: artifact yang sama FAIL — failureReason exact: "completeness-violation: integrated-review-at-pin-absent-from-manifest: docs/reviews/ws03-r11-independent-review-2026-12.md"
+Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules; (8) mengevaluasi family effects terhadap trigger enum section 0A; (9) **completeness machine check machine-closed** — validator wajib: (a) enumerate universe exactly per completenessModel.universe.enumerationAlgorithm at artifact-pinned integrationCommit (bukan keeper tip saat evaluasi — pin-vs-evaluated semantics exact); (b) recompute enumeratedInputSetDigest per algorithm dan byte-compare terhadap completenessModel.enumeratedInputSetDigest.value — mismatch = artifact invalid failureReason `completeness-violation: enumerated-input-set-digest-mismatch`; (c) verify setiap universe member ada sebagai dependencyManifest entry — omission = invalid failureReason `completeness-violation: enumerated-universe-member-absent-from-manifest: <path>`; (d) verify tidak ada extraneous lane-review entry — violation failureReason `completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>`; golden vectors NV-COMP-1/NV-COMP-2 wajib FAIL dengan reason exact. Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity. Counterexample proof test (lane-authored, machine-executed, round-14): pre-fix validation order (steps 1-8 tanpa completeness): artifact dengan omission docs/reviews/ws03-r11-independent-review-2026-12.md TETAP VALID melewati seluruh 8 steps — omission invisible ||| post-fix step-9 completeness check: artifact yang sama FAIL — failureReason exact: "completeness-violation: integrated-review-at-pin-absent-from-manifest: docs/reviews/ws03-r11-independent-review-2026-12.md"
 
 ### 0B.8 Golden vectors
 

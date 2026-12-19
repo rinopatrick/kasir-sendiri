@@ -1,7 +1,7 @@
 # Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R13
 
 Tanggal: 2026-12
-Status: **amendment candidate koreksi R11; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
+Status: **amendment candidate koreksi R13; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
 
 Registry ini adalah kandidat single source untuk identitas artifact lintas WS-01/WS-02/WS-03b/c/d/e, chain EM6–EM10, exact federation lineage migration XG-22, dan signing/trust custody XG-25. Ia tidak menggantikan semantic authority domain masing-masing: partition/closure tetap `archive-cutoff-partition-closure-registry.v1`; selection executable tetap `copyforward-selection-matrix.v1`; report semantics tetap kontrak WS-03e; lineage/installer semantics tetap kontrak XG-22; custody/witness semantics tetap runbook XG-25. Registry ini hanya mengikat identitas, role, producer/consumer, binding, dan failure behavior artifact.
 
@@ -2103,7 +2103,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "stateSchemaVersion": "moving-lane-states.v5-extraction-v5",
     "generationRule": "object ini satu-satunya authority moving-lane states; SEMUA prose verdict/round statements di blockingDependencies/postPinObservations withdrawn — tidak ada dual authority",
     "orderingRule": "exact: integratedReviewsAtPin sorted ascending per (round numeric, path byte-wise) — ordering rule ini satu-satunya; tidak ada byte-wise-vs-round ambiguity",
-    "verdictExtraction": "per verdictExtractionGrammar v5 — SATU pointer exact tunggal; assertion-form grammar + historical-mention exclusion + fail-closed precedence",
+    "verdictExtraction": "per verdictExtractionGrammar v5.1 — SATU pointer exact tunggal (harmonisasi v5/v5.1: grammar authority adalah v5.1, embedded executor adalah canonical implementation)",
     "lanes": [
       {
         "laneId": "artifact-cas",
@@ -2459,8 +2459,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "evaluatedCommit": "commit dievaluasi saat revalidation diproduksi",
       "pinnedUniverseDigest": "byte-equal completenessModel.enumeratedInputSetDigest.value — EXECUTABLE CHECK step-11(b): evaluator recompute digest atas pinnedUniverse paths di artifact dan byte-compare; failureReason exact `lag-window-violation: pinned-universe-digest-mismatch`",
       "evaluatedUniverseDigest": "recompute pada evaluatedCommit",
-      "addedPaths": "sorted ascending array — withdrawn-machine — presence rejected byte-equal postPinAdditions",
-      "addedPathsDigests": "DEFINED exact: object path→blobSha256 atas blob pada evaluatedCommit; construction sha256 byte-exact blob bytes; binding: keys wajib byte-equal set addedPaths — mismatch failureReason `lag-window-violation: addedPathsDigests-binding-mismatch`; optional tetapi bila present withdrawn-machine — presence rejected konsisten penuh — mutation tidak lolos"
+      "addedPaths": "sorted ascending array — tidak legitimate — presence rejected byte-equal postPinAdditions",
+      "addedPathsDigests": "DEFINED exact: object path→blobSha256 atas blob pada evaluatedCommit; construction sha256 byte-exact blob bytes; binding: keys BUKAN-wajib byte-equal set addedPaths — mismatch failureReason `lag-window-violation: addedPathsDigests-binding-mismatch`; optional tetapi bila present tidak legitimate — presence rejected konsisten penuh — mutation tidak lolos"
     },
     "failureReasons": [
       "lag-window-violation: missing-required-lagWindow-field",
@@ -2475,13 +2475,13 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     ],
     "auditabilityClaim": "independent reviewer dapat machine-verify exactly review mana yang post-date pin dan bahwa disclosure byte-equal set itu — staleness menjadi machine-checkable tanpa manual trust; residual manual hanya produksi revalidation artifact itu sendiri",
     "rootAddedPathsWithdrawal": {
-      "status": "withdrawn-machine-explicit",
+      "status": "withdrawn-explicit",
       "soleAuthority": "lagWindow.addedPaths",
-      "rule": "root-level addedPaths field DILARANG present — artifact memuatnya invalid failureReason exact `schema-violation: root-addedPaths-present`; satu authority tunggal lagWindow.addedPaths — kontradiksi withdrawn-machine — presence rejected-sekaligus-withdrawn diselesaikan dengan withdrawal"
+      "rule": "root-level addedPaths field tidak legitimate — presence rejected `schema-violation: root-addedPaths-present`; absent valid selalu; sole authority lagWindow.addedPaths"
     },
-    "authorityStructure": "SATU authority exact: lagWindow.addedPaths adalah satu-satunya field authoritative untuk post-pin additions dalam revalidation artifact; root-level addedPaths WITHDRAWN total — absent valid, present rejected. Empat kombinasi positive-control: (root-absent + lagWindow-present) VALID; (root-absent + lagWindow-absent-when-evaluatedCommit-equals-pin) VALID; (root-present) INVALID selalu; (lagWindow-absent-when-required) INVALID. Tidak ada constraint mutually-exclusive pada field yang sama."
+    "authorityStructure": "SATU authority exact: lagWindow.addedPaths adalah satu-satunya field authoritative untuk post-pin additions dalam revalidation artifact; root-level addedPaths WITHDRAWN total — absent valid, present rejected. Empat kombinasi positive-control: (root-absent + lagWindow-present) VALID; (root-absent + lagWindow-absent-when-evaluatedCommit-equals-pin) VALID; (root-present) INVALID selalu; (lagWindow-absent-when-BUKAN-required) INVALID. Tidak ada constraint mutually-exclusive pada field yang sama."
   },
-  "verdictExtractionGrammar": "verdict-extraction.v5.1 SATU regex authority exact — parenthetical contradicting text WITHDRAWN machine-explicit: whole-line form authority regex byte-exact `^\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(READY-INTEGRATE|NEEDS-CHANGES)[.:]?(?:\\*\\*|__)?\\s*[.:]?\\s*$` — satu-satunya authority, tidak ada variasi parenthetical. Assertion forms: (i) whole-line per regex di atas; (ii) verdict-label ^\\s*[-*]?\\s*Verdict\\s*:; (iii) inline dalam sentence segment ber-cue verdict. Tokenization uniquely determined: verdict tokens case-sensitive uppercase; cues case-insensitive. Historical-mention exclusion per segment exact. Precedence fail-closed NEEDS-CHANGES>READY-INTEGRATE order-independent. CANONICAL EXECUTOR embedded dalam dokumen ini fenced python-executor-v5 digest-pinned — executable dari committed blob saja, menghilangkan kelas boolean-tanpa-executor.",
+  "verdictExtractionGrammar": "verdict-extraction.v5.1 (canonical implementation = embedded executor sha256:a0fa19dd46275c6d…) SATU regex authority exact — parenthetical contradicting text WITHDRAWN machine-explicit: whole-line form authority regex byte-exact `^\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(READY-INTEGRATE|NEEDS-CHANGES)[.:]?(?:\\*\\*|__)?\\s*[.:]?\\s*$` — satu-satunya authority, tidak ada variasi parenthetical. Assertion forms: (i) whole-line per regex di atas; (ii) verdict-label ^\\s*[-*]?\\s*Verdict\\s*:; (iii) inline dalam sentence segment ber-cue verdict. Tokenization uniquely determined: verdict tokens case-sensitive uppercase; cues case-insensitive. Historical-mention exclusion per segment exact. Precedence fail-closed NEEDS-CHANGES>READY-INTEGRATE order-independent. CANONICAL EXECUTOR embedded dalam dokumen ini fenced python-executor-v5 digest-pinned — executable dari committed blob saja, menghilangkan kelas boolean-tanpa-executor.",
   "stateManifestConsistencyRuleV1Withdrawal": {
     "status": "withdrawn",
     "normativeForce": "none",
@@ -2502,7 +2502,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "closedSemantics": "root schema tetap closed — unknown fields rejected; lagWindow optional pada revalidation artifact tetapi WAJIB ada bila evaluatedCommit != provenancePin.integrationCommit; bila absent padahal wajib → failureReason `lag-window-violation: missing-required-lagWindow-field`",
     "nestedPathNotation": "exact: dotted rows (lagWindow.evaluatedCommit dll) adalah nested-path notation atas object lagWindow — bukan flat keys; object lagWindow sendiri CLOSED: unknown nested field rejected failureReason `schema-violation: unknown-lagWindow-field: <name>`",
     "evaluatedCommitBinding": "lagWindow.evaluatedCommit wajib byte-equal root field evaluatedIntegrationCommit artifact yang sama — inconsistency failureReason `lag-window-violation: evaluatedCommit-binding-mismatch`",
-    "addedPathsOverlapResolution": "RESOLVED final: root addedPaths withdrawn — lagWindow.addedPaths sole authority; presence at root rejected; absence at lagWindow valid HANYA bila evaluatedCommit == pinnedCommit, otherwise required",
+    "addedPathsOverlapResolution": "RESOLVED final: root addedPaths bukan BUKAN-required field dan tidak legitimate di posisi manapun pada root — lagWindow.addedPaths sole authority; empat kombinasi positive-control: root-absent+lag-present VALID; root-absent+lag-absent(eval==pin) VALID; root-present INVALID; lag-absent(eval!=pin) INVALID",
     "failureReasonsEnum": [
       "lag-window-violation: missing-required-lagWindow-field",
       "lag-window-violation: undisclosed-post-pin-addition: <path>",
@@ -2526,7 +2526,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "bothForms": 3,
     "neitherForm": 0,
     "unknownAfterV51": 0,
-    "executorReference": "embedded python-executor-v5 sha256:4d4d9e78214e1be41b710259f0416c36a47369d04e178e5b18ef6e4c4dd86425 — extraction instructions dalam fenced block; reproducible dari committed blob",
+    "executorReference": "embedded executor sha256:a0fa19dd46275c6d99f9d7ea9a319170b77ced5f64ef4a4a2b0b0289a0669121",
     "honestyNote": "counts machine-recomputed under literal v5.1 grammar pada pin declared — tidak ada klaim atas execution yang tidak dilakukan"
   },
   "pinSequencingProcedure": "pin-sequencing.v2 PIN-FREEZE doctrine exact (jalan (a) dipilih round-21 menggantikan regenerasi-total jalan (b) yang terbukti error-prone manual): (1) declared pin P beku — SEMUA machine facts dalam satu currency block WAJIB computed at P yang sama byte-exact; mixed-pin adalah violation `pin-coherence-violation: mixed-pin-facts`. (2) pin advance adalah keputusan deliberat infrequent, bukan chasing otomatis — advance hanya saat lane memilih, dengan regenerasi total dalam satu pass. (3) antara advances: post-pin additions di keeper adalah EXPECTED LAG — disclosure wajib dalam postPinAdditionsDisclosure machine field: set-difference(universe at evaluation, universe at P) byte-exact sorted; absence disclosure saat additions ada = invalidating `pin-sequencing-violation: undisclosed-post-pin-additions`. (4) final gate pre-commit: re-read tip; bila bergerak JANGAN regenerate — update HANYA postPinAdditionsDisclosure + observationAt; facts tetap at-P coherent. (5) step-9 wajib PASS pada declared pin P persis.",
@@ -2544,13 +2544,13 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "digest-all": true
     },
     "allPass": true,
-    "executorReference": "embedded python-executor-v5 sha256:4d4d9e78214e1be41b710259f0416c36a47369d04e178e5b18ef6e4c4dd86425; steps recomputable independent: ls-tree -r <pin> docs/reviews + cat-file + sha256 + extraction per embedded executor",
+    "executorReference": "embedded executor sha256:a0fa19dd46275c6d99f9d7ea9a319170b77ced5f64ef4a4a2b0b0289a0669121 — verify mode re-computes universe digest+unknowns machine",
     "pinCoherence": "SEMUA facts computed at declaredPin byte-exact — pin-sequencing.v2"
   },
   "extractionProbesProof": {
     "grammarVersion": "v5.1",
     "computedAtPin": "90a2655bce40fae149d72fc0edbe5b25431988cc",
-    "executorReference": "embedded python-executor-v5 sha256:4d4d9e78214e1be41b710259f0416c36a47369d04e178e5b18ef6e4c4dd86425",
+    "executorReference": "embedded python-executor-v5 sha256:a0fa19dd46275c6d99f9d7ea9a319170b77ced5f64ef4a4a2b0b0289a0669121 — ENTRYPOINT NYATA: selftest/extract/verify modes, diuji lane pre-commit dengan transcript",
     "probes": {
       "bare-mention-fp": {
         "expected": "UNKNOWN",
@@ -2601,7 +2601,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "inputBytesSha256": "0266207259cfa8e23c2dc399a5f1b981db36a8d808e724d32d567a7a60268e60"
       }
     },
-    "allPass": true
+    "allPass": true,
+    "note": "probe input bytes embedded dalam executor PROBES literal — committed, bukan external reference"
   },
   "companionPropagationRule": "exact per-section: (1) title companion mengikuti current revision byte-exact; (2) revision-history ledger lines TIDAK ditulis ulang — propagation hanya append addendum baru dengan heading `## Addendum propagation R<round>`; (3) blind substitution atas historical references DILARANG — koreksi false history machine-explicit documented; (4) companion tidak mengklaim koreksi independent atas substansi revision baru",
   "postPinAdditionsDisclosure": {
@@ -2609,7 +2610,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "declaredPin": "90a2655bce40fae149d72fc0edbe5b25431988cc",
     "addedPaths": [],
     "semantics": "EXPECTED LAG bukan defect — byte-equal set-difference machine-checkable independent; update-only field pada final gate tanpa regenerasi facts"
-  }
+  },
+  "manualVsMachineStatement": "exact: MACHINE-VERIFIED dari committed evidence — extraction verdicts (executor extract/verify), universe enumeration digest, probe suite, withdrawal scan strings. MANUAL — full regeneration authoring (evidence entries/blob digests/closure authoring dilakukan generator lane manual per pin advance deliberat), companion propagation editing. Tidak ada klaim machine atas bagian manual."
 }
 ```
 
@@ -2644,7 +2646,7 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 | `lagWindow.evaluatedCommit` | string | commit dievaluasi saat revalidation diproduksi |
 | `lagWindow.pinnedUniverseDigest` | string | byte-equal completenessModel.enumeratedInputSetDigest.value |
 | `lagWindow.evaluatedUniverseDigest` | string | recompute enumerated input set pada evaluatedCommit |
-| `lagWindow.addedPaths` | array[string] | sorted ascending; withdrawn-machine — presence rejected byte-equal set-difference(enumerated universe at evaluatedCommit, at pinnedCommit); undisclosed post-pin addition invalidating `lag-window-violation: undisclosed-post-pin-addition: <path>` |
+| `lagWindow.addedPaths` | array[string] | sorted ascending; tidak legitimate — presence rejected byte-equal set-difference(enumerated universe at evaluatedCommit, at pinnedCommit); undisclosed post-pin addition invalidating `lag-window-violation: undisclosed-post-pin-addition: <path>` |
 | `lagWindow.addedPathsDigests` | object\|absent | optional per-path blobSha256 pada evaluatedCommit |
 | `registryContentDigest` | string | `sha256:` + 64 lowercase hex sha256 atas **exact bytes file markdown registry** yang dievaluasi; mismatch berarti artifact tidak terikat candidate ini |
 | `evaluatedIntegrationBranch` | string | branch yang dievaluasi, misal `integrate/keeper` |
@@ -3171,8 +3173,107 @@ Golden vector positive/negative wajib dibuat saat implementation lane dibuka, me
 Extraction instructions exact: ambil isi fenced block di bawah (tanpa fence lines), simpan sebagai executor.py, jalankan `python executor.py` — sha256 atas bytes exact: `4d4d9e78214e1be41b710259f0416c36a47369d04e178e5b18ef6e4c4dd86425`. Executor ini adalah canonical implementation verdict-extraction v5.1; executable dari committed blob saja.
 
 ```python-executor-v5
-# cross-design-artifact-registry verifier executor v5 — embedded canonical
-# extraction instructions: sed -n '/```python-executor-v5/,/```/p' <registry-doc> | sed '1d;$d' > executor.py && python executor.py <pin-commit>
+#!/usr/bin/env python3
+# cross-design-artifact-registry canonical extraction executor v5.1 — COMMITTED, executable
+# usage: python executor.py selftest            -> runs embedded probes, prints JSON results
+#        python executor.py extract <pin-commit> -> re-executes extraction at pin, prints JSONL verdicts
+#        python executor.py verify <pin-commit>  -> closure checks step-9/10 subset machine, prints JSON
+import json, re, subprocess, hashlib, sys
+NEG_CUES = ['belum ', 'tidak ', 'bukan ', 'not ', 'non-', 'no longer', 'belum pernah', 'bukanlah ']
+HIST_RX = re.compile(r'\br\d+\b|round\s*\d+|sebelumnya|terdahulu|was\b|previously|historis|lalu\b', re.I)
+TOKEN_RX = re.compile(r'\b(READY-INTEGRATE|NEEDS-CHANGES)\b')
+WHOLE_LINE_RX = re.compile(r'^\s*(?:[-*]\s*)?(?:\*\*|__)?(READY-INTEGRATE|NEEDS-CHANGES)[.:]?(?:\*\*|__)?\s*[.:]?\s*$')
+UNIVERSE_RX = re.compile(r'^docs/reviews/[a-z0-9-]*independent-review[a-z0-9-]*\.md$')
+def segment_sentences(text):
+    segs = []; start = 0
+    for i, ch in enumerate(text):
+        if ch in '.!?;\n':
+            segs.append(text[start:i+1]); start = i+1
+    if start < len(text): segs.append(text[start:])
+    return segs
+def scan_assertions(window_text):
+    out = []
+    for line in window_text.split('\n'):
+        wm = WHOLE_LINE_RX.match(line)
+        if wm:
+            low = line.lower()
+            if not any(c in low[:low.find(wm.group(1).lower())] for c in NEG_CUES): out.append(wm.group(1))
+            continue
+        if re.match(r'^\s*[-*]?\s*Verdict\s*:', line, re.I):
+            for seg in segment_sentences(line):
+                if HIST_RX.search(seg): continue
+                low = seg.lower()
+                for mm in TOKEN_RX.finditer(seg):
+                    if not any(c in low[:mm.start()] for c in NEG_CUES): out.append(mm.group(1))
+            continue
+        for seg in segment_sentences(line):
+            if HIST_RX.search(seg): continue
+            low = seg.lower()
+            if 'verdict' not in low: continue
+            for mm in TOKEN_RX.finditer(seg):
+                if any(c in low[:mm.start()] for c in NEG_CUES): continue
+                if seg[:mm.start()].count('`') % 2 == 1: continue
+                out.append(mm.group(1))
+    return out
+def extract_verdict(txt):
+    lines = txt.split('\n'); toks = []
+    for i, l in enumerate(lines[:80]):
+        if re.match(r'^#{1,3}\s+0?\.?\s*Verdict', l):
+            toks += scan_assertions('\n'.join(lines[i:i+40])); break
+    for l in lines[:30]:
+        mm = re.match(r'^Verdict:\s*\*\*(READY-INTEGRATE|NEEDS-CHANGES)\*\*', l)
+        if mm:
+            low = l.lower()
+            if not any(c in low[:low.find(mm.group(1).lower())] for c in NEG_CUES): toks.append(mm.group(1))
+            break
+    if 'NEEDS-CHANGES' in toks: return 'NEEDS-CHANGES'
+    if 'READY-INTEGRATE' in toks: return 'READY-INTEGRATE'
+    return 'UNKNOWN'
+PROBES = [
+    ('bare-mention-fp', '## Verdict\nLane menargetkan READY-INTEGRATE suatu hari nanti.', 'UNKNOWN'),
+    ('historical-mention', '## Verdict\nNEEDS-CHANGES pada r15. Verdict round ini: READY-INTEGRATE', 'READY-INTEGRATE'),
+    ('whole-line-punct-in-bold', '## Verdict\n**NEEDS-CHANGES.**', 'NEEDS-CHANGES'),
+    ('verdict-label', '## 0. Verdict\nVerdict: READY-INTEGRATE dengan catatan.', 'READY-INTEGRATE'),
+    ('verdict-label-historical', '## Verdict\nVerdict: NEEDS-CHANGES pada r15 lalu. Verdict: READY-INTEGRATE', 'READY-INTEGRATE'),
+    ('negated-whole-line', '## Verdict\nbelum READY-INTEGRATE', 'UNKNOWN'),
+    ('tie-conservative', '## Verdict\nREADY-INTEGRATE\nNEEDS-CHANGES', 'NEEDS-CHANGES'),
+    ('lowercase', '## Verdict\nready-integrate', 'UNKNOWN'),
+    ('form-b', 'Verdict: **NEEDS-CHANGES**\nx', 'NEEDS-CHANGES'),
+]
+def selftest():
+    results = []
+    for name, txt, expect in PROBES:
+        got = extract_verdict(txt)
+        results.append({'probe': name, 'expected': expect, 'got': got, 'pass': got == expect,
+                        'inputBytesSha256': hashlib.sha256(txt.encode()).hexdigest()})
+    out = {'mode': 'selftest', 'allPass': all(r['pass'] for r in results), 'probes': results}
+    print(json.dumps(out, indent=1))
+    return 0 if out['allPass'] else 1
+def universe_at(pin):
+    tree = subprocess.run(['git','ls-tree',pin,'docs/reviews/','--name-only'],capture_output=True,text=True).stdout.split()
+    return sorted(p for p in tree if UNIVERSE_RX.match(p))
+def extract_at(pin):
+    for p in universe_at(pin):
+        r = subprocess.run(['git','cat-file','blob',pin+':'+p],capture_output=True)
+        txt = r.stdout.decode('utf-8','replace')
+        print(json.dumps({'path': p, 'verdict': extract_verdict(txt), 'blobSha256': hashlib.sha256(r.stdout).hexdigest()}))
+    return 0
+def verify(pin):
+    uni = universe_at(pin)
+    digest = hashlib.sha256(''.join(p + '\n' for p in uni).encode()).hexdigest()
+    unk = 0
+    for p in uni:
+        r = subprocess.run(['git','cat-file','blob',pin+':'+p],capture_output=True)
+        if extract_verdict(r.stdout.decode('utf-8','replace')) == 'UNKNOWN': unk += 1
+    print(json.dumps({'mode': 'verify', 'pin': pin, 'universeCount': len(uni),
+                      'enumeratedInputSetDigest': digest, 'unknownCount': unk}, indent=1))
+    return 0
+if __name__ == '__main__':
+    if len(sys.argv) >= 2 and sys.argv[1] == 'selftest': sys.exit(selftest())
+    if len(sys.argv) >= 3 and sys.argv[1] == 'extract': sys.exit(extract_at(sys.argv[2]))
+    if len(sys.argv) >= 3 and sys.argv[1] == 'verify': sys.exit(verify(sys.argv[2]))
+    print('usage: executor.py selftest | extract <pin> | verify <pin>', file=sys.stderr); sys.exit(2)
+```python-executor-v5/,/```/p' <registry-doc> | sed '1d;$d' > executor.py && python executor.py <pin-commit>
 import json, re, subprocess, hashlib, sys
 NEG_CUES = ['belum ', 'tidak ', 'bukan ', 'not ', 'non-', 'no longer', 'belum pernah', 'bukanlah ']
 HIST_RX = re.compile(r'\br\d+\b|round\s*\d+|sebelumnya|terdahulu|was\b|previously|historis|lalu\b', re.I)

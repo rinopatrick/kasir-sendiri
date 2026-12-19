@@ -44,7 +44,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "a44538ec37af47136b44f70c9a84059904905186",
+    "integrationCommit": "e27fd774ede07e7d1f3e26bdfa30d04af42830e1",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes",
     "refreshNote": "r14 refresh: pin advanced mengikuti keeper tip ke 79c679587e755d095a894edfd786810f8cd2d48c dengan loop gate atomic re-read at execution; seluruh digest recomputed byte-exact. refreshNote wajib merujuk integrationCommit current pada field yang sama setiap refresh (rule dari r12)."
@@ -498,11 +498,11 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/artifact-cas-retention-contract-2026-12.md",
-          "blobSha256": "02ed6a26a523fcad5cfe1fed25b3ea6a1f27b7f4b82e133da21cd0f893af4576"
+          "blobSha256": "d9ee922fc25e593c06e635879a86e14e6d5c1461d698a2e93ef9ec6981b46884"
         },
         {
           "path": "docs/reviews/artifact-cas-retention-r1-2026-12.md",
-          "blobSha256": "cb06c536031815069d8d216c14175198f293553ac9cc019dabb0618c82eb27bc"
+          "blobSha256": "411672df421fcee5a0033b02312045d5b26bd3ced4a8f375c387a3883abea599"
         }
       ]
     },
@@ -606,7 +606,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         },
         {
           "path": "lane-prompts/post-migration/26-artifact-cas-retention.md",
-          "blobSha256": "b159ecf1cd77b7637acbe4d88a5df954095672abeb6d8102f5ff5054cdb4a5d5"
+          "blobSha256": "c69439f77f49163cdb6c670f354ce2106df3119b5c09545f56418a8fb161b95f"
         },
         {
           "path": "lane-prompts/post-migration/27-partition-registry-spec.md",
@@ -1944,9 +1944,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "postPinObservations": {
     "role": "informational-only-non-normative",
-    "note": "post-pin observations pada pin a44538ec37af47136b44f70c9a84059904905186 per pointInTimeSemanticsContract: seluruh moving lanes tetap fail-closed sesuai rowsPostureAtPin machine object; tidak ada fake-normalize. Note ini sengaja ringkas dan non-faktual-per-round agar tidak pernah kontradiksi dengan structured states dalam satu observation object — fakta per-round hanya hidup di movingLaneStates machine-generated.",
+    "note": "post-pin observations pada pin e27fd774ede07e7d1f3e26bdfa30d04af42830e1 per pointInTimeSemanticsContract: seluruh moving lanes tetap fail-closed sesuai rowsPostureAtPin machine object; tidak ada fake-normalize. Note ini sengaja ringkas dan non-faktual-per-round agar tidak pernah kontradiksi dengan structured states dalam satu observation object — fakta per-round hanya hidup di movingLaneStates machine-generated.",
     "documents": [],
-    "observationAt": "a44538ec37af47136b44f70c9a84059904905186",
+    "observationAt": "e27fd774ede07e7d1f3e26bdfa30d04af42830e1",
     "movingLaneStatesRef": "movingLaneStates machine object adalah satu-satunya authority untuk moving-lane states; prose list withdrawn sejak moving-lane-states.v2"
   },
   "dependencyManifestDigestSemantics": {
@@ -2366,7 +2366,7 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 
 ### 0B.7 Validation order machine
 
-Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules; (8) mengevaluasi family effects terhadap trigger enum section 0A; (9) **completeness machine check machine-closed** — validator wajib: (a) enumerate universe exactly per completenessModel.universe.enumerationAlgorithm at artifact-pinned integrationCommit (bukan keeper tip saat evaluasi — pin-vs-evaluated semantics exact); (b) recompute enumeratedInputSetDigest per algorithm dan byte-compare terhadap completenessModel.enumeratedInputSetDigest.value — mismatch = artifact invalid failureReason `completeness-violation: enumerated-input-set-digest-mismatch`; (c) verify setiap universe member ada sebagai dependencyManifest entry — omission = invalid failureReason `completeness-violation: enumerated-universe-member-absent-from-manifest: <path>`; (d) verify tidak ada extraneous lane-review entry — violation failureReason `completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>`; golden vectors NV-COMP-1/NV-COMP-2 wajib FAIL dengan reason exact. (10) **state-manifest consistency executable** — execute movingLaneStates.consistencyRule persis (enumeration byte-compare, manifest presence, no-false-unintegrated-claims) dengan failureReasons exact; NV-STATE-1 wajib FAIL. Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity. Counterexample proof test (lane-authored, machine-executed, round-14): pre-fix validation order (steps 1-8 tanpa completeness): artifact dengan omission docs/reviews/ws03-r11-independent-review-2026-12.md TETAP VALID melewati seluruh 8 steps — omission invisible ||| post-fix step-9 completeness check: artifact yang sama FAIL — failureReason exact: "completeness-violation: integrated-review-at-pin-absent-from-manifest: docs/reviews/ws03-r11-independent-review-2026-12.md"
+Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules; (8) mengevaluasi family effects terhadap trigger enum section 0A; (9) **completeness machine check machine-closed** — validator wajib: (a) enumerate universe exactly per completenessModel.universe.enumerationAlgorithm at artifact-pinned integrationCommit (bukan keeper tip saat evaluasi — pin-vs-evaluated semantics exact); (b) recompute enumeratedInputSetDigest per algorithm dan byte-compare terhadap completenessModel.enumeratedInputSetDigest.value — mismatch = artifact invalid failureReason `completeness-violation: enumerated-input-set-digest-mismatch`; (c) verify setiap universe member ada sebagai dependencyManifest entry — omission = invalid failureReason `completeness-violation: enumerated-universe-member-absent-from-manifest: <path>`; (d) verify tidak ada extraneous lane-review entry — violation failureReason `completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>`; golden vectors NV-COMP-1/NV-COMP-2 wajib FAIL dengan reason exact. Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity. Counterexample proof test (lane-authored, machine-executed, round-14): pre-fix validation order (steps 1-8 tanpa completeness): artifact dengan omission docs/reviews/ws03-r11-independent-review-2026-12.md TETAP VALID melewati seluruh 8 steps — omission invisible ||| post-fix step-9 completeness check: artifact yang sama FAIL — failureReason exact: "completeness-violation: integrated-review-at-pin-absent-from-manifest: docs/reviews/ws03-r11-independent-review-2026-12.md"
 
 ### 0B.8 Golden vectors
 

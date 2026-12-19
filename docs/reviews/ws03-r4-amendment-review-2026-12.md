@@ -1,7 +1,7 @@
-# Review/self-audit amendment candidate koreksi R13 — 2026-12
+# Review/self-audit amendment candidate koreksi R14 — 2026-12
 
 Tanggal: 2026-12
-Status: **self-review lane koreksi R13; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
+Status: **self-review lane koreksi R14; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
 
 Dokumen ini menilai dua artifact candidate yang ditulis lane yang sama:
 
@@ -234,3 +234,8 @@ Pengakuan explicit: addendum R20 mengklaim coherence sweep yang tidak benar-bena
 ## Addendum propagation R26
 
 Propagation koreksi registry round-26: title convention diputus **current-revision-only** (hanya koreksi current R13; historical round chain tidak dimuat); root `addedPaths` 0B.2 diedit inline menjadi required derived mirror non-authoritative atas `lagWindow.addedPaths`; `lagWindow` menjadi required-present; nested presence rejection wording withdrawn; executor implementation v5.3 fail-closed pada subprocess git invalid/unresolvable dan `evaluatedAt` missing; fixtures positive/negative plus transcript exact committed di `docs/ops/ws03-r26-verify-registry-fixtures/` dan `docs/ops/ws03-r26-verify-registry-transcript.json`; scan evidence command/count-unit/exemptions/output committed di `docs/ops/ws03-r26-propagation-scan.py`, `docs/ops/ws03-r26-propagation-scan-output.json`, dan `docs/ops/ws03-r26-propagation-scan-evidence.json`. Companion tidak mengklaim independent verification atas substansi; review authoritative = independent review canonical di keeper. Lane 28 tetap hard-blocked; bukan production GO.
+
+
+## Addendum propagation R27
+
+Propagation koreksi registry round-27: machine revision current kini **r14** superseding r13 karena amendment validation-rule round-26 substantive per `revisionPolicy` machine-explicit; title/status companion memakai current revision r14, sedangkan literal r13 dalam addendum lama adalah round-scoped history dan tidak ditulis ulang. Canonical executor implementation v5.4 mengeksekusi positive-control schema/golden-vector closure end-to-end (root schema, entries/canonical digest, familyEffects, decision/witness rules, completeness/state-manifest consistency, lagWindow, root mirror); fixture RL-N1..RL-N4 wajib FAIL nonzero. Transcript verify-registry diregenerasi sebagai v2 dengan explicit LF byte output plus per-stream byte count/sha256. Positive control tetap frozen round-25 subject r13 sebagai external historical subject machine-documented; ia bukan validation claim atas current r14 bytes. Companion tidak mengklaim independent verification atas substansi; review authoritative = independent review canonical di keeper. Lane 28 tetap hard-blocked; bukan production GO.

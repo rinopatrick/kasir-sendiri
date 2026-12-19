@@ -1,87 +1,103 @@
 {
-  "evidenceVersion": "ws03-propagation-scan-evidence.v1",
+  "evidenceVersion": "ws03-propagation-scan-evidence.v2",
   "commandExact": "python docs/ops/ws03-r26-propagation-scan.py",
-  "captureCommandExact": "python docs/ops/ws03-r26-propagation-scan.py > docs/ops/ws03-r26-propagation-scan-output.json",
+  "captureCommandExact": "python docs/ops/ws03-r26-propagation-scan.py (subprocess capture_output raw bytes; stdout bytes written to docs/ops/ws03-r26-propagation-scan-output.json)",
   "cwd": "repository worktree root x/plan-ws03-reconciliation-r5",
+  "capture": {
+    "mode": "subprocess.run capture_output=True raw bytes",
+    "newlineConvention": "scan script writes explicit LF bytes via sys.stdout.buffer; no newline normalization applied",
+    "normalizationApplied": false,
+    "platform": "win32",
+    "pythonVersion": "3.14.2",
+    "perStreamDigestAlgorithm": "sha256 over exact raw captured stream bytes"
+  },
   "exit": 0,
   "stderr": "",
+  "stderrBytes": 0,
+  "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdoutBytes": 4888,
+  "stdoutSha256": "9824b39b6a179bfb43e5ffcbb58172f3463f52cb6e5f9a98117b8c8e61ce9fd4",
+  "stdoutCrlfCount": 0,
+  "stderrCrlfCount": 0,
   "script": {
     "path": "docs/ops/ws03-r26-propagation-scan.py",
-    "bytes": 3946,
-    "sha256": "e5ec779eaaf8e66056862599813b227b979da2fb42b7a11a94d4640c5121274f"
+    "bytes": 4063,
+    "sha256": "d664a3a7f63c2d071a34eeb855c5e730baa643e0099f60a40630fb705ac655a7"
   },
   "outputArtifact": {
     "path": "docs/ops/ws03-r26-propagation-scan-output.json",
-    "bytes": 4567,
-    "sha256": "5032042b52c0bbe54c730c041c4d9915c4cb157222a6cd6a3a3bb7dcb9dc944a"
+    "bytes": 4888,
+    "sha256": "9824b39b6a179bfb43e5ffcbb58172f3463f52cb6e5f9a98117b8c8e61ce9fd4"
   },
-  "outputDigest": "5032042b52c0bbe54c730c041c4d9915c4cb157222a6cd6a3a3bb7dcb9dc944a",
-  "regex": "not used \u2014 all patterns are exact literal strings; forbidden literals are scanned with str.count",
+  "outputDigest": "9824b39b6a179bfb43e5ffcbb58172f3463f52cb6e5f9a98117b8c8e61ce9fd4",
+  "regex": "not used — all patterns are exact literal strings; forbidden literals are scanned with str.count",
   "countUnit": "non-overlapping exact UTF-8 string occurrences per decoded file; title check is byte-exact first line equality after UTF-8 decode",
   "exemptions": [
-    "historical round labels R4..R12 in addenda/ledger prose are allowed; this scan does not count generic round labels",
+    "historical round labels R4..R13 in addenda/ledger prose are allowed; this scan does not count generic round labels",
     "no exemption permits the exact false claim, stale transcript phrase, stale CLI shape, stale executor digest, presence-rejection wording, or misal r11 literal"
   ],
   "inputFiles": [
     {
       "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
-      "bytes": 293791,
-      "sha256": "92dc963a8ff47c4483550f838dc294e42d2435c63e8712a1ab98bb95c99f24a9"
+      "bytes": 325249,
+      "sha256": "ea4e53169064c705013415ea75b30b618e94e753fa1d1bd161e7d6e174187952"
     },
     {
       "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
-      "bytes": 71932,
-      "sha256": "23ba58a888bd1791860144a43d6fff263cdcbaebf4c32ab199bf35ed13bf16c9"
+      "bytes": 73045,
+      "sha256": "ef123494de085d818930cf21f92f4842847368a5044b933318665cc70254c76f"
     },
     {
       "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
-      "bytes": 37880,
-      "sha256": "79276fe23c549cbeecb68c67397fd6bb912bc3e3c788ef992fb63b4b47613854"
+      "bytes": 38993,
+      "sha256": "1a751bed248efb7e9478b28f7d6894b7c857afe9b0932c939e7c76fcfe17d41b"
     }
   ],
   "allPass": true,
   "perFileResults": [
     {
       "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
-      "bytes": 293791,
-      "sha256": "92dc963a8ff47c4483550f838dc294e42d2435c63e8712a1ab98bb95c99f24a9",
+      "bytes": 325249,
+      "sha256": "ea4e53169064c705013415ea75b30b618e94e753fa1d1bd161e7d6e174187952",
       "titlePass": true,
       "forbiddenPass": true,
       "requiredPass": true,
       "pass": true,
       "nonzeroForbiddenCounts": {},
       "requiredCounts": {
-        "0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd": 6,
+        "586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b": 6,
         "evaluatedAt-missing": 1,
-        "schema-violation: root-addedPaths-binding-mismatch": 5,
+        "schema-violation: root-addedPaths-binding-mismatch": 6,
         "authority-ref: revalidationRootSchemaExtension.truthTable2x2": 4,
         "exactlyOneValidCombination": 2
       }
     },
     {
       "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
-      "bytes": 71932,
-      "sha256": "23ba58a888bd1791860144a43d6fff263cdcbaebf4c32ab199bf35ed13bf16c9",
+      "bytes": 73045,
+      "sha256": "ef123494de085d818930cf21f92f4842847368a5044b933318665cc70254c76f",
       "titlePass": true,
       "forbiddenPass": true,
       "requiredPass": true,
       "pass": true,
       "nonzeroForbiddenCounts": {},
       "requiredCounts": {
-        "## Addendum propagation R26": 1
+        "## Addendum propagation R26": 1,
+        "## Addendum propagation R27": 1
       }
     },
     {
       "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
-      "bytes": 37880,
-      "sha256": "79276fe23c549cbeecb68c67397fd6bb912bc3e3c788ef992fb63b4b47613854",
+      "bytes": 38993,
+      "sha256": "1a751bed248efb7e9478b28f7d6894b7c857afe9b0932c939e7c76fcfe17d41b",
       "titlePass": true,
       "forbiddenPass": true,
       "requiredPass": true,
       "pass": true,
       "nonzeroForbiddenCounts": {},
       "requiredCounts": {
-        "## Addendum propagation R26": 1
+        "## Addendum propagation R26": 1,
+        "## Addendum propagation R27": 1
       }
     }
   ]

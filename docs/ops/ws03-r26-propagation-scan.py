@@ -9,9 +9,9 @@ TARGETS = [
     'docs/reviews/ws03-r4-amendment-review-2026-12.md',
 ]
 EXPECTED_TITLES = {
-    'docs/ops/cross-design-artifact-registry-v1-2026-12.md': '# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R13',
-    'docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md': '# Rekonsiliasi lintas-desain WS-03 — koreksi R13',
-    'docs/reviews/ws03-r4-amendment-review-2026-12.md': '# Review/self-audit amendment candidate koreksi R13 — 2026-12',
+    'docs/ops/cross-design-artifact-registry-v1-2026-12.md': '# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R14',
+    'docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md': '# Rekonsiliasi lintas-desain WS-03 — koreksi R14',
+    'docs/reviews/ws03-r4-amendment-review-2026-12.md': '# Review/self-audit amendment candidate koreksi R14 — 2026-12',
 }
 FORBIDDEN = [
     'misal r11',
@@ -25,15 +25,19 @@ FORBIDDEN = [
     '<pin> <regpath>',
     'grammarVersion": "v5.2"',
     '20348e82519ea56a5b828cd03335be69589d07f3b7904257bf1064e3c1394883',
+    '0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd',
 ]
 REQUIRED_REGISTRY = [
-    '0c24a5ee09acfd3a78dba2f95fd91ddd3c6c22979bf611893824c6c9031062cd',
+    '586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b',
     'evaluatedAt-missing',
     'schema-violation: root-addedPaths-binding-mismatch',
     'authority-ref: revalidationRootSchemaExtension.truthTable2x2',
     'exactlyOneValidCombination',
 ]
-REQUIRED_COMPANION = '## Addendum propagation R26'
+REQUIRED_COMPANIONS = [
+    '## Addendum propagation R26',
+    '## Addendum propagation R27',
+]
 
 def meta(path):
     b = Path(path).read_bytes()
@@ -52,8 +56,8 @@ def main():
             required_counts = {s: text.count(s) for s in REQUIRED_REGISTRY}
             required_ok = all(v > 0 for v in required_counts.values())
         else:
-            required_counts = {REQUIRED_COMPANION: text.count(REQUIRED_COMPANION)}
-            required_ok = required_counts[REQUIRED_COMPANION] == 1
+            required_counts = {s: text.count(s) for s in REQUIRED_COMPANIONS}
+            required_ok = all(v == 1 for v in required_counts.values())
         title_ok = first == EXPECTED_TITLES[path]
         forbidden_ok = all(v == 0 for v in forbidden_counts.values())
         passed = title_ok and forbidden_ok and required_ok
@@ -72,11 +76,11 @@ def main():
             'pass': passed,
         })
     out = {
-        'scanVersion': 'ws03-propagation-scan.v1',
+        'scanVersion': 'ws03-propagation-scan.v2',
         'countUnit': 'non-overlapping exact UTF-8 string occurrences per decoded file; title check is byte-exact first line equality after UTF-8 decode',
         'regex': 'not used — all patterns are exact literal strings; forbidden literals are scanned with str.count',
         'exemptions': [
-            'historical round labels R4..R12 in addenda/ledger prose are allowed; this scan does not count generic round labels',
+            'historical round labels R4..R13 in addenda/ledger prose are allowed; this scan does not count generic round labels',
             'no exemption permits the exact false claim, stale transcript phrase, stale CLI shape, stale executor digest, presence-rejection wording, or misal r11 literal'
         ],
         'inputs': [meta(p) for p in TARGETS],

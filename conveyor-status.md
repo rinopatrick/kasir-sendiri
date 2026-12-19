@@ -841,3 +841,15 @@ Trust round-11 di `e5fe432`: key-copy closed shape FIXED terverifikasi; residual
 ## 2026-12-19T01:36:13Z — CAS r5 review terintegrasi; fanout r6/r13/r9-review; watcher model gratis mati
 
 Review independen CAS round-5 (`72820ca`, NEEDS-CHANGES, 3 blocker R5-B1..B3 + 6 langkah correction order) terintegrasi sebagai evidence; verify PASS (VERIFY_RC=0, 46s). Dispatched: (1) CAS round-6 correction ke `mcp:72d2b952` dari `14019bc` mengikuti correction order exact; (2) trust round-13 SANGAT FOKUS baseline bundle cross-linked saja ke `mcp:8ed5fa0b` dari `ee857ca` (target nol placeholder digest, per-ND/exhaustive/key-copy matrix di-defer honest); (3) R4 round-9 independent review thread BARU `mcp:b893feb5-22c3-4dd0-9c7a-73941e7b0e12` branch `x/review-ws03-r9-independent` — doktrin at-pin, evaluasi closure R6-01..06 + micro items terhadap tip `c493ce9` pin `7f7e1c8`. R4 round-9 micro selesai: pin MATCH keeper tip saat kedua commit, 65/65 digest byte-exact. Trust round-12 selesai di `ee857ca`: coverage closure object-wrapper fixed, key-copy nullability/row contradiction fixed, mutation digest isolation fixed — baseline bundle masih terbuka (root blocker 4 round). WS-04 round-6 review masih running (`mcp:c1572e93`). Watcher subagent lokal mati kena free-model rate limit — monitoring manual via t3 thread show + git branch tips sampai reset. Lane tetap berjalan di conveyor (SWE-2.1 Max).
+
+---
+
+## 2026-12-19T02:36:46Z — OWNER DECISIONS merge-to-main (Patrick, explicit): 1b 2a 3a
+
+Dijawab langsung oleh owner atas tiga pertanyaan gate dari audit `docs/reviews/public-push-readiness-r1-2026-12.md` section 7/8:
+
+1. **1b — path lokal disanitasi.** Absolute local paths tidak diterima apa adanya; sanitasi dilakukan. Cleanup commit `8cac673` menetralkan 5 hit di 4 file menjadi placeholder bermakna (`<t3-worktree>/`, `<office-repo>/`, `<local-temp>/`). Host fingerprint: nol ditemukan.
+2. **2a — artifact size diterima.** ~10 MiB evidence binary (fixture-only, aggregate-only, sudah diaudit bersih) diterima masuk repo canonical public. Tidak dipisah ke artifact storage.
+3. **3a — merge sekarang dengan draft non-authoritative.** Kontrak in-flux (trust custody, CAS, WS-04 rehearsal, R4 registry) boleh masuk `main` dalam keadaan remediation aktif SELAMA tetap berlabel eksplisit non-authoritative/bukan production GO — conveyor remediation berlanjut setelah merge. WS-01 streaming dan owner surface sudah READY-INTEGRATE/terintegrasi. Labeling eksplisit sudah ada di tiap dokumen kontrak (dinyatakan audit + diverifikasi berulang lane review).
+
+Hygiene cleanup: 23 trailing whitespace di-strip exact-line dari 7 file (B1 closed), diffcheck full range harus exit 0 pada candidate. Owner decision ini bukan production GO, bukan implementation authorization, dan tidak mengubah freeze implementation. Gate mechanical + fresh full verify exact candidate wajib PASS sebelum fast-forward.

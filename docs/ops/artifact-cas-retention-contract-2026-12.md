@@ -3212,7 +3212,20 @@ Hold state closed enum v1 adalah satu-satunya machine vocabulary: `HOLD_NONE`, `
 | `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` missing/corrupt/unknown | `HOLD_ACTIVE` | conservative state-memory recovery; incident evidence; destruction blocked |
 | `HOLD_RELEASED` | new valid placement | `HOLD_ACTIVE` | new placement event; release lama tidak dipakai |
 
-Lifecycle validation vectors wajib: `LH-EQUALITY-001` pada `now == holdReviewDeadlineUtc` tetap `HOLD_ACTIVE`; `LH-EARLY-RENEW-001` renewal valid sebelum deadline tetap `HOLD_ACTIVE` dengan deadline baru; `LH-LATE-RENEW-001` renewal setelah overdue tetap mempertahankan immutable overdue evidence; `LH-BAD-RENEW-001` deadline baru <= deadline lama invalid dan tidak mengubah state; destruction pada semua renewal invalid/unknown tetap blocked.
+Legal-hold lifecycle R6 exact ordering guards: renewal event valid hanya bila authority/scope/content/digest valid, `newDeadlineUtc > currentDeadlineUtc`, renewal commit timestamp exact, dan evidence committed atomically before state effect. Early renewal requires `renewalCommitUtc <= currentDeadlineUtc`; late renewal requires prior state `REVIEW_OVERDUE` and keeps overdue interval immutable. Renewal commit exactly at deadline is on-time/equality-valid. Scan unknown/failure/fork adalah **separate non-state scan machine** yang menggate destruction/release effects, bukan hold state tambahan: scan states `SCAN_NOT_RUN/SCAN_COMPLETE/SCAN_UNKNOWN/SCAN_FAILED/SCAN_FORKED`; only `SCAN_COMPLETE` dengan residual digest valid permits destruction evaluation; semua lain fail-closed tanpa mengubah hold state.
+
+Concrete lifecycle vectors:
+| vector | concrete input ordering | expected exact |
+|---|---|---|
+| `LH-EQUALITY-001` | state `HOLD_ACTIVE`, `now==deadline`, no renewal/release | tetap `HOLD_ACTIVE`; scan/destruction blocked |
+| `LH-EARLY-RENEW-001` | renewal commit `deadline-1us`, new deadline `deadline+1day` | tetap `HOLD_ACTIVE`; deadline updated; prior evidence immutable |
+| `LH-ONTIME-RENEW-001` | renewal commit `deadline` exact, new deadline valid | tetap `HOLD_ACTIVE`; equality treated on-time |
+| `LH-LATE-RENEW-001` | state `REVIEW_OVERDUE`, renewal commit `deadline+1us`, new deadline valid | `HOLD_ACTIVE`; overdue interval immutable |
+| `LH-BAD-RENEW-001` | new deadline <= current deadline | renewal invalid; state unchanged; destruction blocked |
+| `LH-SCAN-UNKNOWN-001` | hold otherwise releasable, scan state `SCAN_UNKNOWN` | destruction blocked; hold state unchanged |
+| `LH-SCAN-FORK-001` | scan state `SCAN_FORKED` | destruction blocked; incident evidence required |
+
+Vector objects harus menyimpan timestamps decimal strings, proof refs, scan state enum, expected state, expected error token. Unknown ordering/timestamp inversion membuat vector invalid, bukan pass.
 
 `holdCheck` outcome enum v1: `NONE_ACTIVE`, `RELEASED_VALID`, `BLOCKED_ACTIVE`, `BLOCKED_REVIEW_OVERDUE`, `SCAN_UNKNOWN`, `SCAN_FAILED`, `HOLD_REGISTRY_FORKED`, `RELEASE_INVALID`. Unknown/failed/forked/invalid semuanya fail-closed. Tidak ada outcome prose lain dan tidak ada lowercase compatibility value pada machine output.
 

@@ -258,7 +258,7 @@ trustCasBindingIndex = {
   inventoryCoverage:"COMPLETE_FOR_SCOPE"|"UNEVALUATED",
   sourceBindingRefs:array<objectRef,0,256>,
   entries:array<indexEntry,0,256>,
-  conflicts:array<indexConflict,0,256>
+  conflicts:array<indexConflict,0,2048>
 }
 
 indexEntry = {
@@ -290,12 +290,13 @@ Validator wajib re-derive `entries`/`conflicts` dari validated bindings dan memb
 
 1. Untuk setiap binding valid, bentuk candidate pair `(rootKind, trustRoot.digest, storageObject.digest, sha256(binding canonical bytes))`.
 2. Exact duplicate candidate pairs (semantic tuple `(rootKind,trustRootDigest,storageObjectDigest,storedByteSize,strippedCanonicalByteSize,scope)` identical antar dua binding byte-distinct) dedupe menjadi exactly one entry. Representative deterministic exact: entry `bindingSha256` adalah **lexicographically-smallest** hex digest di antara partisipan duplicate (ascending byte order atas lowercase hex string). Dua validator tidak dapat berbeda digest karena ordering total atas hex strings.
-3. Conflict detection total:
-   - `NAMESPACE_COLLISION`: digest yang sama muncul sebagai `trustRoot.digest` pada satu candidate dan sebagai `storageObject.digest` pada candidate lain, atau equality dalam satu candidate yang sama.
-   - `TRUST_DIGEST_AMBIGUOUS`: dua atau lebih candidates distinct berbagi `trustRoot.digest` tetapi berbeda `storageObject.digest`/byte-size/scope/rootKind.
-   - `STORAGE_DIGEST_AMBIGUOUS`: dua atau lebih candidates distinct berbagi `storageObject.digest` tetapi berbeda `trustRoot.digest`/byte-size/scope/rootKind.
-   - `PAIR_INCOHERENT`: candidates dengan digest pair sama tetapi byte sizes, rootKind, atau scope tidak mutually equal setelah dedupe.
-   `digest` pada conflict record adalah digest yang ambiguous/colliding; `bindingSha256s` memuat semua binding digest partisipan, sorted unique ascending. Cardinality exact harmonized schema-vs-derivation: self-collision menghasilkan exactly **1** partisipan (satu binding, satu record); semua conflict kind lain minimal 2. Self-collision **diizinkan sebagai input** dan menghasilkan conflict record — ia tidak ditolak construction-time; inilah satu-satunya semantics, tidak ada alternatif. Upper bound `256` exact dan total: `sourceBindingRefs` sendiri bounded `0,256`, sehingga fan-in tidak pernah dapat melebihi partisipan yang ada; tidak ada input sah dengan overflow outcome, dan tidak ada truncation.
+3. Conflict detection total dengan **disjoint predicates exact (round-5)** — setiap input memenuhi exactly one kind per digest; tidak ada overlap:
+   - `NAMESPACE_COLLISION` (precedence pertama, paling severe): digest yang sama muncul sebagai `trustRoot.digest` pada satu candidate dan sebagai `storageObject.digest` pada candidate lain, atau equality dalam satu candidate yang sama (self-collision). Dievaluasi sebelum semua kind lain; digest yang sudah tercatat colliding tidak dievaluasi lagi untuk kind lain.
+   - `TRUST_DIGEST_AMBIGUOUS`: dua atau lebih candidates distinct berbagi `trustRoot.digest` **dan berbeda `storageObjectDigest`** (strict digest-level ambiguity). Byte-size/scope/rootKind difference TIDAK masuk predicate ini.
+   - `STORAGE_DIGEST_AMBIGUOUS`: dua atau lebih candidates distinct berbagi `storageObject.digest` **dan berbeda `trustRootDigest`** (strict). Symmetric exclusion.
+   - `PAIR_INCOHERENT`: candidates dengan **digest pair fully equal** (trust DAN storage digest sama) tetapi `storedByteSize`/`strippedCanonicalByteSize`/rootKind/scope tidak mutually equal setelah dedupe.
+   Disjointness terbukti konstruktif: pair-equal mengexlude digest-ambiguous; digest-ambiguous mensyaratkan digest berbeda; collision precedence mengecualikan re-evaluation. ADV-002 (same pair, byteSize berbeda) memenuhi exactly `PAIR_INCOHERENT` — tidak lagi triple-match. Evaluation order wajib: `NAMESPACE_COLLISION` → `TRUST_DIGEST_AMBIGUOUS` → `STORAGE_DIGEST_AMBIGUOUS` → `PAIR_INCOHERENT`.
+   `digest` pada conflict record adalah digest yang ambiguous/colliding; `bindingSha256s` memuat semua binding digest partisipan, sorted unique ascending. **Merging rule exact**: exactly one record per pair `(conflictKind,digest)` — semua kontribusi disjoint instances pada key sama digabung sebagai participant union, tidak pernah dua record dengan key sama. Cardinality exact harmonized schema-vs-derivation: self-collision menghasilkan exactly **1** partisipan (satu binding, satu record); semua conflict kind lain minimal 2. Self-collision **diizinkan sebagai input** dan menghasilkan conflict record — ia tidak ditolak construction-time; inilah satu-satunya semantics, tidak ada alternatif. Upper bound `256` exact dan total: `sourceBindingRefs` sendiri bounded `0,256`, sehingga fan-in tidak pernah dapat melebihi partisipan yang ada; tidak ada input sah dengan overflow outcome, dan tidak ada truncation. Conflict fan-out bound exact (round-5): distinct digest values maksimal `2x256=512` (trust+storage sides) dan merging rule menjamin exactly one record per `(kind,digest)`; worst-case total records `4 kinds x 512 digests = 2048` — bound `array<indexConflict,0,2048>` dengan demikian total by construction, tidak ada input sah yang overflow, tidak ada fan-out outcome ambigu.
 4. Candidates yang berpartisipasi dalam conflict apa pun **tidak** masuk `entries` — tidak ada partial resolution atas digest conflicted.
 5. `entries` = candidates non-conflicted, sorted by `trustRootDigest` ascending lexicographic hex; uniqueness `trustRootDigest` dan `storageObjectDigest` masing-masing enforced oleh langkah 3.
 6. `conflicts` sorted by `(conflictKind,digest)` lexicographic ascending.
@@ -321,7 +322,7 @@ Dedupe key exact untuk kelas pertama adalah full semantic tuple, bukan digest pa
 Machine input exact untuk kelas fork dan inventory (round-4):
 
 - **Fork input** adalah tuple `{scopeTuple, snapshotCandidates:array<{objectRef,sha256,publicationEpoch},2,8>}` di mana dua atau lebih candidates berbagi scope+epoch dengan digest berbeda. Resolution atas scope itu menolak total dengan `XCSEAM_BINDING_INDEX_INVALID` sebelum membership evaluation apa pun; validator tidak memilih salah satu.
-- **Inventory machine input** untuk `COMPLETE_FOR_SCOPE` adalah tuple `{inventoryDocumentSha256:hex64, inventoryBytes}` digest-pinned. Scan exact: ekstrak semua references typed `kasir-sendiri.trust-cas-identity-binding.v1` pada rows 40/41/43/44 dalam scope tuple yang sama, bandingkan set equality by sha256 terhadap `sourceBindingRefs`. Satu missing atau extra => snapshot invalid.
+- **Inventory machine input** untuk `COMPLETE_FOR_SCOPE` adalah tuple `{inventoryDocumentSha256:hex64, inventoryBytes}` digest-pinned atas blob bytes exact. Scan machine grammar exact: line-oriented atas raw bytes; row inventory adalah line matching `^\| (40|41|43|44) \|` (first cell exactly row number, markdown table row); dalam matched lines, extracted binding refs adalah setiap occurrence exact pattern `kasir-sendiri.trust-cas-identity-binding.v1` yang diikuti digest reference hex64 lowercase. Hasil scan = set unique hex64 refs per scope. Bandingkan set equality exact terhadap `sourceBindingRefs` sha256s; satu missing atau extra => snapshot invalid `XCSEAM_BINDING_INDEX_INVALID`. Rows yang hanya memuat prose reference tanpa machine typed refs menghasilkan extracted set kosong — COMPLETE claim terhadap inventory semacam itu invalid kecuali `sourceBindingRefs` juga kosong; honest default tetap `UNEVALUATED`.
 
 Adversarial machine-byte fixtures exact (round-4): fixture canonical JSON `kasir-sendiri.trust-cas-binding-index-derivation-fixture.v1` di bawah mendefinisikan post-validation candidate tuples dan expected derived outcome. Validator menjalankan derivation atas `candidates` dan harus mereproduce `expected` bit-exact; fixture digest dihitung atas canonical bytes re-canonicalized. Sweep test: vector pass/fail harus reproduce dari bytes, bukan prose.
 
@@ -494,7 +495,60 @@ Adversarial machine-byte fixtures exact (round-4): fixture canonical JSON `kasir
 ]
 ```
 
-Fixture `XCSEAM-IDX-ADV-006`/`007` (inventory mismatch, fork) divisualisasikan sebagai input-shape mutations atas machine input tuples di atas: validator menolak dengan `XCSEAM_BINDING_INDEX_INVALID` tanpa derivation output.
+Fixture machine bytes untuk input classes (round-5), canonical JSON `kasir-sendiri.trust-cas-binding-index-input-fixture.v1`:
+
+```json
+[
+  {
+    "exactReason": "inventory extracted ref 3333... absent from sourceBindingRefs; COMPLETE_FOR_SCOPE claim false",
+    "expectedVerdict": "XCSEAM_BINDING_INDEX_INVALID",
+    "fixtureId": "XCSEAM-IDX-ADV-006",
+    "inputClass": "INVENTORY_MISMATCH",
+    "inventoryInput": {
+      "extractedBindingRefs": [
+        "1111111111111111111111111111111111111111111111111111111111111111",
+        "2222222222222222222222222222222222222222222222222222222222222222",
+        "3333333333333333333333333333333333333333333333333333333333333333"
+      ],
+      "inventoryDocumentSha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "scopeTuple": "fixture/inst-a/inc-1/1"
+    },
+    "schema": "kasir-sendiri.trust-cas-binding-index-input-fixture.v1",
+    "sourceBindingRefs": [
+      "1111111111111111111111111111111111111111111111111111111111111111",
+      "2222222222222222222222222222222222222222222222222222222222222222"
+    ]
+  },
+  {
+    "exactReason": "same scope same epoch divergent digest; rejection total before membership evaluation",
+    "expectedVerdict": "XCSEAM_BINDING_INDEX_INVALID",
+    "fixtureId": "XCSEAM-IDX-ADV-007",
+    "forkInput": {
+      "scopeTuple": "fixture/inst-a/inc-1/1",
+      "snapshotCandidates": [
+        {
+          "objectRef": "snap-a",
+          "publicationEpoch": "7",
+          "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+        },
+        {
+          "objectRef": "snap-b",
+          "publicationEpoch": "7",
+          "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+        }
+      ]
+    },
+    "inputClass": "INDEX_FORK",
+    "schema": "kasir-sendiri.trust-cas-binding-index-input-fixture.v1"
+  }
+]
+```
+
+| vector | canonical bytes sha256 | expected verdict exact |
+|---|---|---|
+| `XCSEAM-IDX-ADV-006` | 825 bytes `edf4cee89f5d8292721b5a3e88e9b696bee9f673a82cf269057c2a870c308a47` | `XCSEAM_BINDING_INDEX_INVALID` (inventory set mismatch) |
+| `XCSEAM-IDX-ADV-007` | 595 bytes `d9322893f893faf563c5ade2e26952c1a0eef3614e2898b54db02643cce46d28` | `XCSEAM_BINDING_INDEX_INVALID` (fork rejection total) |
+
 
 #### 1.9.4 Resolution input total dan membership semantics
 

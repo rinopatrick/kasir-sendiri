@@ -1,7 +1,7 @@
-# Rekonsiliasi lintas-desain WS-03 — amendment candidate R4, koreksi R10
+# Rekonsiliasi lintas-desain WS-03 — amendment candidate R4, koreksi R11
 
 Tanggal: 2026-12
-Status: **amendment candidate koreksi R10; belum authoritative sampai owner review/ratification; bukan implementation authorization, bukan implementation readiness claim, dan bukan production GO**
+Status: **amendment candidate koreksi R11; belum authoritative sampai owner review/ratification; bukan implementation authorization, bukan implementation readiness claim, dan bukan production GO**
 
 Dokumen ini menjawab adversarial findings `ADV-01..ADV-19` dari `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` terhadap R3. Ia tidak memutuskan owner gate. Semua pilihan owner di section 15 dinyatakan exact tetapi **undecided**. Bila R4 diratifikasi, registry mesin pendampingnya adalah `docs/ops/cross-design-artifact-registry-v1-2026-12.md`; sebelum ratifikasi keduanya hanya candidate contract.
 
@@ -555,9 +555,9 @@ Aturan:
 
 R4/R5 tidak membuka implementation freeze, tidak mengubah `src/`, tidak mengubah lane prompts lama di luar Lane 28 blocked prompt yang termasuk write scope, tidak memutuskan ODG-P0-01/ODG-EM6-01/ODG-ORD-01, owner gates lama ODG-COST/RET/OPN/CASH/FRD/CLR, XG-19/XG-22/XG-25/XG-27/XG-28, owner migration authorization, schema allocation, writepath refactor scope, operational cutover, atau production GO. R5 juga tidak menyelesaikan upstream trust/CAS/WS-04/owner/WS-01 correction lanes; rows yang bergantung padanya tetap conditional/deferred fail-closed. Bila owner menolak atau mengubah salah satu module, dokumen ini tetap candidate history dan bukan authoritative contract.
 
-## Addendum koreksi R10/R11 — supersession role-model exact (2026-12)
+## Addendum koreksi R11/R11 — supersession role-model exact (2026-12)
 
-1. **Supersession artifactRole semantics.** Semantics R7 yang menyatakan artifactRole byte-exact dari matrix cell **superseded** sejak koreksi R10 (revision r9): matrix cell memuat direction/hardness/evidence annotations (HIN/HOUT/conditional/mandatory/evidence), sedangkan wire role tidak. Model machine-exact current: `artifactRole` pada `artifactRowModel.rows[]` adalah **canonical wire role** lowercase kebab-case tanpa annotations — satu-satunya validation authority untuk envelope artifact; `roleAnnotations` adalah machine-only closed-enum metadata; `matrixRoleText` adalah provenance byte-exact non-authoritative. Consumer TIDAK boleh memvalidasi wire role terhadap matrix annotated text; annotated role pada wire invalid (annotation-leakage negative test).
+1. **Supersession artifactRole semantics.** Semantics R7 yang menyatakan artifactRole byte-exact dari matrix cell **superseded** sejak koreksi R11 (revision r9): matrix cell memuat direction/hardness/evidence annotations (HIN/HOUT/conditional/mandatory/evidence), sedangkan wire role tidak. Model machine-exact current: `artifactRole` pada `artifactRowModel.rows[]` adalah **canonical wire role** lowercase kebab-case tanpa annotations — satu-satunya validation authority untuk envelope artifact; `roleAnnotations` adalah machine-only closed-enum metadata; `matrixRoleText` adalah provenance byte-exact non-authoritative. Consumer TIDAK boleh memvalidasi wire role terhadap matrix annotated text; annotated role pada wire invalid (annotation-leakage negative test).
 2. **Identity/provenance.** Seluruh current-tense identity prose disamakan machine truth pada R10; pin `bf9a3f62` R5-era historis/superseded — pin aktual selalu machine field `provenancePin`.
 3. **State machine at-pin (R11).** `blockingDependencies`/`stateEvidenceRefs`/`movingLanePostPinStatesAtRefresh` direkonsiliasi byte-consisten dengan integrated reviews at-pin; correction-input completeness rule explicit: setiap independent review terintegrasi yang mendrive correction wajib masuk dependency manifest.
 4. Addendum ini tidak mengubah posture apapun: amendment candidate tetap non-authoritative, Lane 28 hard-blocked, bukan production GO, bukan owner decision.
@@ -565,3 +565,7 @@ R4/R5 tidak membuka implementation freeze, tidak mengubah `src/`, tidak mengubah
 ## Addendum koreksi R15 — structural machine closure (2026-12)
 
 1. Revision registry machine kini r10/r11-lineage; dokumen ini companion yang diselaraskan (bukan byte-identical historical). 2. Completeness kini machine-closed: universe exact 6-lane patterns + enumeratedInputSetDigest + validation step-9/10 machine-executable dengan failureReasons exact — treadmill class (review-baru-missing) ditutup generatif, bukan tambal. 3. Moving-lane states structured machine-generated; prose per-round withdrawn; tidak ada dual authority. 4. Tetap non-authoritative, Lane 28 hard-blocked, bukan production GO.
+
+## Addendum propagation R18
+
+Propagation revisi registry machine candidate **r11** (correction round-17/18): companion document ini tetap companion koreksi R11 sesuai revisionPolicy — machine model/validation rule changes round-17/18 memerlukan coherent propagation. Companion tidak mengklaim koreksi independent atas substansi r11; review authoritative = independent review canonical di keeper.

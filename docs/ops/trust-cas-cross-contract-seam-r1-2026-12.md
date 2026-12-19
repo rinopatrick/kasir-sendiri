@@ -465,7 +465,7 @@ trustCasReplicationBinding = {
     availabilityBoundary:"availability-valid"|"content-valid-degraded"|"unavailable",
     evaluatedAtUtcMicros:decimalU64String
   },
-  copyCorrespondence:array<copyCorrespondence,0,16>,
+  copyCorrespondence:array<copyCorrespondence,0,256>,
   observationRelation:"CAS_INPUT_TO_TRUST"|"TRUST_INPUT_TO_CAS"|"INDEPENDENT_PARALLEL"
 }
 
@@ -525,6 +525,92 @@ Validation exact:
 13. CAS `BLOCKED_UPSTREAM` atau `FAIL_CLOSED` adalah non-claimable state. Verification report tidak boleh memakai evidence itu untuk outcome `pass` availability/quorum; bila trust quorum entry tetap `AVAILABLE` atau positive `DEGRADED` berdasarkan evidence itu, outcome binding `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE`.
 14. `observationRelation` ordering exact: `CAS_INPUT_TO_TRUST` requires `cas.evaluatedAtUtcMicros <= trustQuorum.evaluatedAtUtcMicros`; `TRUST_INPUT_TO_CAS` requires reverse ordering; `INDEPENDENT_PARALLEL` membuat binding hanya corroboration, bukan causal proof input. Ordering violation => `XCSEAM2_REPLICATION_TIME_ORDER_INVALID`.
 15. Binding valid tidak berarti production availability/GO. Ia hanya membuktikan bahwa dua evidence streams menunjuk artifact/quorum/copy yang sama pada scope dan waktu yang dinyatakan.
+
+#### 3.3A Row-to-evidence recomputation binding exact (XCSEAM-R1-02 round-3)
+
+`copyCorrespondence` rows adalah **derived claims, bukan evidence**. Validator wajib merecompute setiap row terhadap underlying evidence fields yang di-resolve dari `casReplicationEvidenceRef`/`trustVerificationReportRef` digest-pinned. Row fields tidak pernah dipercaya. Untuk setiap row dengan `casPresence="PRESENT"` validator merecompute dari copy entry `(replicaDomainId,copyId)` pada `copyStates[]` CAS evidence:
+
+1. `casCopyState` harus equal exact copy entry `copyState`; deviation => `XCSEAM2_REPLICATION_COPY_MISMATCH` (row fabrication).
+2. `casContentSha256` harus equal copy entry `contentSha256` byte-exact.
+3. `casPositiveCounted` harus equal recompute `casPositive(copy)` predicate atas fields actual copy entry — termasuk `staleMarker`, tiga evidence-refs arrays, dan digest equality terhadap `artifactIdentity.casStorageObjectDigest`. Row yang mengklaim `YES` atas copy yang predicate-nya false adalah fabricated positive => `XCSEAM2_REPLICATION_COPY_MISMATCH`.
+
+Symmetric untuk trust side terhadap `replicationQuorum.copies[]` entry: `trustCopyState` equality, `trustRecomputedContentDigest` equality dengan `verification.recomputedContentDigest`, `trustPositiveCounted` equality dengan recompute `trustPositive(copy)` termasuk **freshness arithmetic exact** `evaluatedAtUtcMicros - verification.verifiedAtUtcMicros <= maxVerificationAgeMicros` unsigned integer setelah decimal conversion dan **independence proof presence** `independenceProofRef` valid-typed pada copy entry actual. Validator yang tidak me-resolve underlying refs digest-pinned dan merecompute semua rows tidak menjalankan binding validation; self-consistent fabricated rows bukan evidence.
+
+Cardinality exact: CAS `copyStates` tidak mempunyai upper bound pada kontraknya; trust `copies` bounded `0,16`. Binding union max didefinisikan exact `256` distinct pairs. Bila union cardinality underlying evidence melebihi 256, binding construction impossible — outcome `XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED` fail-closed; tidak ada truncation, sampling, atau lazy validation. Valid binding strict-union tidak pernah melebihi 16 rows karena trust bound, tetapi validator wajib tetap memproses rows invalid-input hingga bound untuk diagnosis exact.
+
+Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `kasir-sendiri.trust-cas-replication-binding-fixture.v1` logical tunggal; pretty JSON human-readable, validator re-canonicalize. Fixture memuat `casEvidence`/`trustEvidence`/`copyCorrespondence` minimal-fields berbentuk schema-valid dan `expectedVerdict`; validator menjalankan full validation atas fixture dan harus memperoleh verdict exact.
+
+```json
+{
+  "casEvidence": {
+    "bytesAvailable": "2",
+    "copyStates": [
+      {
+        "copyId": "copy-1",
+        "copyState": "AVAILABLE_COPY",
+        "replicaDomainId": "offsite-a",
+        "staleMarker": "NONE"
+      },
+      {
+        "copyId": "copy-2",
+        "copyState": "AVAILABLE_COPY",
+        "replicaDomainId": "offsite-a",
+        "staleMarker": "NONE"
+      },
+      {
+        "copyId": "copy-1",
+        "copyState": "AVAILABLE_COPY",
+        "replicaDomainId": "offsite-b",
+        "staleMarker": "NONE"
+      }
+    ],
+    "requiredQuorum": "2"
+  },
+  "expectedCorrespondenceClasses": [
+    "POSITIVE_COUNTED",
+    "POSITIVE_COUNTED",
+    "POSITIVE_COUNTED"
+  ],
+  "expectedScalarDedupe": "bytesAvailable counts distinct replicaDomainId only: 3 positive copies over 2 domains => scalar 2, never 3",
+  "expectedVerdict": "VALID_STRUCTURE",
+  "fixtureId": "XCSEAM2-REP-POS-001",
+  "note": "duplicate-domain valid binding: two copies same domain positive both sides plus one other domain",
+  "schema": "kasir-sendiri.trust-cas-replication-binding-fixture.v1",
+  "trustEvidence": {
+    "copies": [
+      {
+        "copyId": "copy-1",
+        "copyState": "AVAILABLE",
+        "replicaDomain": "offsite-a",
+        "verificationResult": "pass"
+      },
+      {
+        "copyId": "copy-2",
+        "copyState": "AVAILABLE",
+        "replicaDomain": "offsite-a",
+        "verificationResult": "pass"
+      },
+      {
+        "copyId": "copy-1",
+        "copyState": "AVAILABLE",
+        "replicaDomain": "offsite-b",
+        "verificationResult": "pass"
+      }
+    ],
+    "requiredIndependentCopies": "2",
+    "verifiedIndependentCopyCount": "2"
+  }
+}
+```
+
+Canonical fixture digest dihitung validator setelah re-canonicalization; fixture negative mirror:
+
+| vector | machine mutation exact atas fixture POS-001 | expected verdict |
+|---|---|---|
+| `XCSEAM2-REP-NEG-007` | hapus copy `(offsite-a,copy-2)` dari `trustEvidence.copies` saja; rows union memuatnya dengan `trustPresence="ABSENT"`/`correspondenceClass="ONE_SIDED"` | `XCSEAM2_REPLICATION_COPY_MISMATCH` |
+| `XCSEAM2-REP-NEG-012` | row fabricated: set row `(offsite-a,copy-1)` `trustPositiveCounted="YES"` tetapi trust evidence copy `verificationResult="fail"` | `XCSEAM2_REPLICATION_COPY_MISMATCH` (recompute mismatch, row tidak dipercaya) |
+| `XCSEAM2-REP-NEG-013` | row `casPositiveCounted="YES"` atas CAS copy `staleMarker="FORKED"` | `XCSEAM2_REPLICATION_COPY_MISMATCH` |
+| `XCSEAM2-REP-NEG-014` | union cardinality 257 distinct pairs | `XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED` |
 
 ### 3.4 Destruction binding schema strict
 
@@ -609,6 +695,7 @@ Closed outcome tokens untuk evaluasi binding:
 | `XCSEAM2_REPLICATION_COVERAGE_ABSENT` | verification report tidak memiliki applicable quorum entry |
 | `XCSEAM2_UNDERLYING_EVIDENCE_INVALID` | underlying replication evidence object invalid pada kontraknya sendiri, termasuk duplicate `(replicaDomain,copyId)` pair dalam satu copy list; binding validator tidak melanjutkan correspondence evaluation |
 | `XCSEAM2_REPLICATION_COPY_MISMATCH` | copy pair/state/countability tidak bijective atau inconsistent |
+| `XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED` | union distinct copy pairs underlying evidence melebihi binding max 256; construction impossible, fail-closed tanpa truncation |
 | `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` | required quorum atau verified/available count tidak equal |
 | `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE` | CAS blocked/fail-closed evidence dipakai untuk positive trust availability claim |
 | `XCSEAM2_REPLICATION_STATE_MISMATCH` | positive aggregate state/boundary mapping rule 8 dilanggar |

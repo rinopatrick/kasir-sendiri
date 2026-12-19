@@ -94,6 +94,8 @@ Rules exact:
 
 Logical schema: `kasir-sendiri.trust-cas-identity-binding.v1`. Binding artifact adalah operational cross-contract evidence, **bukan trust anchor**, dan tidak dapat mengesahkan content/signature mismatch. Ia hanya menghubungkan dua namespace setelah semua digest direcompute dari object bytes.
 
+Grammar notation untuk semua schema pada dokumen ini: `str(n)` = UTF-8 string maksimal n chars non-empty kecuali dinyatakan lain; `array<T,min,max>` = array berisi min..max item type T; `hex64` dan `decimalU64String` mengikuti definisi exact section 3.2. Grammar adalah logical schema, bukan loose prose: setiap field terdaftar required kecuali explicitly tagged/optional, dan object closed terhadap unknown key.
+
 ```text
 trustCasIdentityBinding = {
   schema:"kasir-sendiri.trust-cas-identity-binding.v1",
@@ -237,6 +239,253 @@ Vector negative tidak boleh dianggap pass hanya karena lookup mengembalikan tida
 
 SEAM-1 design pada dokumen ini machine-exact pada level contract: CAS object id, trust resolution path, independent namespace navigation, validation order, dan negative vectors didefinisikan. Ia **belum** executable-verified karena lane ini docs-only dan tidak menambah implementation/validator runtime. Independent review berikutnya wajib recompute positive tuples dari git-object source dan membangun resolver fixture negative vectors tanpa memakai prose lane ini sebagai oracle.
 
-## 3. SEAM-2 placeholder
+## 3. SEAM-2 — CAS dependency/evidence refresh terhadap trust round-15
 
-SEAM-2 diremediasi pada commit berikutnya dalam lane yang sama; section ini akan diganti dengan profile final, bukan dipertahankan sebagai status akhir.
+### 3.1 Final-state interpretation exact
+
+Trust round-15 independent review ber-verdict **READY-INTEGRATE** pada docs-contract level: 29/29 baseline bundle canonical-byte exact, 10/10 terminal digest exact, 5/5 Ed25519 signatures valid, dan scan attestation closure reconstruct exact. Karena itu CAS tidak boleh lagi memodelkan `LANE25-R2-B01`..`LANE25-R2-B09` sebagai unresolved aggregate.
+
+Yang tetap open exact:
+
+1. `LANE25-R2-B10`: tidak ada executable XG-25 machine hard gate. READY-INTEGRATE adalah docs-contract integration verdict, bukan executable verification dan bukan production approval.
+2. `XG-25` owner custody decisions/packet tetap owner-gate-open untuk production-shaped use.
+3. Validator executable, golden-vector runtime acceptance, implementation dispatch, dan independent implementation acceptance tetap required gates; lane ini tidak menutupnya.
+4. Deferred negative-oracle expansion pada trust round-15 tidak menjadi production readiness evidence. Ia tidak boleh dipakai untuk menurunkan STOP gate CAS.
+
+Consequence exact: dependency `DEP-XG25-01` tetap `STILL_BLOCKED` dan stop token tetap `STOP_XG25_CUSTODY_CONTRACT_OR_DECISION_ABSENT`, tetapi machine coverage harus membedakan `R2-B01..R2-B09` yang satisfied pada docs-contract proof dari `R2-B10` dan `XG-25` yang blocked. Tidak ada fake closure.
+
+### 3.2 Common seam artifact types
+
+Semua artifact binding pada section ini memakai canonicalization `kasir-sendiri-canonical-json-sha256-v1`; semua integer waktu/count/byte-size disalin sebagai decimal ASCII unsigned integer string tanpa sign/leading zero kecuali `"0"`. Objects closed; unknown critical field, missing required field, duplicate key, wrong type/enum, uppercase hex, malformed decimal, unsorted array yang required sorted, atau inconsistent tagged presence membuat object invalid. Tidak ada null.
+
+```text
+hex64                 = lowercase hex exactly 64 chars
+decimalU64String      = canonical decimal ASCII unsigned integer string
+objectRef             = {schemaName:string,schemaVersion:string,objectRef:string,sha256:hex64}
+taggedObjectRef       = {"present":false} | {"present":true,"value":objectRef}
+taggedHex             = {"present":false} | {"present":true,"value":hex64}
+trustRootRef          = {contentId:"sha256:"+hex64,digest:hex64,byteSize:decimalU64String}
+taggedTrustRootRef    = {"present":false} | {"present":true,"value":trustRootRef}
+casCompositeBlockerEnumV1 = exactly one token dari closed `compositeBlockers` enum v1 pada
+                            `artifact-cas-replication-evidence.v1` (CAS contract section 5.2c):
+                            NO_VERIFIED_COPY, INSUFFICIENT_COPY_QUORUM, COPY_STALE_OR_FORKED,
+                            PUBLISH_PROOF_MISSING, REPLICATION_DEADLINE_EXPIRED, ANCHOR_BINDING_SCHEMA_ABSENT,
+                            ANCHOR_UNAVAILABLE, ANCHOR_STALE, ARTIFACT_ROOT_UNAVAILABLE,
+                            CUSTODY_INPUT_UNAVAILABLE, CUSTODY_CATALOG_FORKED, CUSTODY_CATALOG_ROLLED_BACK,
+                            CUSTODY_EPOCH_COMPROMISED, CONSUMPTION_BINDING_SCHEMA_ABSENT,
+                            CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED, CENTRAL_REGISTRY_NOT_AUTHORITATIVE,
+                            ENVIRONMENT_TAXONOMY_UNRESOLVED, WS04_CONTRACT_NOT_DISPATCHABLE,
+                            OWNER_MEASUREMENT_OR_DECISION_ABSENT, SCHEMA_AMENDMENT_ABSENT,
+                            UNKNOWN_CRITICAL_EVIDENCE — spelling identical, tidak ada extension/custom string
+
+seamArtifactIdentity = {
+  relation:"BYTE_IDENTICAL"|"DUAL_LANE25_ROOT",
+  trustArtifactContentId:"sha256:"+hex64,
+  trustArtifactDigest:hex64,
+  trustArtifactByteSize:decimalU64String,
+  casArtifactContentId:"sha256:"+hex64,
+  casStorageObjectDigest:hex64,
+  casStoredByteSize:decimalU64String,
+  lane25IdentityBindingRef:taggedObjectRef
+}
+```
+
+`seamArtifactIdentity` validation exact:
+
+1. `trustArtifactContentId` harus concatenation `sha256:` + `trustArtifactDigest`; `casArtifactContentId` harus concatenation `sha256:` + `casStorageObjectDigest`.
+2. Untuk `BYTE_IDENTICAL`, kedua digest dan kedua byte sizes harus equal, dan `lane25IdentityBindingRef.present=false`. Relasi ini hanya sah untuk artifact non-Lane-25 di mana trust identity memang hash final immutable bytes yang sama dengan stored bytes.
+3. Untuk `DUAL_LANE25_ROOT`, `lane25IdentityBindingRef.present=true` wajib; ref harus resolve ke `kasir-sendiri.trust-cas-identity-binding.v1` valid yang pair/scope-nya sama persis. Digests/byte sizes tidak boleh saling disubstitusikan; equality tetap collision condition section 1.
+4. Artifact representation yang di-encrypt/compress/re-encode/envelope ulang bukan `BYTE_IDENTICAL` dan tidak masuk profile ini sampai amendment envelope versioned ada.
+5. Private-key copy atau secret-bearing material berada di luar profile binding ini. Trust memang melarang artifact custody event/hash untuk private-key copy; object binding yang mengklaim subject seperti itu invalid `XCSEAM2_SUBJECT_CLASS_INVALID`.
+
+### 3.3 Replication binding schema strict
+
+Logical schema: `kasir-sendiri.trust-cas-replication-binding.v1`. Artifact ini mengikat satu `artifact-cas-replication-evidence.v1` dengan satu entry `replicationQuorums[]` pada satu `kasir-sendiri.signing-trust-verification-report.v2`. Ia adalah cross-contract operational evidence, bukan trust anchor, dan tidak dapat menaikkan evidence yang invalid menjadi pass.
+
+```text
+trustCasReplicationBinding = {
+  schema:"kasir-sendiri.trust-cas-replication-binding.v1",
+  bindingId:str(120),
+  artifactIdentity:seamArtifactIdentity,
+  environment:"fixture"|"rehearsal"|"production",
+  installationId:str(120),
+  incarnationId:str(120),
+  branchSequence:decimalU64String,
+  casReplicationEvidenceRef:objectRef,
+  trustVerificationReportRef:trustRootRef,
+  casReplicationSummary:{
+    artifactContentId:"sha256:"+hex64,
+    requiredQuorum:decimalU64String,
+    bytesAvailable:decimalU64String,
+    availabilityUnitState:"UNVERIFIED"|"DEGRADED"|"AVAILABLE"|"UNAVAILABLE"|"FAIL_CLOSED"|"BLOCKED_UPSTREAM",
+    trustInputAvailable:"YES"|"NO"|"UNKNOWN"|"NOT_APPLICABLE",
+    anchorAvailable:"YES"|"NO"|"UNKNOWN"|"NOT_APPLICABLE",
+    compositeBlockers:array<casCompositeBlockerEnumV1,0,32>,
+    evaluatedAtUtcMicros:decimalU64String
+  },
+  trustReplicationQuorum:{
+    artifactContentId:"sha256:"+hex64,
+    requiredIndependentCopies:decimalU64String,
+    writeQuorum:decimalU64String,
+    verifiedIndependentCopyCount:decimalU64String,
+    quorumState:"UNVERIFIED"|"VERIFYING"|"AVAILABLE"|"DEGRADED"|"UNAVAILABLE",
+    availabilityBoundary:"availability-valid"|"content-valid-degraded"|"unavailable",
+    evaluatedAtUtcMicros:decimalU64String
+  },
+  copyCorrespondence:array<copyCorrespondence,0,16>,
+  observationRelation:"CAS_INPUT_TO_TRUST"|"TRUST_INPUT_TO_CAS"|"INDEPENDENT_PARALLEL"
+}
+
+copyCorrespondence = {
+  replicaDomainId:str(120),
+  copyId:str(120),
+  casCopyState:"UNVERIFIED"|"VERIFYING"|"VERIFIED"|"CORRUPT"|"QUARANTINED"|"REPAIRING"|"AVAILABLE_COPY"|"UNAVAILABLE_COPY"|"RETIRED_COPY",
+  trustCopyState:"UNVERIFIED"|"VERIFYING"|"AVAILABLE"|"QUARANTINED"|"REPAIRING"|"UNAVAILABLE",
+  casContentSha256:hex64,
+  trustRecomputedContentDigest:hex64
+}
+```
+
+Validation exact:
+
+1. Resolve dan validate `casReplicationEvidenceRef` sebagai `artifact-cas-replication-evidence.v1`; `artifactRef.contentId` object itu harus equal `artifactIdentity.casArtifactContentId`. Untuk Lane-25 signed root object, field itu wajib storage digest, bukan trust root digest.
+2. Resolve `trustVerificationReportRef` melalui SEAM-1 dual-index resolution. Report harus valid menurut trust verification proper; binding tidak menggantikan signature/epoch/catalog validation.
+3. Report harus memiliki exactly one applicable `replicationQuorums[]` entry untuk `artifactIdentity.trustArtifactContentId`. Zero entry => `XCSEAM2_REPLICATION_COVERAGE_ABSENT`; duplicate applicable entry => hard invalid.
+4. Scalar equality wajib setelah integer conversion: `casReplicationSummary.requiredQuorum == trustReplicationQuorum.requiredIndependentCopies` dan `casReplicationSummary.bytesAvailable == trustReplicationQuorum.verifiedIndependentCopyCount`. Mismatch => `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH`.
+5. `copyCorrespondence` disortir by `(replicaDomainId,copyId)`, unique pair, dan harus exactly match copy pairs yang digunakan untuk quorum pada kedua evidence objects. Field-name mapping exact: `copyCorrespondence.replicaDomainId` harus equal string `copyStates[].replicaDomainId` pada CAS evidence **dan** equal string `copies[].replicaDomain` pada trust `replicationQuorum` (kedua kontrak memakai nama field berbeda untuk domain locator yang sama); `copyId` identical spelling pada kedua sisi. Missing/extra pair atau domain-string mismatch => `XCSEAM2_REPLICATION_COPY_MISMATCH`.
+6. Untuk setiap correspondence: `casContentSha256` harus equal `artifactIdentity.casStorageObjectDigest`; `trustRecomputedContentDigest` harus equal `artifactIdentity.trustArtifactDigest`. Untuk `BYTE_IDENTICAL` kedua nilai equal; untuk `DUAL_LANE25_ROOT` perbedaan harus cocok dengan identity binding. Mismatch => `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH`.
+7. Copy state positive correspondence exact: CAS `AVAILABLE_COPY` hanya boleh berkorespondensi dengan trust `AVAILABLE` plus verification pass/fresh/independent. CAS `QUARANTINED` tidak boleh dihitung positive trust copy. `staleMarker=FORKED/UNKNOWN` pada CAS copy membuat copy tidak countable; bila trust tetap menghitungnya, outcome `XCSEAM2_REPLICATION_COPY_MISMATCH`.
+8. Positive aggregate mapping exact: CAS `AVAILABLE` ↔ trust `AVAILABLE` dengan `availabilityBoundary="availability-valid"`; CAS `DEGRADED` ↔ trust `DEGRADED` dengan `availabilityBoundary="content-valid-degraded"`; CAS `UNAVAILABLE` ↔ trust `UNAVAILABLE` dengan `availabilityBoundary="unavailable"`; CAS `UNVERIFIED` tidak pernah menjadi trust availability positive. Pelanggaran mapping ini => `XCSEAM2_REPLICATION_STATE_MISMATCH`. Catatan semantic exact: CAS `DEGRADED` dapat timbul dari composite dependency blocker meskipun dua copy bytes ada; dalam case divergen seperti itu tidak ada binding positive valid — consumer fail-closed. Binding adalah evidence of exact correspondence, bukan mandate bahwa correspondence selalu ada.
+9. CAS `BLOCKED_UPSTREAM` atau `FAIL_CLOSED` adalah non-claimable state. Verification report tidak boleh memakai evidence itu untuk outcome `pass` availability/quorum; bila trust quorum entry tetap `AVAILABLE` atau positive `DEGRADED` berdasarkan evidence itu, outcome binding `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE`.
+10. `observationRelation` ordering exact: `CAS_INPUT_TO_TRUST` requires `cas.evaluatedAtUtcMicros <= trustQuorum.evaluatedAtUtcMicros`; `TRUST_INPUT_TO_CAS` requires reverse ordering; `INDEPENDENT_PARALLEL` membuat binding hanya corroboration, bukan causal proof input. Ordering violation => `XCSEAM2_REPLICATION_TIME_ORDER_INVALID`.
+11. Binding valid tidak berarti production availability/GO. Ia hanya membuktikan bahwa dua evidence streams menunjuk artifact/quorum/copy yang sama pada scope dan waktu yang dinyatakan.
+
+### 3.4 Destruction binding schema strict
+
+Logical schema: `kasir-sendiri.trust-cas-destruction-binding.v1`. Artifact ini mengikat storage-level destruction/cleanup evidence dengan trust `artifact-custody-event.v2` action `destroy` dan verification-report chain coverage. Ia berlaku untuk content-bearing artifact yang memang mempunyai artifact custody event; ia tidak berlaku untuk private-key copy.
+
+```text
+trustCasDestructionBinding = {
+  schema:"kasir-sendiri.trust-cas-destruction-binding.v1",
+  bindingId:str(120),
+  artifactIdentity:seamArtifactIdentity,
+  environment:"fixture"|"rehearsal"|"production",
+  installationId:str(120),
+  incarnationId:str(120),
+  branchSequence:decimalU64String,
+  subjectClass:"CONTENT_BEARING_ARTIFACT",
+  trustDestroyEventRef:trustRootRef,
+  trustDestroyEvent:{
+    eventId:str(120),
+    ledgerId:str(120),
+    sequence:decimalU64String,
+    action:"destroy",
+    occurredAtUtcMicros:decimalU64String,
+    verificationDigest:hex64,
+    verificationByteCount:decimalU64String,
+    witnessTranscriptRef:taggedTrustRootRef
+  },
+  casDestruction:{
+    destructionEventId:str(120),
+    targetCopyRefs:array<casCopyTargetRef,1,64>,
+    legalHoldEvidenceRefs:array<objectRef,0,64>,
+    dependencyGraphProofRef:taggedObjectRef,
+    residualScanDigest:taggedHex,
+    residualScanResult:"PASS"|"FAIL"|"UNKNOWN",
+    inventoryResult:"PASS"|"FAIL"|"UNKNOWN",
+    destructionMethod:str(160),
+    occurredAtUtcMicros:decimalU64String,
+    sourceEvidenceRefs:array<objectRef,0,64>
+  },
+  verificationReportRef:trustRootRef,
+  verificationCoverage:{
+    ledgerKind:"artifact-custody",
+    ledgerId:str(120),
+    presentedThroughSequence:decimalU64String,
+    externalThroughSequence:decimalU64String,
+    presentedChainHeadDigest:hex64,
+    externalChainHeadDigest:hex64
+  }
+}
+
+casCopyTargetRef = {
+  replicaDomainId:str(120),
+  copyId:str(120),
+  contentId:"sha256:"+hex64,
+  byteSize:decimalU64String
+}
+```
+
+Validation exact:
+
+1. `subjectClass` hanya boleh `CONTENT_BEARING_ARTIFACT`. Private-key copy, secret material, atau object yang trust larang untuk custody event membuat binding invalid `XCSEAM2_SUBJECT_CLASS_INVALID`.
+2. Resolve `trustDestroyEventRef` melalui SEAM-1 dual-index resolution. Event harus valid menurut trust proper; root scope event dan `artifact` scope harus equal binding scope. `action` harus `destroy`; `create`, `verify`, `backup`, `relocate`, `restore-verify`, `quarantine`, atau `approve-destruction` tidak pernah menjadi destruction completion.
+3. `trustDestroyEvent.eventId/ledgerId/sequence/occurredAtUtcMicros` harus equal root event. `verificationDigest` harus equal `event.verification.recomputedContentDigest`; `verificationByteCount` harus equal `event.verification.byteCount`; keduanya harus equal `artifactIdentity.trustArtifactDigest/trustArtifactByteSize`. Mismatch => `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH`.
+4. Untuk production, `witnessTranscriptRef.present=true` wajib dan event `witnessTranscriptRef` harus non-null. Binding `witnessTranscriptRef.value` adalah exact copy dari `event.witnessTranscriptRef.transcriptRef` (`contentId/digest/byteSize` digestRef); digest-nya juga harus equal `event.witnessTranscriptRef.transcriptDigest`. Transcript yang diresolve harus `ceremonyKind="destroy-artifact"` dan step registry harus memuat pass exact untuk `destroy-object`, `residue-scan-pass`, dan `inventory-pass`. Missing/not-pass/unknown/copy mismatch salah satunya => `XCSEAM2_TRUST_DESTRUCTION_PROOF_INCOMPLETE`.
+5. Setiap `targetCopyRefs[]` harus unique sorted by `(replicaDomainId,copyId)`, dan setiap `contentId` harus equal `artifactIdentity.casArtifactContentId` dengan `byteSize == casStoredByteSize`. Ini adalah storage-byte destruction target, bukan stripped trust bytes.
+6. `residualScanResult` dan `inventoryResult` harus `PASS`; `residualScanDigest.present=true` wajib untuk completed scan. `FAIL`/`UNKNOWN`/absent digest => `XCSEAM2_CAS_DESTRUCTION_PROOF_INCOMPLETE`.
+7. Legal-hold gate harus complete sebelum destruction: semua known copies dalam scope `APPLIED` atau `NOT_APPLICABLE` dengan reason sah; `UNREACHABLE`, `UNKNOWN`, `FORKED`, scan incomplete, atau hold registry fork => `XCSEAM2_CAS_LEGAL_HOLD_INCOMPLETE`. `legalHoldEvidenceRefs` boleh kosong hanya bila source destruction evidence yang valid sudah memuat proof complete inline; absent proof tidak boleh dianggap none-active.
+8. `dependencyGraphProofRef.present=true` wajib bila object mempunyai dependents/composite references. No-cleanup outcome bukan destruction completion.
+9. Time ordering exact: `casDestruction.occurredAtUtcMicros <= trustDestroyEvent.occurredAtUtcMicros`. Trust event yang terjadi sebelum storage destruction completion tidak dapat menjadi completion proof; violation => `XCSEAM2_DESTRUCTION_TIME_ORDER_INVALID`.
+10. Resolve `verificationReportRef`. Report harus memiliki `custodyChainHeads[]` entry dengan `ledgerKind="artifact-custody"` dan `ledgerId == trustDestroyEvent.ledgerId` pada scope yang sama; `presentedThroughSequence` dan `externalThroughSequence` harus exact copied dan keduanya `>= trustDestroyEvent.sequence`; `presentedChainHeadDigest` dan `externalChainHeadDigest` harus equal report entry. Absence/mismatch => `XCSEAM2_VERIFICATION_REPORT_COVERAGE_ABSENT`.
+11. Report coverage membuktikan chain coverage/custody evidence closure, bukan menyatakan semua production semantics eligible. `reportOutcome="pass"` tetap bukan production GO.
+12. Jika underlying CAS evidence adalah `artifact-cas-pair-destruction-evidence.v1`, object itu boleh menjadi salah satu `sourceEvidenceRefs`; binding tetap wajib memenuhi normalized fields di atas. Untuk generic non-pair cleanup evidence, binding adalah normalized cross-contract evidence minimum sampai schema cleanup centralized ada. Tidak ada destruction closure lintas kontrak tanpa binding valid.
+
+### 3.5 Failure/outcome vocabulary SEAM-2
+
+Closed outcome tokens untuk evaluasi binding:
+
+| outcome | meaning |
+|---|---|
+| `XCSEAM2_BINDING_VALID` | schema valid, refs resolve, identity/quorum/destruction/coverage comparisons exact |
+| `XCSEAM2_SUBJECT_CLASS_INVALID` | private-key copy/secret-bearing subject atau subject class tidak applicable |
+| `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH` | trust digest/byte size dan CAS digest/byte size tidak cocok dengan identity relation/binding |
+| `XCSEAM2_REPLICATION_COVERAGE_ABSENT` | verification report tidak memiliki applicable quorum entry |
+| `XCSEAM2_REPLICATION_COPY_MISMATCH` | copy pair/state/countability tidak bijective atau inconsistent |
+| `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` | required quorum atau verified/available count tidak equal |
+| `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE` | CAS blocked/fail-closed evidence dipakai untuk positive trust availability claim |
+| `XCSEAM2_REPLICATION_STATE_MISMATCH` | positive aggregate state/boundary mapping rule 8 dilanggar |
+| `XCSEAM2_REPLICATION_TIME_ORDER_INVALID` | ordering melanggar `observationRelation` declared |
+| `XCSEAM2_TRUST_ACTION_INVALID` | trust custody event bukan action `destroy` final |
+| `XCSEAM2_TRUST_DESTRUCTION_PROOF_INCOMPLETE` | witness transcript/steps `destroy-object`,`residue-scan-pass`,`inventory-pass` absent/not-pass |
+| `XCSEAM2_CAS_DESTRUCTION_PROOF_INCOMPLETE` | residual scan/inventory/dependency proof incomplete/fail/unknown |
+| `XCSEAM2_CAS_LEGAL_HOLD_INCOMPLETE` | legal-hold scan/propagation unknown, unreachable, forked, incomplete, atau invalid |
+| `XCSEAM2_DESTRUCTION_TIME_ORDER_INVALID` | trust completion event mendahului CAS destruction completion |
+| `XCSEAM2_VERIFICATION_REPORT_COVERAGE_ABSENT` | report chain-head coverage untuk custody destroy event absent/stale/mismatch |
+| `XCSEAM2_BINDING_SCHEMA_INVALID` | object shape/canonicalization/type/enum/array/tag invalid |
+
+Validator tidak boleh collapse outcome distinct menjadi generic invalid bila token spesifik applicable. Wrong-namespace identity resolution tetap memakai SEAM-1 outcome dan mendahului SEAM-2 comparison.
+
+### 3.6 Negative vectors SEAM-2
+
+Negative vectors berikut adalah contract-level mutation vectors yang wajib direpresentasikan implementation validator saat executable gate dibangun. Mereka bukan executable evidence dalam lane docs-only ini.
+
+| vector | exact mutation | expected outcome |
+|---|---|---|
+| `XCSEAM2-REP-NEG-001` | untuk `DUAL_LANE25_ROOT`, set `casReplicationSummary.artifactContentId`/CAS `artifactRef.contentId` ke trust root digest, bukan storage digest | `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH` |
+| `XCSEAM2-REP-NEG-002` | CAS `requiredQuorum="2"`, trust `requiredIndependentCopies` dimutasi menjadi `"1"` | `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` |
+| `XCSEAM2-REP-NEG-003` | CAS `bytesAvailable="2"`, trust `verifiedIndependentCopyCount` dimutasi menjadi `"1"` tanpa mengubah copies | `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` |
+| `XCSEAM2-REP-NEG-004` | hapus satu `(replicaDomainId,copyId)` dari `copyCorrespondence` tetapi biarkan kedua evidence objects tetap memuat copy itu | `XCSEAM2_REPLICATION_COPY_MISMATCH` |
+| `XCSEAM2-REP-NEG-005` | CAS copy `staleMarker=FORKED`/`UNKNOWN` tetap dihitung sebagai trust `AVAILABLE` copy | `XCSEAM2_REPLICATION_COPY_MISMATCH` |
+| `XCSEAM2-REP-NEG-006` | CAS aggregate `FAIL_CLOSED` atau `BLOCKED_UPSTREAM`, tetapi trust quorum entry mengklaim `AVAILABLE` dan report memakainya sebagai pass evidence | `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE` |
+| `XCSEAM2-DEST-NEG-001` | gunakan trust custody event valid dengan `action="approve-destruction"` sebagai destruction completion | `XCSEAM2_TRUST_ACTION_INVALID` |
+| `XCSEAM2-DEST-NEG-002` | trust event menunjuk artifact trust digest A, sedangkan semua `targetCopyRefs` menunjuk storage object artifact B | `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH` |
+| `XCSEAM2-DEST-NEG-003` | witness transcript `destroy-artifact` tidak memuat pass `residue-scan-pass` atau `inventory-pass` | `XCSEAM2_TRUST_DESTRUCTION_PROOF_INCOMPLETE` |
+| `XCSEAM2-DEST-NEG-004` | `residualScanResult="UNKNOWN"` atau `residualScanDigest.present=false` pada destruction completion claim | `XCSEAM2_CAS_DESTRUCTION_PROOF_INCOMPLETE` |
+| `XCSEAM2-DEST-NEG-005` | satu known copy legal-hold propagation `UNKNOWN` atau `FORKED` tetapi destruction tetap diklaim completed | `XCSEAM2_CAS_LEGAL_HOLD_INCOMPLETE` |
+| `XCSEAM2-DEST-NEG-006` | `trustDestroyEvent.occurredAtUtcMicros` lebih kecil dari `casDestruction.occurredAtUtcMicros` | `XCSEAM2_DESTRUCTION_TIME_ORDER_INVALID` |
+| `XCSEAM2-DEST-NEG-007` | verification report chain-head `externalThroughSequence` atau `presentedThroughSequence` lebih kecil dari destroy event sequence | `XCSEAM2_VERIFICATION_REPORT_COVERAGE_ABSENT` |
+| `XCSEAM2-DEST-NEG-008` | binding untuk private-key copy/secret-bearing subject | `XCSEAM2_SUBJECT_CLASS_INVALID` |
+
+### 3.7 CAS contract adoption requirements
+
+CAS F-TRC modeling yang mengadopsi seam ini wajib memenuhi:
+
+1. Machine inventory rows untuk Lane-25 signed root objects rows 40, 41, 43, dan 44 wajib membawa `kasir-sendiri.trust-cas-identity-binding.v1` dalam `digestBindingRefs[]` setelah object disimpan; absent berarti artifact incomplete/fail-closed, bukan identity inference. Row 42 fingerprint record bukan Lane-25 signed root object dan tidak masuk dual-root binding kecuali disimpan sebagai artifact byte-identical terpisah.
+2. `artifact-cas-replication-evidence.v1` untuk Lane-25 signed root objects wajib memakai `artifactRef.contentId` = CAS storage object digest. Cross-contract availability claim yang dipakai bersama trust verification report wajib membawa `kasir-sendiri.trust-cas-replication-binding.v1` valid pada `evidenceRefs[]` atau dependency evidence chain.
+3. Destruction/cleanup completion untuk content-bearing artifact yang juga tercakup trust custody wajib membawa `kasir-sendiri.trust-cas-destruction-binding.v1` valid. `artifact-cas-pair-destruction-evidence.v1`, legal-hold propagation evidence, cleanup evidence, atau trust destroy event sendiri-sendiri tidak cukup untuk closure lintas kontrak.
+4. R2-B10/owner/implementation gates tetap memblokir production use. Seam binding hanya membuat evidence machine-comparable; ia tidak memberi semantic production authorization.
+
+## 4. Assessment awal machine-consistency
+
+Setelah SEAM-1 dan SEAM-2 profile ini, seam trust↔CAS menjadi machine-consistent pada level docs-contract untuk dua defect scope lane: identity namespace dinavigasikan explicit, canonicalization separation dinyatakan, dependency state dipisah exact, dan destruction/replication evidence mempunyai binding schema/negative vectors. Konsistensi ini belum executable-verified, belum registry-ratified, dan belum production-ready. Closure akhir memerlukan independent review r2 terhadap artifact ini plus CAS amendment, kemudian executable validator/golden vectors pada lane implementation yang sah.

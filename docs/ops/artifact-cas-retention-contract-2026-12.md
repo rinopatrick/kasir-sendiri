@@ -5048,7 +5048,29 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "ADV-06",
         "R4-REG-RETENTION-DEPENDENCY-ORDER-GATE"
       ],
-      "upstreamProofCoverage": []
+      "upstreamProofCoverage": [
+        {
+          "requirementId": "ADV-05",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-06",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "R4-REG-RETENTION-DEPENDENCY-ORDER-GATE",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        }
+      ]
     },
     {
       "dependencyId": "DEP-TAX-01",
@@ -5160,7 +5182,169 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04-B8",
         "WS04-B9"
       ],
-      "upstreamProofCoverage": []
+      "upstreamProofCoverage": [
+        {
+          "requirementId": "ADV-01",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-04",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-05",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-06",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-07",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-09",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-11",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-12",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-13",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-14",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-16",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-17",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "ADV-19",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "WS04-B1",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "WS04-B10",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "WS04-B2",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "WS04-B3",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "WS04-B4",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "WS04-B5",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "WS04-B6",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "WS04-B7",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "WS04-B8",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        },
+        {
+          "requirementId": "WS04-B9",
+          "coverageStatus": "BLOCKED",
+          "proofArtifactRef": {
+            "present": false
+          }
+        }
+      ]
     },
     {
       "dependencyId": "DEP-XG25-01",

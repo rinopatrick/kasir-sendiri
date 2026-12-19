@@ -511,7 +511,16 @@ Per-copy state enum closed v1 exactly: `UNVERIFIED`, `VERIFYING`, `VERIFIED`, `C
 
 Semua `(state,event)` pairs yang tidak terdaftar illegal-by-default dan menghasilkan immutable failure evidence dengan error `REPLICATION_TRANSITION_INVALID`, bukan silent no-op. Duplicate event dengan same `attemptId` dan payload byte-identical hanya idempotent bila row idempotency exact ada; same id dengan payload berbeda adalah fork/fail-closed. `(AVAILABLE_COPY,CORRUPTION_DETECTED)` dan `(AVAILABLE_COPY,VERIFY_FAIL)` adalah machine rows di atas, bukan prose patch. Re-entry dari `UNAVAILABLE_COPY` hanya melalui `DISCOVERED` atau `WRITE_COMPLETED` menuju `UNVERIFIED`; direct re-entry ke `VERIFIED`/`AVAILABLE_COPY` illegal. Validator matrix wajib reject duplicate `(from,event)` rows, non-enum targets, overlapping guards, atau two different outcomes untuk pair sama dengan `REPLICATION_MACHINE_NORMALIZATION_INVALID`.
 
-Negative machine vectors embedded exact berikut adalah discriminated union `artifact-cas-replication-negative-vector.v1`; field set ditentukan oleh `vectorKind`, tanpa null/omitted ambiguous field pada input positif. Count/evidence invariant vectors memakai `copies[]` dengan **semua** key copy-entry exact, `scalarBytesAvailable`, `scalarCopiesVerified`, dan `evi[
+Negative machine vectors embedded exact berikut adalah discriminated union `artifact-cas-replication-negative-vector.v1`. Field set canonical exact per `vectorKind`:
+
+- `COUNT_INCONSISTENCY`: `schema`, `vectorId`, `vectorKind`, `evaluatedArtifact`, `copies[]`, `scalarBytesAvailable`, `scalarCopiesVerified`, `evidenceArtifacts[]`, `expectedError`.
+- `COPY_EVIDENCE_INVARIANT`: field set sama dengan `COUNT_INCONSISTENCY`; perbedaan adalah oracle invariant yang diuji.
+- `COPY_ENTRY_SCHEMA`: `schema`, `vectorId`, `vectorKind`, `copyEntry`, `expectedError`.
+- `TRANSITION_EXPECTATION`: `schema`, `vectorId`, `vectorKind`, `fromState`, `event`, `claimedToState`, `expectedError`.
+- `DEADLINE_EQUALITY`: `schema`, `vectorId`, `vectorKind`, `deadlineMicros`, `elapsedMicros`, `claimedDeadlineState`, `expectedError`.
+- `DEADLINE_DEVIATION`: `schema`, `vectorId`, `vectorKind`, `deadlineMicros`, `deviationCommitUtcMicros`, `claimedDeviationValid`, `expectedError`.
+
+`evaluatedArtifact` adalah object exact `{schemaName,schemaVersion,objectRef,contentSha256}`; `contentSha256` adalah target digest yang dibandingkan dengan setiap `copy.contentSha256`, sehingga tidak ada implicit target operand. Count/evidence vectors memakai semua key copy-entry exact. `evidenceArtifacts[]` memuat canonical proof artifacts positive yang tersedia; setiap artifact harus recompute ke `sha256` embedded. Evidence ref valid hanya bila resolve exact by `objectRef+sha256` ke embedded artifact **dan** artifact canonical result adalah `VALID`. Empty array adalah affirmative absent evidence, bukan omitted/unknown. Validation precedence exact: (1) copy-entry shape/schema validation, error `REPLICATION_COPY_ENTRY_SCHEMA_INVALID`; (2) evaluated-artifact/target shape validation; (3) evidence resolution/validity, dengan publish ref yang absent/unresolvable/invalid pada copy `AVAILABLE_COPY` menghasilkan `REPLICATION_PUBLISH_PROOF_MISSING`; (4) scalar/count invariant, error `REPLICATION_COPY_COUNT_INCONSISTENT` atau `REPLICATION_VERIFIED_COUNT_INCONSISTENT`; (5) transition/deadline oracle. Karena itu `NV-REP-007` schema-valid tetapi publish proof-nya unresolvable secara semantic; ia bukan omitted-key case.
 
 ```json
 [
@@ -608,7 +617,13 @@ Negative machine vectors embedded exact berikut adalah discriminated union `arti
     "expectedError": "REPLICATION_COPY_COUNT_INCONSISTENT",
     "schema": "artifact-cas-replication-negative-vector.v1",
     "vectorId": "NV-REP-001",
-    "vectorKind": "COUNT_INCONSISTENCY"
+    "vectorKind": "COUNT_INCONSISTENCY",
+    "evaluatedArtifact": {
+      "schemaName": "artifact-cas-synthetic-artifact.v1",
+      "schemaVersion": "1",
+      "objectRef": "artifact-nv-rep-001",
+      "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
   },
   {
     "copies": [
@@ -750,7 +765,13 @@ Negative machine vectors embedded exact berikut adalah discriminated union `arti
     "expectedError": "REPLICATION_COPY_COUNT_INCONSISTENT",
     "schema": "artifact-cas-replication-negative-vector.v1",
     "vectorId": "NV-REP-002",
-    "vectorKind": "COUNT_INCONSISTENCY"
+    "vectorKind": "COUNT_INCONSISTENCY",
+    "evaluatedArtifact": {
+      "schemaName": "artifact-cas-synthetic-artifact.v1",
+      "schemaVersion": "1",
+      "objectRef": "artifact-nv-rep-002",
+      "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
   },
   {
     "claimedToState": "AVAILABLE_COPY",
@@ -910,7 +931,13 @@ Negative machine vectors embedded exact berikut adalah discriminated union `arti
     "expectedError": "REPLICATION_COPY_COUNT_INCONSISTENT",
     "schema": "artifact-cas-replication-negative-vector.v1",
     "vectorId": "NV-REP-005",
-    "vectorKind": "COUNT_INCONSISTENCY"
+    "vectorKind": "COUNT_INCONSISTENCY",
+    "evaluatedArtifact": {
+      "schemaName": "artifact-cas-synthetic-artifact.v1",
+      "schemaVersion": "1",
+      "objectRef": "artifact-nv-rep-005",
+      "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
   },
   {
     "copies": [
@@ -1052,7 +1079,13 @@ Negative machine vectors embedded exact berikut adalah discriminated union `arti
     "expectedError": "REPLICATION_VERIFIED_COUNT_INCONSISTENT",
     "schema": "artifact-cas-replication-negative-vector.v1",
     "vectorId": "NV-REP-006",
-    "vectorKind": "COUNT_INCONSISTENCY"
+    "vectorKind": "COUNT_INCONSISTENCY",
+    "evaluatedArtifact": {
+      "schemaName": "artifact-cas-synthetic-artifact.v1",
+      "schemaVersion": "1",
+      "objectRef": "artifact-nv-rep-006",
+      "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
   },
   {
     "copies": [
@@ -1069,7 +1102,14 @@ Negative machine vectors embedded exact berikut adalah discriminated union `arti
             "sha256": "135da7dbd594c077b18a46c657b53a1af6069e9e8c0ed8722c5eff20a5d063f1"
           }
         ],
-        "publishEvidenceRefs": [],
+        "publishEvidenceRefs": [
+          {
+            "schemaName": "artifact-cas-synthetic-proof.v1",
+            "schemaVersion": "1",
+            "objectRef": "proof-nv-rep-007-copy-a-publish-missing",
+            "sha256": "5c16bc954deb94dbe045a2c724dd844bdb6c5e2901061dd9bfa02177ac672152"
+          }
+        ],
         "independenceEvidenceRefs": [
           {
             "schemaName": "artifact-cas-synthetic-proof.v1",
@@ -1104,11 +1144,6 @@ Negative machine vectors embedded exact berikut adalah discriminated union `arti
         "sha256": "135da7dbd594c077b18a46c657b53a1af6069e9e8c0ed8722c5eff20a5d063f1"
       },
       {
-        "objectRef": "proof-nv-rep-007-copy-a-publish",
-        "canonicalBytes": "{\"proofId\":\"proof-nv-rep-007-copy-a-publish\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
-        "sha256": "6d5508d40e21b3ee319365b34ce1698853a2529f1c255d3beb1cefe841790821"
-      },
-      {
         "objectRef": "proof-nv-rep-007-copy-a-independence",
         "canonicalBytes": "{\"proofId\":\"proof-nv-rep-007-copy-a-independence\",\"result\":\"VALID\",\"schema\":\"artifact-cas-synthetic-proof.v1\"}",
         "sha256": "1ec10ad3cb1109dc97597b42c8800e8988ce1cb41408c40c1c7457169ef3e5fe"
@@ -1122,7 +1157,13 @@ Negative machine vectors embedded exact berikut adalah discriminated union `arti
     "expectedError": "REPLICATION_PUBLISH_PROOF_MISSING",
     "schema": "artifact-cas-replication-negative-vector.v1",
     "vectorId": "NV-REP-007",
-    "vectorKind": "COPY_EVIDENCE_INVARIANT"
+    "vectorKind": "COPY_EVIDENCE_INVARIANT",
+    "evaluatedArtifact": {
+      "schemaName": "artifact-cas-synthetic-artifact.v1",
+      "schemaVersion": "1",
+      "objectRef": "artifact-nv-rep-007",
+      "contentSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
   },
   {
     "copyEntry": {

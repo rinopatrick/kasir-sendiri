@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Round-26 propagation scan evidence utility. Non-authoritative evidence copy; scans exact byte-decoded text surfaces.
-import json, hashlib
+import json, hashlib, sys
 from pathlib import Path
 
 TARGETS = [
@@ -83,7 +83,7 @@ def main():
         'files': files,
         'allPass': all_pass,
     }
-    print(json.dumps(out, indent=2, ensure_ascii=True))
+    sys.stdout.buffer.write((json.dumps(out, indent=2, ensure_ascii=True) + '\n').encode('ascii'))
     return 0 if all_pass else 1
 
 if __name__ == '__main__':

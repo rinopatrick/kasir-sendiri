@@ -7,8 +7,8 @@
   "stderr": "",
   "script": {
     "path": "docs/ops/ws03-r26-propagation-scan.py",
-    "bytes": 3922,
-    "sha256": "c24bbc93b5dbc2ece62210977a3e86237dd67d9455000af569d020ea6e92146a"
+    "bytes": 3970,
+    "sha256": "60ed2f49cf3f52e44fe7a10a3dad9684296360b89f720dd881b355e467d19297"
   },
   "outputArtifact": {
     "path": "docs/ops/ws03-r26-propagation-scan-output.json",

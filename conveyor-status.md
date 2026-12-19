@@ -1115,3 +1115,7 @@ R4 r22 correction substantif (2 commit): executor program nyata entrypoint+3 CLI
 
 - Seam r6 NEEDS-CHANGES 5 blocker (fan-out schema line tidak terupdate 512vs2048, POS fixtures signature invalid, sweep 13/15 precedence NEG-004, synthesizeUnionPairs tidak byte-constructible + normalization incomplete protectedMetadata/re-sign, NEG-012/015 scalar contradiction). Positif diakui: extraction byte-level PASS independen, ADV-006v2 reproduce, regression r1-r5 utuh. Correction r7 dispatched mcp:0f8bdb06. Verify PASS.
 - Running: ws04 r19 review mcp:8cfb3bd6, r4 r24 correction mcp:9e5bd5c8.
+
+---
+
+## 2026-12-19T16:14:04Z — r4 r24 selesai, review r24 mcp:c994419c; root cause fence chr(96)*3 zero-backtick; running: ws04-r19-review mcp:8cfb3bd6, seam-r7-corr mcp:0f8bdb06

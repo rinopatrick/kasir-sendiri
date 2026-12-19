@@ -1,7 +1,7 @@
 # Federated bridge amendments R2 — 2026-12
 
-Tanggal: 2026-12  
-Status: **authoritative design amendment; implementation tetap frozen**  
+Tanggal: 2026-12
+Status: **authoritative design amendment; implementation tetap frozen**
 Scope lane: docs-only WS-03e. Tidak ada perubahan `src/`, `scripts/`, `package.json`, atau `package-lock.json`; archive-boundary/copy-forward design tidak diedit.
 
 ## 1. Sumber dan keputusan

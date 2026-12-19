@@ -216,7 +216,7 @@ Prioritas ini bukan implementation order final; hanya urutan nilai audit untuk m
 
 Repo verification dilakukan sebelum audit:
 
-- Worktree: `C:/Users/patri/.t3/worktrees/kasir-sendiri/x-audit-migration-test--a42b61f551a4778b`
+- Worktree: `<t3-worktree>/x-audit-migration-test--a42b61f551a4778b`
 - Remote: `rinopatrick/kasir-sendiri`
 - Branch: `x/audit-migration-test-contract-coverage`
 - HEAD awal persis anchor `5c9cc5f7d8c181d621c17f584081702105c21aa3`

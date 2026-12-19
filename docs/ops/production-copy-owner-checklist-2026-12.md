@@ -1,7 +1,7 @@
 # Owner-ready checklist — copy produksi rehearsal WS-00
 
-Tanggal: 2026-12  
-Status: **checklist isi-tangan untuk owner; bukan izin copy sebelum ditandatangani**  
+Tanggal: 2026-12
+Status: **checklist isi-tangan untuk owner; bukan izin copy sebelum ditandatangani**
 Dokumen induk: `docs/ops/production-copy-governance-2026-12.md`
 
 Gunakan satu checklist per rehearsal cycle. Gunakan satu inventory row per copy. Bila satu item gagal atau tidak dapat dibuktikan, **STOP**. Jangan membuat copy pengganti diam-diam, jangan menghapus evidence, dan jangan melanjutkan rehearsal sampai owner memutuskan.

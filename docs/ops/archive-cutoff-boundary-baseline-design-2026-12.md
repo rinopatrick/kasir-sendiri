@@ -1,7 +1,7 @@
 # Desain WS-03b/c: canonical signed boundary manifest dan opening baselines
 
-Tanggal: 2026-12  
-Lane: `plan-archive-cutoff-boundary`  
+Tanggal: 2026-12
+Lane: `plan-archive-cutoff-boundary`
 Status: **design-only amended v1.2/cross-design reconciled; authoritative integration contract; belum implementation**
 
 Dokumen ini merinci WS-03b/c dari `docs/ops/pre-migration-program-r2-2026-12.md`. Ia mengikat desain induk `docs/ops/archive-cutoff-migration-design-2026-12.md`, hardening R21 `docs/ops/cutoff-security-hardening-2026-12.md`, EM6 streaming `docs/ops/em6-streaming-redesign-2026-12.md`, copy-forward WS-03d `docs/ops/copy-forward-engine-design-2026-12.md`, dan federated bridge WS-03e `docs/ops/federated-reporting-bridge-design-2026-12.md`. Amendemen v1.1 menutup review adversarial `docs/reviews/archive-boundary-design-adversarial-2026-12.md` dan audit closure `docs/ops/cross-cutoff-domain-closure-2026-12.md`; amendemen v1.2/§0A menyelaraskan dokumen ini ke `docs/reviews/ws03-cross-design-reconciliation-2026-12.md`. Owner belum membuka freeze implementation; dokumen ini tidak mengubah `src/`, tidak mengubah desain WS-03d/e, dan tidak membuka production GO.

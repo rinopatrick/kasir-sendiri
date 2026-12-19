@@ -1,10 +1,10 @@
 # Adversarial design review — copy-forward execution engine
 
-Tanggal: 2026-12  
-Lane: `x/audit-copyforward-design-adversarial`  
-Base integrasi terverifikasi: `c533034fd5af70630ea547f0a8aa3ba9edc59905`  
-Remote terverifikasi: `https://github.com/rinopatrick/kasir-sendiri.git`  
-Anchor terverifikasi: `docs/ops/em6-streaming-redesign-2026-12.md` ada pada HEAD  
+Tanggal: 2026-12
+Lane: `x/audit-copyforward-design-adversarial`
+Base integrasi terverifikasi: `c533034fd5af70630ea547f0a8aa3ba9edc59905`
+Remote terverifikasi: `https://github.com/rinopatrick/kasir-sendiri.git`
+Anchor terverifikasi: `docs/ops/em6-streaming-redesign-2026-12.md` ada pada HEAD
 Freeze: dipatuhi. Review ini docs-only; tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 
 ## 0. Verdict eksekutif

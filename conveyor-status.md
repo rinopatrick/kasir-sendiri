@@ -493,7 +493,7 @@ Sampai audit itu selesai, tidak ada push. Ini bukan penolakan permanen; ini gate
 
 ## 2026-12-18T13:43:47Z — watcher read-only dipasang untuk lane aktif
 
-Sesuai `playbook-t3-orchestration.md` (dibaca dari `C:/Users/patri/Projects/office/playbook-t3-orchestration.md`), satu watcher per lane kini aktif. Semuanya read-only, polling maksimum 60 detik, batas 45 menit, dan hanya melapor saat terminal/owner-gate:
+Sesuai `playbook-t3-orchestration.md` (dibaca dari `<office-repo>/playbook-t3-orchestration.md`), satu watcher per lane kini aktif. Semuanya read-only, polling maksimum 60 detik, batas 45 menit, dan hanya melapor saat terminal/owner-gate:
 
 | Target | Watcher agent |
 |---|---|

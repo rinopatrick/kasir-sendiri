@@ -1,10 +1,10 @@
 # Adversarial re-review R2 — federated exact reporting bridge — 2026-12
 
-Tanggal: 2026-12  
-Lane: `audit-federated-bridge-adversarial-r2`  
-Branch/worktree: `x/audit-federated-bridge-adversarial-r2`  
-Base/HEAD review: `5b85990a8a37e0234fd8e5acca716ce200828b14`  
-Status: **final docs-only adversarial re-review**  
+Tanggal: 2026-12
+Lane: `audit-federated-bridge-adversarial-r2`
+Branch/worktree: `x/audit-federated-bridge-adversarial-r2`
+Base/HEAD review: `5b85990a8a37e0234fd8e5acca716ce200828b14`
+Status: **final docs-only adversarial re-review**
 Freeze: dipatuhi. Tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`; satu-satunya file repo yang ditulis adalah dokumen ini.
 
 Notasi line evidence:

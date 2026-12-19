@@ -1,7 +1,7 @@
 # EM-6 canonical characterization — 2026-12
 
-Lane: `x/test-em6-canonical-characterization`  
-Basis integrasi awal: `3b30058`  
+Lane: `x/test-em6-canonical-characterization`
+Basis integrasi awal: `3b30058`
 Status: **golden input WS-02 ter-capture; implementasi `src/` tidak diubah**
 
 ## 1. Ruang lingkup dan metode

@@ -1,10 +1,10 @@
 # Changelog amendemen R2 — copy-forward execution engine
 
-Tanggal: 2026-12-18  
-Lane: `plan-copyforward-amendments-r2`  
-Base integrasi terverifikasi: `a8f81945f62b7eccfa9da5c5a034bd0f01b9b32b`  
-Remote terverifikasi: `https://github.com/rinopatrick/kasir-sendiri.git`  
-Anchor terverifikasi: `docs/ops/em6-streaming-redesign-2026-12.md` ada pada HEAD  
+Tanggal: 2026-12-18
+Lane: `plan-copyforward-amendments-r2`
+Base integrasi terverifikasi: `a8f81945f62b7eccfa9da5c5a034bd0f01b9b32b`
+Remote terverifikasi: `https://github.com/rinopatrick/kasir-sendiri.git`
+Anchor terverifikasi: `docs/ops/em6-streaming-redesign-2026-12.md` ada pada HEAD
 Freeze: dipatuhi. Amendemen ini docs-only; tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 
 ## 0. Ringkasan

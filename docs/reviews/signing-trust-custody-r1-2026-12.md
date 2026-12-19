@@ -18,7 +18,7 @@ Dokumen ketiga ini adalah review/changelog lane. Tidak ada implementation code y
 Sebelum penulisan, lane memverifikasi:
 
 ```text
-pwd                    C:/Users/patri/.t3/worktrees/kasir-sendiri/x-plan-trust-custody-ev-8a15efa1ed25695e
+pwd                    <t3-worktree>/x-plan-trust-custody-ev-8a15efa1ed25695e
 git rev-parse HEAD     5c9cc5f7d8c181d621c17f584081702105c21aa3
 expected base          5c9cc5f7d8c181d621c17f584081702105c21aa3
 git remote             origin https://github.com/rinopatrick/kasir-sendiri.git

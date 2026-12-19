@@ -3764,21 +3764,388 @@ Hold state closed enum v1 adalah satu-satunya machine vocabulary: `HOLD_NONE`, `
 | `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` missing/corrupt/unknown | `HOLD_ACTIVE` | conservative state-memory recovery; incident evidence; destruction blocked |
 | `HOLD_RELEASED` | new valid placement | `HOLD_ACTIVE` | new placement event; release lama tidak dipakai |
 
-Legal-hold lifecycle R6 exact ordering guards: renewal event valid hanya bila authority/scope/content/digest valid, `newDeadlineUtc > currentDeadlineUtc`, renewal commit timestamp exact, dan evidence committed atomically before state effect. Early renewal requires `renewalCommitUtc <= currentDeadlineUtc`; late renewal requires prior state `REVIEW_OVERDUE` and keeps overdue interval immutable. Renewal commit exactly at deadline is on-time/equality-valid. Scan unknown/failure/fork adalah **separate non-state scan machine** yang menggate destruction/release effects, bukan hold state tambahan: scan states `SCAN_NOT_RUN/SCAN_COMPLETE/SCAN_UNKNOWN/SCAN_FAILED/SCAN_FORKED`; only `SCAN_COMPLETE` dengan residual digest valid permits destruction evaluation; semua lain fail-closed tanpa mengubah hold state.
+Legal-hold lifecycle R7 exact ordering guards: renewal event valid hanya bila authority/scope/content/digest valid, `newDeadlineUtc > currentDeadlineUtc`, renewal commit timestamp exact, dan evidence committed atomically before state effect. Early renewal requires `renewalCommitUtc < currentDeadlineUtc`; on-time renewal requires equality exact `renewalCommitUtc == currentDeadlineUtc`; late renewal requires prior state `REVIEW_OVERDUE` and keeps overdue interval immutable. Renewal commit exactly at deadline is on-time/equality-valid. Unknown ordering/timestamp inversion membuat vector invalid, bukan pass.
 
-Concrete lifecycle vectors:
-| vector | concrete input ordering | expected exact |
-|---|---|---|
-| `LH-EQUALITY-001` | state `HOLD_ACTIVE`, `now==deadline`, no renewal/release | tetap `HOLD_ACTIVE`; scan/destruction blocked |
-| `LH-EARLY-RENEW-001` | renewal commit `deadline-1us`, new deadline `deadline+1day` | tetap `HOLD_ACTIVE`; deadline updated; prior evidence immutable |
-| `LH-ONTIME-RENEW-001` | renewal commit `deadline` exact, new deadline valid | tetap `HOLD_ACTIVE`; equality treated on-time |
-| `LH-LATE-RENEW-001` | state `REVIEW_OVERDUE`, renewal commit `deadline+1us`, new deadline valid | `HOLD_ACTIVE`; overdue interval immutable |
-| `LH-BAD-RENEW-001` | new deadline <= current deadline | renewal invalid; state unchanged; destruction blocked |
-| `LH-SCAN-UNKNOWN-001` | hold otherwise releasable, scan state `SCAN_UNKNOWN` | destruction blocked; hold state unchanged |
-| `LH-SCAN-FORK-001` | scan state `SCAN_FORKED` | destruction blocked; incident evidence required |
+Scan adalah separate non-state machine yang menggate destruction/release effects, bukan hold state tambahan. Scan state enum exact: `SCAN_NOT_RUN`, `SCAN_RUNNING`, `SCAN_COMPLETE`, `SCAN_UNKNOWN`, `SCAN_FAILED`, `SCAN_FORKED`. Scan event enum exact: `START_SCAN`, `SCAN_PASS_COMMITTED`, `SCAN_MEDIA_UNRESOLVED`, `SCAN_IO_OR_SCHEMA_ERROR`, `SCAN_DIGEST_CONFLICT`, `SCAN_TIMEOUT`, `RETRY_SCAN`, `FORK_RESOLUTION_COMMITTED`. Transition table concrete total; semua `(state,event)` lain illegal dengan `LEGAL_HOLD_SCAN_TRANSITION_INVALID`:
 
-Vector objects harus menyimpan timestamps decimal strings, proof refs, scan state enum, expected state, expected error token. Unknown ordering/timestamp inversion membuat vector invalid, bukan pass.
+| from scan state | event | guard exact | to scan state |
+|---|---|---|---|
+| `SCAN_NOT_RUN` | `START_SCAN` | inventory snapshot + scanAttemptId + scope digest valid | `SCAN_RUNNING` |
+| `SCAN_NOT_RUN` | `SCAN_DIGEST_CONFLICT` | conflicting prior scan evidence detected before start | `SCAN_FORKED` |
+| `SCAN_RUNNING` | `START_SCAN` | same scanAttemptId and byte-identical request; idempotent no-op | `SCAN_RUNNING` |
+| `SCAN_RUNNING` | `SCAN_PASS_COMMITTED` | all known copies/media scanned; residual digest committed atomically | `SCAN_COMPLETE` |
+| `SCAN_RUNNING` | `SCAN_MEDIA_UNRESOLVED` | known media/copy cannot be resolved within scan envelope | `SCAN_UNKNOWN` |
+| `SCAN_RUNNING` | `SCAN_IO_OR_SCHEMA_ERROR` | IO/schema/evidence encoding failure without digest conflict | `SCAN_FAILED` |
+| `SCAN_RUNNING` | `SCAN_DIGEST_CONFLICT` | two conflicting scan/evidence digests for same scope | `SCAN_FORKED` |
+| `SCAN_RUNNING` | `SCAN_TIMEOUT` | scan deadline envelope exhausted without completion proof | `SCAN_UNKNOWN` |
+| `SCAN_UNKNOWN` | `RETRY_SCAN` | new scanAttemptId; prior unknown evidence retained | `SCAN_RUNNING` |
+| `SCAN_UNKNOWN` | `SCAN_DIGEST_CONFLICT` | conflicting scan evidence appears | `SCAN_FORKED` |
+| `SCAN_FAILED` | `RETRY_SCAN` | new scanAttemptId; prior failure evidence retained | `SCAN_RUNNING` |
+| `SCAN_FAILED` | `SCAN_DIGEST_CONFLICT` | conflicting scan evidence appears | `SCAN_FORKED` |
+| `SCAN_FORKED` | `SCAN_DIGEST_CONFLICT` | additional conflicting evidence; append-only no-op state | `SCAN_FORKED` |
+| `SCAN_FORKED` | `FORK_RESOLUTION_COMMITTED` | incident/quarantine disposition plus canonical head proof committed; new scanAttemptId | `SCAN_RUNNING` |
+| `SCAN_COMPLETE` | `START_SCAN` | fresh rescan with new scanAttemptId | `SCAN_RUNNING` |
+| `SCAN_COMPLETE` | `SCAN_DIGEST_CONFLICT` | later contradictory scan evidence for same scope | `SCAN_FORKED` |
 
+Gate precedence exact: `SCAN_FORKED` mengalahkan semua outcome lain sampai fork-resolution proof committed; `SCAN_UNKNOWN`/`SCAN_FAILED` fail-closed tetapi boleh retry dengan attempt baru; `SCAN_COMPLETE` hanya valid bila residual digest, known-copy closure, scan timestamps, dan evidence commit valid. Scan machine tidak mengubah hold state; ia hanya mengizinkan atau memblokir destruction evaluation. Retry tidak menghapus evidence unknown/failure/fork lama.
+
+Canonical lifecycle/scan vector objects embedded berikut adalah machine vectors `artifact-cas-legal-hold-lifecycle-vector.v1`, bukan prose rows. Field set exact: vector metadata, initial/deadline/now decimal microsecond strings, operation enum `EVALUATE_DEADLINE`/`RENEW_HOLD`/`EVALUATE_DESTRUCTION_GATE`, tagged renewal object, scan object, proofArtifacts berisi canonicalBytes+digest synthetic proof yang independently constructible, dan expected output object. Error token enum exact: `NONE`, `LEGAL_HOLD_RENEWAL_DEADLINE_NOT_INCREASING`, `LEGAL_HOLD_SCAN_NOT_COMPLETE`, `LEGAL_HOLD_SCAN_FORKED`. Scan timestamp `"0"` berarti absent/incomplete; selain itu completed harus >= started.
+
+```json
+[
+  {
+    "schema": "artifact-cas-legal-hold-lifecycle-vector.v1",
+    "vectorId": "LH-EQUALITY-001",
+    "initialHoldState": "HOLD_ACTIVE",
+    "currentDeadlineUtcMicros": "1700000000000000",
+    "nowUtcMicros": "1700000000000000",
+    "operation": "EVALUATE_DEADLINE",
+    "renewal": {
+      "present": false
+    },
+    "scan": {
+      "scanId": "scan-lh-equality-001",
+      "scanState": "SCAN_NOT_RUN",
+      "scanStartedUtcMicros": "1699999999999990",
+      "scanCompletedUtcMicros": "0",
+      "residualScanDigest": {
+        "present": false
+      }
+    },
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-equality-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-equality-001\",\"result\":\"equality-remains-active\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "54abe465c3edd61027d9408a85aeffdc83eea91ed1d1901d4572cca9be5c21b3"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "deadlineUtcMicros": "1700000000000000",
+      "scanState": "SCAN_NOT_RUN",
+      "destructionEvaluationAllowed": false,
+      "errorToken": "NONE",
+      "holdCheckOutcome": "BLOCKED_ACTIVE"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-lifecycle-vector.v1",
+    "vectorId": "LH-EARLY-RENEW-001",
+    "initialHoldState": "HOLD_ACTIVE",
+    "currentDeadlineUtcMicros": "1700000000000000",
+    "nowUtcMicros": "1699999999999999",
+    "operation": "RENEW_HOLD",
+    "renewal": {
+      "present": true,
+      "value": {
+        "renewalCommitUtcMicros": "1699999999999999",
+        "newDeadlineUtcMicros": "1700086400000000",
+        "authorityProofRef": {
+          "schemaName": "artifact-cas-legal-hold-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-lh-early-renew-001",
+          "sha256": "35503563c69ece94f56b070bd700aa4fb1538229d5013787033573945ffca4aa"
+        },
+        "scopeDigest": "90e560f800cecec7f6f48f2e7b585a024b8d51d1b3f793ad3bb0948aaa767f60",
+        "witnessProofRef": {
+          "schemaName": "artifact-cas-legal-hold-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-lh-early-renew-001",
+          "sha256": "35503563c69ece94f56b070bd700aa4fb1538229d5013787033573945ffca4aa"
+        }
+      }
+    },
+    "scan": {
+      "scanId": "scan-lh-early-renew-001",
+      "scanState": "SCAN_NOT_RUN",
+      "scanStartedUtcMicros": "1699999999999990",
+      "scanCompletedUtcMicros": "0",
+      "residualScanDigest": {
+        "present": false
+      }
+    },
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-early-renew-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-early-renew-001\",\"result\":\"early-renewal-valid\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "35503563c69ece94f56b070bd700aa4fb1538229d5013787033573945ffca4aa"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "deadlineUtcMicros": "1700086400000000",
+      "scanState": "SCAN_NOT_RUN",
+      "destructionEvaluationAllowed": false,
+      "errorToken": "NONE",
+      "holdCheckOutcome": "BLOCKED_ACTIVE"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-lifecycle-vector.v1",
+    "vectorId": "LH-ONTIME-RENEW-001",
+    "initialHoldState": "HOLD_ACTIVE",
+    "currentDeadlineUtcMicros": "1700000000000000",
+    "nowUtcMicros": "1700000000000000",
+    "operation": "RENEW_HOLD",
+    "renewal": {
+      "present": true,
+      "value": {
+        "renewalCommitUtcMicros": "1700000000000000",
+        "newDeadlineUtcMicros": "1700086400000000",
+        "authorityProofRef": {
+          "schemaName": "artifact-cas-legal-hold-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-lh-ontime-renew-001",
+          "sha256": "7fbbc52ea564cce448ffbed9e193829fffd78ba9f1b6555e489119adf4fda95c"
+        },
+        "scopeDigest": "860ffdbfd9b072c9eb748afa8101dbb9b7d686bf66ae9f862fa07739cbf83892",
+        "witnessProofRef": {
+          "schemaName": "artifact-cas-legal-hold-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-lh-ontime-renew-001",
+          "sha256": "7fbbc52ea564cce448ffbed9e193829fffd78ba9f1b6555e489119adf4fda95c"
+        }
+      }
+    },
+    "scan": {
+      "scanId": "scan-lh-ontime-renew-001",
+      "scanState": "SCAN_NOT_RUN",
+      "scanStartedUtcMicros": "1699999999999990",
+      "scanCompletedUtcMicros": "0",
+      "residualScanDigest": {
+        "present": false
+      }
+    },
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-ontime-renew-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-ontime-renew-001\",\"result\":\"ontime-renewal-valid\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "7fbbc52ea564cce448ffbed9e193829fffd78ba9f1b6555e489119adf4fda95c"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "deadlineUtcMicros": "1700086400000000",
+      "scanState": "SCAN_NOT_RUN",
+      "destructionEvaluationAllowed": false,
+      "errorToken": "NONE",
+      "holdCheckOutcome": "BLOCKED_ACTIVE"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-lifecycle-vector.v1",
+    "vectorId": "LH-LATE-RENEW-001",
+    "initialHoldState": "REVIEW_OVERDUE",
+    "currentDeadlineUtcMicros": "1700000000000000",
+    "nowUtcMicros": "1700000000000001",
+    "operation": "RENEW_HOLD",
+    "renewal": {
+      "present": true,
+      "value": {
+        "renewalCommitUtcMicros": "1700000000000001",
+        "newDeadlineUtcMicros": "1700086400000000",
+        "authorityProofRef": {
+          "schemaName": "artifact-cas-legal-hold-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-lh-late-renew-001",
+          "sha256": "e7a77d8732e8c6ab749da495876c4f9eee706e8ed50fac8942f875ff9ae554a9"
+        },
+        "scopeDigest": "33bad32a142821b1f0e7a4a541792bcf68d9cd9985c698138c589b7bd7bcb5eb",
+        "witnessProofRef": {
+          "schemaName": "artifact-cas-legal-hold-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-lh-late-renew-001",
+          "sha256": "e7a77d8732e8c6ab749da495876c4f9eee706e8ed50fac8942f875ff9ae554a9"
+        }
+      }
+    },
+    "scan": {
+      "scanId": "scan-lh-late-renew-001",
+      "scanState": "SCAN_NOT_RUN",
+      "scanStartedUtcMicros": "1699999999999990",
+      "scanCompletedUtcMicros": "0",
+      "residualScanDigest": {
+        "present": false
+      }
+    },
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-late-renew-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-late-renew-001\",\"result\":\"late-renewal-valid-overdue-preserved\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "e7a77d8732e8c6ab749da495876c4f9eee706e8ed50fac8942f875ff9ae554a9"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "deadlineUtcMicros": "1700086400000000",
+      "scanState": "SCAN_NOT_RUN",
+      "destructionEvaluationAllowed": false,
+      "errorToken": "NONE",
+      "holdCheckOutcome": "BLOCKED_ACTIVE"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-lifecycle-vector.v1",
+    "vectorId": "LH-BAD-RENEW-001",
+    "initialHoldState": "HOLD_ACTIVE",
+    "currentDeadlineUtcMicros": "1700000000000000",
+    "nowUtcMicros": "1699999999999999",
+    "operation": "RENEW_HOLD",
+    "renewal": {
+      "present": true,
+      "value": {
+        "renewalCommitUtcMicros": "1699999999999999",
+        "newDeadlineUtcMicros": "1700000000000000",
+        "authorityProofRef": {
+          "schemaName": "artifact-cas-legal-hold-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-lh-bad-renew-001",
+          "sha256": "1dc71ea0ba5c81f12e09ef1ca26e319c9c1a33e96a8d724d8912afd9d6216428"
+        },
+        "scopeDigest": "90e560f800cecec7f6f48f2e7b585a024b8d51d1b3f793ad3bb0948aaa767f60",
+        "witnessProofRef": {
+          "schemaName": "artifact-cas-legal-hold-synthetic-proof.v1",
+          "schemaVersion": "1",
+          "objectRef": "proof-lh-bad-renew-001",
+          "sha256": "1dc71ea0ba5c81f12e09ef1ca26e319c9c1a33e96a8d724d8912afd9d6216428"
+        }
+      }
+    },
+    "scan": {
+      "scanId": "scan-lh-bad-renew-001",
+      "scanState": "SCAN_NOT_RUN",
+      "scanStartedUtcMicros": "1699999999999990",
+      "scanCompletedUtcMicros": "0",
+      "residualScanDigest": {
+        "present": false
+      }
+    },
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-bad-renew-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-bad-renew-001\",\"result\":\"renewal-deadline-not-increasing\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "1dc71ea0ba5c81f12e09ef1ca26e319c9c1a33e96a8d724d8912afd9d6216428"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "deadlineUtcMicros": "1700000000000000",
+      "scanState": "SCAN_NOT_RUN",
+      "destructionEvaluationAllowed": false,
+      "errorToken": "LEGAL_HOLD_RENEWAL_DEADLINE_NOT_INCREASING",
+      "holdCheckOutcome": "BLOCKED_ACTIVE"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-lifecycle-vector.v1",
+    "vectorId": "LH-SCAN-UNKNOWN-001",
+    "initialHoldState": "HOLD_RELEASED",
+    "currentDeadlineUtcMicros": "1700000000000000",
+    "nowUtcMicros": "1700000000000002",
+    "operation": "EVALUATE_DESTRUCTION_GATE",
+    "renewal": {
+      "present": false
+    },
+    "scan": {
+      "scanId": "scan-lh-scan-unknown-001",
+      "scanState": "SCAN_UNKNOWN",
+      "scanStartedUtcMicros": "1699999999999990",
+      "scanCompletedUtcMicros": "0",
+      "residualScanDigest": {
+        "present": false
+      }
+    },
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-scan-unknown-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-scan-unknown-001\",\"result\":\"scan-unknown-blocks-destruction\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "d13ab8cf191e59fa39095a31eba5577c1ce37f13b40ddea5400f67a166c27a87"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_RELEASED",
+      "deadlineUtcMicros": "1700000000000000",
+      "scanState": "SCAN_UNKNOWN",
+      "destructionEvaluationAllowed": false,
+      "errorToken": "LEGAL_HOLD_SCAN_NOT_COMPLETE",
+      "holdCheckOutcome": "SCAN_UNKNOWN"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-lifecycle-vector.v1",
+    "vectorId": "LH-SCAN-FORK-001",
+    "initialHoldState": "HOLD_RELEASED",
+    "currentDeadlineUtcMicros": "1700000000000000",
+    "nowUtcMicros": "1700000000000002",
+    "operation": "EVALUATE_DESTRUCTION_GATE",
+    "renewal": {
+      "present": false
+    },
+    "scan": {
+      "scanId": "scan-lh-scan-fork-001",
+      "scanState": "SCAN_FORKED",
+      "scanStartedUtcMicros": "1699999999999990",
+      "scanCompletedUtcMicros": "0",
+      "residualScanDigest": {
+        "present": false
+      }
+    },
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-scan-fork-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-scan-fork-001\",\"result\":\"scan-fork-blocks-destruction\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "a0bcf3e5e44c75c4f8c8c567492d3447fe709d2c011111a32e6e2a60ca1e20af"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_RELEASED",
+      "deadlineUtcMicros": "1700000000000000",
+      "scanState": "SCAN_FORKED",
+      "destructionEvaluationAllowed": false,
+      "errorToken": "LEGAL_HOLD_SCAN_FORKED",
+      "holdCheckOutcome": "HOLD_REGISTRY_FORKED"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-lifecycle-vector.v1",
+    "vectorId": "LH-SCAN-COMPLETE-001",
+    "initialHoldState": "HOLD_RELEASED",
+    "currentDeadlineUtcMicros": "1700000000000000",
+    "nowUtcMicros": "1700000000000002",
+    "operation": "EVALUATE_DESTRUCTION_GATE",
+    "renewal": {
+      "present": false
+    },
+    "scan": {
+      "scanId": "scan-lh-scan-complete-001",
+      "scanState": "SCAN_COMPLETE",
+      "scanStartedUtcMicros": "1699999999999990",
+      "scanCompletedUtcMicros": "1699999999999999",
+      "residualScanDigest": {
+        "present": true,
+        "value": "45501354bf8a85be0d584994eb1d307328809856009c226b7bc3a8279b01d346"
+      }
+    },
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-scan-complete-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-scan-complete-001\",\"result\":\"scan-complete-permits-destruction-evaluation\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "5a9b3d4c368131a91a4640eeee6d75d91c28995b1c55bf08d3ec79856af94227"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_RELEASED",
+      "deadlineUtcMicros": "1700000000000000",
+      "scanState": "SCAN_COMPLETE",
+      "destructionEvaluationAllowed": true,
+      "errorToken": "NONE",
+      "holdCheckOutcome": "RELEASED_VALID"
+    }
+  }
+]
+```
+
+Mechanical oracle exact: equality vector harus tetap `HOLD_ACTIVE`; early/on-time/late renewal harus update deadline hanya bila increasing; bad renewal harus state-unchanged dengan error token exact; unknown/fork scan harus destruction-blocked; complete scan pada `HOLD_RELEASED` hanya mengizinkan destruction evaluation, bukan otomatis destruction.
 `holdCheck` outcome enum v1: `NONE_ACTIVE`, `RELEASED_VALID`, `BLOCKED_ACTIVE`, `BLOCKED_REVIEW_OVERDUE`, `SCAN_UNKNOWN`, `SCAN_FAILED`, `HOLD_REGISTRY_FORKED`, `RELEASE_INVALID`. Unknown/failed/forked/invalid semuanya fail-closed. Tidak ada outcome prose lain dan tidak ada lowercase compatibility value pada machine output.
 
 Per-copy propagation object logical `artifact-cas-legal-hold-propagation.v1` schema typed exact:

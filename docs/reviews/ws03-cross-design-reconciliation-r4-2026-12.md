@@ -584,4 +584,4 @@ Sweep sungguhan machine-executed round-21: 2 lines dikoreksi di luar section add
 
 ## Addendum propagation R22
 
-Pengakuan explicit: addendum R20 mengklaim coherence sweep yang tidak benar-benar dilakukan — false claim, dikoreksi di sini machine-explicit. Sweep R22 sungguhan executable embedded-executor verified. Revision current r13.
+Pengakuan explicit: addendum R20 mengklaim coherence sweep yang tidak benar-benar dilakukan — false claim, dikoreksi di sini machine-explicit. Sweep R22 sungguhan dieksekusi — KOREKSI round-25: klaim "embedded-executor verified" saat itu FALSE (executor inert/corrupt); verification executable baru terbukti round-24/25 dengan transcript committed-blob. False claim dikoreksi di tempatnya karena false claim bukan history. Revision current r13.

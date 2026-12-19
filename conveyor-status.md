@@ -1135,3 +1135,5 @@ R4 r22 correction substantif (2 commit): executor program nyata entrypoint+3 CLI
 ## 2026-12-19T16:49:05Z — r4-r25 correction selesai (2 commits: byte-diff companions + truth table + frozen-eval; disclosure atomic fix), independent review r25 dispatched mcp:ee0a1876; running ws04-r20-corr mcp:357638e1, seam-r7-review mcp:41219f8e
 
 ## 2026-12-19T16:56:20Z — integrasi seam-r7 review NEEDS-CHANGES (Ed25519 real PASS + sweep 15/15+2/2 reproduce NYATA; 3 blocker: policyRef schema missing, full-validation claim overstated, precedence rule11/trace NEG-009/013), correction r8 dispatched mcp:f3030096; running ws04-r20-corr mcp:357638e1, ws03-r25-review mcp:ee0a1876
+
+## 2026-12-19T17:01:29Z — ws04-r20 correction selesai (6 commits: closure-local terminal semantics, multiplicity truth table, substrate resolution), independent review r20 dispatched mcp:663e9d87; running seam-r8-corr mcp:f3030096, ws03-r25-review mcp:ee0a1876

@@ -1,7 +1,7 @@
-# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R10
+# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R11
 
 Tanggal: 2026-12
-Status: **amendment candidate koreksi R10; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
+Status: **amendment candidate koreksi R11; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
 
 Registry ini adalah kandidat single source untuk identitas artifact lintas WS-01/WS-02/WS-03b/c/d/e, chain EM6–EM10, exact federation lineage migration XG-22, dan signing/trust custody XG-25. Ia tidak menggantikan semantic authority domain masing-masing: partition/closure tetap `archive-cutoff-partition-closure-registry.v1`; selection executable tetap `copyforward-selection-matrix.v1`; report semantics tetap kontrak WS-03e; lineage/installer semantics tetap kontrak XG-22; custody/witness semantics tetap runbook XG-25. Registry ini hanya mengikat identitas, role, producer/consumer, binding, dan failure behavior artifact.
 
@@ -25,6 +25,8 @@ R12/R13 corrections: R12 menutup R11-01/02/03 (paths exact, completeness r4, pro
 
 R14 correction (revision r10, structural validation-order closure): (1) R13-01 — completeness kini STEP-9 eksplisit dalam validation order machine-complete dengan failureReason exact + counterexample proof test lane-authored machine-executed (omission invalid post-fix). (2) R13-02 — trust round-14/CAS round-7 states exact at-pin + state-manifest-consistency.v1 normative contract. (3) R13-03 — refreshNote current; point-in-time doctrine dipromosikan ke pointInTimeSemanticsContract normative machine contract. (4) R13-04 — revision increment r9 ke r10 per revisionPolicy sendiri (structural validation-rule change). Lane 28 tetap hard-blocked, bukan production GO.
 
+R15/R16/R17 corrections: R15 structural machine closure (completeness universe machine-generated, movingLaneStates structured). R16 lag-window doctrine + generic universe + zero-dual-authority. R17 (revision r11): lagWindow KNOWN closed root schema field dengan validation exact; verdict-extraction.v2 dua-form total (heading-form + metadata-line-form, coverage nol UNKNOWN at pin); v1/v2 rule withdrawals machine-explicit dengan supersededBy exact — zero divergent authority; refreshNote consistency rule enforcing current-pin reference. Lane 28 tetap hard-blocked, bukan production GO.
+
 ## 0A. Provenance pin, dependency manifest, dan invalidation machine contract
 
 Registry R5 memisahkan tiga hal yang pada R4 tercampur:
@@ -40,18 +42,18 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "schema": "cross-design-artifact-registry-currency.v3",
   "registryCandidateId": "ws03-r5-cross-design-artifact-registry-v1",
   "registryDocumentPath": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
-  "registryCandidateRevision": "r10",
+  "registryCandidateRevision": "r11",
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "ce0b463bc4c5da04db14406a49c1fc5fa0f6bd36",
+    "integrationCommit": "a000e3fb53200a677b73019f7eadbf897abf3dcc",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes",
-    "refreshNote": "r14 refresh: pin advanced mengikuti keeper tip ke 79c679587e755d095a894edfd786810f8cd2d48c dengan loop gate atomic re-read at execution; seluruh digest recomputed byte-exact. refreshNote wajib merujuk integrationCommit current pada field yang sama setiap refresh (rule dari r12)."
+    "refreshNote": "r17 refresh: pin = a000e3fb53200a677b73019f7eadbf897abf3dcc (keeper tip atomic re-read at execution dengan loop gate). refreshNoteConsistencyRule: field ini WAJIB memuat integrationCommit current byte-exact dalam teksnya — inconsistency antara refreshNote dan integrationCommit adalah invalid failureReason `provenance-inconsistency: refreshNote-stale`."
   },
   "selfIdentity": {
-    "candidateRevision": "r10",
-    "supersedesCandidateRevision": "r9",
+    "candidateRevision": "r11",
+    "supersedesCandidateRevision": "r10",
     "selfExemption": "integration, review, status movement, or ratification of this exact candidate revision is not dependency movement and never invalidates this candidate; only owner rejection or a newer ratified/superseding amendment triggers REGISTRY_SUPERSEDED_OR_REJECTED",
     "identityCorrectionNote": "r8 identity correction: the round-7 correction chain (commits cc48aa8..c6ce19c) was published with stale identity r6/supersedes-r5; this r8 refresh corrects the lineage exact: r6 (4cca7ad) -> r7 (c6ce19c) -> r8 (this refresh). r8 is a freshness/identity-only refresh of r7 and changes no closure substance."
   },
@@ -919,7 +921,12 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         }
       ],
       "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored",
-      "correctionInputCompletenessRule": "correction-input-completeness.v2 GENERATIVE: pada authoring revision N, validator WAJIB mechanically enumerate seluruh docs/reviews/ws03-r*-independent-review-*.md yang ada sebagai blob pada pinned integration commit (git ls-tree); setiap path hasil enumerasi WAJIB ada dalam dependency group ini dengan role correction-input exact — omission apapun adalah digest-visible inconsistency yang menginvalidasi currency block. Procedure exact: (1) ls-tree reviews at pin; (2) diff terhadap manifest entries; (3) set difference harus empty; (4) rule yang sama berlaku untuk moving-lane review evidence (ws04-remediation-r*, artifact-cas-*, trust-custody-*) — setiap integrated independent review atas lane yang rows-nya dicakup registry wajib ada. Rule ini menutup kelas defect R10-02/R11-02 secara generatif: completeness bukan lagi tambal-per-instance tetapi mechanical invariant yang dapat diverifikasi reviewer independent tanpa prose judgement."
+      "correctionInputCompletenessV2Withdrawal": {
+        "status": "withdrawn",
+        "normativeForce": "none",
+        "supersededBy": "completenessModel.v4-machine-closed generative universe + validation-order step-9",
+        "withdrawalNote": "v2 generative string-rule superseded oleh v4 machine-closed (generic filename universe + enumeratedInputSetDigest + unique-path invariant); v2 tidak lagi normative"
+      }
     }
   ],
   "contextScopes": [
@@ -1966,7 +1973,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "dependencyManifestVersionNote": "explicit decision r9: this field is a FORMAT version of the dependency manifest shape (groups/documents/digest semantics), NOT a pin stamp and NOT a candidate-revision stamp; pin provenance lives in provenancePin.integrationCommit and revision identity in registryCandidateRevision. The prior value r6-pin-2026-12-v1 was a stale misnomer surviving from r6; it is corrected here. Format unchanged since r5 — value remains v1.",
   "revisionPolicy": "revision-policy.v1 exact: substantive corrections yang mengubah machine model, wire schema, validation rule, atau digest semantics WAJIB increment registryCandidateRevision (r9 adalah substantive increment karena R9-01 mengubah artifactRole machine model); non-substantive errata murni pin-facts/title-label yang tidak mengubah machine semantics boleh mempertahankan revision dengan note eksplisit. Setiap increment wajib menyelaraskan machine revision, document title, status line, dan companion documents dalam satu kesatuan.",
-  "stateManifestConsistencyRule": "state-manifest-consistency.v1 NORMATIVE MACHINE CONTRACT: untuk setiap moving-lane independent review yang ada sebagai entry dalam dependencyManifest pada pinned integrationCommit, family blockingDependencies/stateEvidenceRefs/postPinObservations yang menyatakan review sama sebagai in-flight/dispatched-not-integrated adalah INVALID — state-inconsistent-with-manifest. Mechanical check: validator intersect manifest review paths per lane dengan stateEvidenceRefs family terkait; setiap manifest review wajib direferensikan stateEvidenceRefs dan tidak boleh dideskripsikan unintegrated. Violation menginvalidasi currency block dengan failureReason exact `state-inconsistent-with-manifest: <review-path>`.",
   "pointInTimeSemanticsContract": "point-in-time-semantics.v2 NORMATIVE MACHINE CONTRACT (promoted dari informational note): seluruh moving-lane states dalam currency block adalah fakta exact AT-PIN integrationCommit — validity byte-bound pada pin, bukan klaim keeper masa depan. Staleness post-pin BUKAN defect; defect hanya (1) fakta salah AT-PIN, atau (2) internal inconsistency pada observationAt sama, atau (3) state-inconsistent-with-manifest per state-manifest-consistency.v1. Consumer wajib menilai freshness terhadap pin exact; contract ini bagian machine-validation semantics.",
   "completenessModel": {
     "modelVersion": "completeness-model.v4-machine-closed",
@@ -2025,10 +2031,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     }
   },
   "movingLaneStates": {
-    "stateSchemaVersion": "moving-lane-states.v3-zero-dual-authority",
+    "stateSchemaVersion": "moving-lane-states.v3.1-grammar-v2",
     "generationRule": "object ini satu-satunya authority moving-lane states; SEMUA prose verdict/round statements di blockingDependencies/postPinObservations withdrawn — tidak ada dual authority",
     "orderingRule": "exact: integratedReviewsAtPin sorted ascending per (round numeric, path byte-wise) — ordering rule ini satu-satunya; tidak ada byte-wise-vs-round ambiguity",
-    "verdictExtraction": "per verdictExtractionGrammar v1 — enum closed, NEEDS-CHANGES precedence, UNKNOWN invalid",
+    "verdictExtraction": "per verdictExtractionGrammar v2 — dua-form total, coverage nol UNKNOWN at pin",
     "lanes": [
       {
         "laneId": "artifact-cas",
@@ -2326,7 +2332,26 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     ],
     "auditabilityClaim": "independent reviewer dapat machine-verify exactly review mana yang post-date pin dan bahwa disclosure byte-equal set itu — staleness menjadi machine-checkable tanpa manual trust; residual manual hanya produksi revalidation artifact itu sendiri"
   },
-  "verdictExtractionGrammar": "verdict-extraction.v1 EXACT: locate first heading line matching regex ^#{1,3}\\s+0?\\.?\\s*Verdict dalam review blob; scan forward maksimal 40 lines dari heading; token pertama READY-INTEGRATE atau NEEDS-CHANGES (uppercase exact, dengan atau tanpa bold markers) menentukan verdict; bila keduanya ada dalam scan window, NEEDS-CHANGES wins (konservatif); enum closed {READY-INTEGRATE, NEEDS-CHANGES}; failure behavior exact: tidak ada token dalam window → verdict UNKNOWN dan state object INVALID dengan failureReason `verdict-extraction-failure: <path>` — UNKNOWN bukan valid verdict untuk production reliance"
+  "verdictExtractionGrammar": "verdict-extraction.v2 EXACT TOTAL atas dua representation forms yang terenumerasi di universe at-pin: FORM-A heading-form (37/40 blobs at r16-pin): heading line matching ^#{1,3}\\s+0?\\.?\\s*Verdict, scan forward maksimal 40 lines, token pertama READY-INTEGRATE/NEEDS-CHANGES (uppercase exact, bold atau plain); FORM-B metadata-line-form (5/40 blobs at r16-pin): plain metadata line matching ^Verdict:\\s*\\*\\*(READY-INTEGRATE|NEEDS-CHANGES)\\*\\* dalam 30 lines pertama dokumen (tanpa heading); validator wajib mencoba FORM-A lalu FORM-B; bila keduanya match dengan verdict berbeda, NEEDS-CHANGES wins konservatif; enum closed {READY-INTEGRATE, NEEDS-CHANGES}; failure behavior exact: tidak ada form yang yield token → verdict UNKNOWN, state object INVALID failureReason `verdict-extraction-failure: <path>`; UNKNOWN never valid untuk production reliance. Coverage proof: enumeration machine atas 40 universe blobs at pin menghasilkan nol UNKNOWN — grammar total atas forms yang ada.",
+  "stateManifestConsistencyRuleV1Withdrawal": {
+    "status": "withdrawn",
+    "normativeForce": "none",
+    "supersededBy": "movingLaneStates.consistencyRule state-manifest-consistency.v3",
+    "withdrawalNote": "v1 string-rule tidak lagi normative apapun; satu-satunya authority executable adalah v3 dalam movingLaneStates machine object — tidak ada dua authority aktif semantically divergen"
+  },
+  "revalidationRootSchemaExtension": {
+    "extensionVersion": "revalidation-root-schema.v2-lagwindow",
+    "note": "SATU-SATUNYA schema extension pada round-17: lagWindow menjadi KNOWN closed field pada revalidation root; tidak ada field lain ditambahkan",
+    "knownFields": [
+      "lagWindow",
+      "lagWindow.evaluatedCommit",
+      "lagWindow.pinnedUniverseDigest",
+      "lagWindow.evaluatedUniverseDigest",
+      "lagWindow.addedPaths",
+      "lagWindow.addedPathsDigests"
+    ],
+    "closedSemantics": "root schema tetap closed — unknown fields rejected; lagWindow optional pada revalidation artifact tetapi WAJIB ada bila evaluatedCommit != provenancePin.integrationCommit; bila absent padahal wajib → failureReason `lag-window-violation: missing-required-lagWindow-field`"
+  }
 }
 ```
 
@@ -2356,7 +2381,13 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 | `schema` | string | byte-equal constant `cross-design-artifact-registry-revalidation.v1` |
 | `revalidationId` | string(1..160) | unique per artifact; reuse invalid |
 | `registryCandidateId` | string | byte-equal `registryCandidateId` pada currency block yang dievaluasi |
-| `registryRevision` | string | byte-equal `registryCandidateRevision` yang dievaluasi (current-exact untuk revision berlaku, misal `r10`) |
+| `registryRevision` | string | byte-equal `registryCandidateRevision` yang dievaluasi (current-exact untuk revision berlaku, misal `r11`) |
+| `lagWindow` | object\|absent | KNOWN closed field — wajib ada bila evaluatedCommit != provenancePin.integrationCommit; absent padahal wajib = invalid `lag-window-violation: missing-required-lagWindow-field` |
+| `lagWindow.evaluatedCommit` | string | commit dievaluasi saat revalidation diproduksi |
+| `lagWindow.pinnedUniverseDigest` | string | byte-equal completenessModel.enumeratedInputSetDigest.value |
+| `lagWindow.evaluatedUniverseDigest` | string | recompute enumerated input set pada evaluatedCommit |
+| `lagWindow.addedPaths` | array[string] | sorted ascending; wajib byte-equal set-difference(enumerated universe at evaluatedCommit, at pinnedCommit); undisclosed post-pin addition invalidating `lag-window-violation: undisclosed-post-pin-addition: <path>` |
+| `lagWindow.addedPathsDigests` | object\|absent | optional per-path blobSha256 pada evaluatedCommit |
 | `registryContentDigest` | string | `sha256:` + 64 lowercase hex sha256 atas **exact bytes file markdown registry** yang dievaluasi; mismatch berarti artifact tidak terikat candidate ini |
 | `evaluatedIntegrationBranch` | string | branch yang dievaluasi, misal `integrate/keeper` |
 | `evaluatedIntegrationCommit` | string | 40 lowercase hex commit yang dievaluasi |

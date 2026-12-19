@@ -4633,7 +4633,7 @@ Precedence exact:
 
 Section ini adalah machine-exact refinement dari section 10.5. Bila prose lama berbeda, enum/table di sini menang. Ia tidak memberi legal/owner authority baru; actor/legal authority tetap upstream/owner evidence.
 
-Hold state closed enum v1 adalah satu-satunya machine vocabulary: `HOLD_NONE`, `HOLD_ACTIVE`, `REVIEW_OVERDUE`, `RELEASE_PENDING_VERIFICATION`, `HOLD_RELEASED`. Initial object state `HOLD_NONE`. `priorBlockingState` memakai tagged presence object exact `{"present":false}` atau `{"present":true,"value":"<hold state enum>"}`. Lifecycle event closed enum exact: `HOLD_PLACEMENT_COMMITTED`, `DEADLINE_EQUAL_OR_BEFORE`, `DEADLINE_PASSED`, `RENEWAL_COMMITTED_ON_TIME`, `RENEWAL_COMMITTED_LATE`, `RELEASE_REQUESTED`, `RELEASE_VALID_COMMITTED`, `RELEASE_INVALID_PRIOR_ACTIVE`, `RELEASE_INVALID_PRIOR_OVERDUE`, `STATE_MEMORY_MISSING_CORRUPT_UNKNOWN`, `NEW_PLACEMENT_COMMITTED`. Tidak ada slash/comma/multi-state expansion dan tidak ada dynamic non-enum target. Event derivation precedence exact untuk `RELEASE_PENDING_VERIFICATION`: (1) validate `priorBlockingState` terlebih dahulu; missing/corrupt/unknown selalu menjadi event `STATE_MEMORY_MISSING_CORRUPT_UNKNOWN` dan menang atas release proof valid/invalid/forked; (2) hanya bila memory valid, classify release proof; invalid/unknown/forked dipetakan ke event prior-state exact; (3) valid release memakai `RELEASE_VALID_COMMITTED`. Semua `(state,event)` lain illegal dengan error `LEGAL_HOLD_TRANSITION_INVALID`:
+Hold state closed enum v1 adalah satu-satunya machine vocabulary: `HOLD_NONE`, `HOLD_ACTIVE`, `REVIEW_OVERDUE`, `RELEASE_PENDING_VERIFICATION`, `HOLD_RELEASED`. Initial object state `HOLD_NONE`. `priorBlockingState` memakai tagged presence object exact `{"present":false}` atau `{"present":true,"value":"<hold state enum>"}`. Memory-validity predicate total atas input machine `(taggedState,evidenceOutcome)`: (1) `evidenceOutcome=RESOLVED` + `{"present":true,"value":"HOLD_ACTIVE"}` adalah `VALID_ACTIVE`; (2) resolved + value `REVIEW_OVERDUE` adalah `VALID_OVERDUE`; (3) resolved + `{"present":false}` adalah `MISSING`; (4) resolved + value encoding-valid tetapi semantically impossible untuk prior blocking state (`HOLD_NONE`, `RELEASE_PENDING_VERIFICATION`, atau `HOLD_RELEASED`) adalah `CORRUPT` dengan reason `IMPOSSIBLE_PRIOR_STATE`; (5) resolved malformed/unknown enum/tag shape adalah `CORRUPT` dengan reason `MEMORY_ENCODING_INVALID`; (6) `evidenceOutcome=ABSENT` adalah `MISSING`; (7) `evidenceOutcome=UNRESOLVED` atau `FORKED` adalah `UNKNOWN` dan menang atas byte placeholder apa pun. Hanya `VALID_ACTIVE`/`VALID_OVERDUE` adalah memory valid. Lifecycle event closed enum exact: `HOLD_PLACEMENT_COMMITTED`, `DEADLINE_EQUAL_OR_BEFORE`, `DEADLINE_PASSED`, `RENEWAL_COMMITTED_ON_TIME`, `RENEWAL_COMMITTED_LATE`, `RELEASE_REQUESTED`, `RELEASE_VALID_COMMITTED`, `RELEASE_INVALID_PRIOR_ACTIVE`, `RELEASE_INVALID_PRIOR_OVERDUE`, `STATE_MEMORY_MISSING_CORRUPT_UNKNOWN`, `NEW_PLACEMENT_COMMITTED`. Tidak ada slash/comma/multi-state expansion dan tidak ada dynamic non-enum target. Event derivation precedence exact untuk `RELEASE_PENDING_VERIFICATION`: (1) evaluate memory predicate di atas terlebih dahulu; setiap `MISSING`/`CORRUPT`/`UNKNOWN` selalu menjadi event `STATE_MEMORY_MISSING_CORRUPT_UNKNOWN` dan menang atas release proof valid/invalid/unknown/forked; (2) hanya `VALID_ACTIVE`/`VALID_OVERDUE` yang melanjutkan release-proof classification; invalid/unknown/forked dipetakan ke event prior-state exact; (3) valid release memakai `RELEASE_VALID_COMMITTED`. Semua `(state,event)` lain illegal dengan error `LEGAL_HOLD_TRANSITION_INVALID`:
 
 | from | event | guard exact | to | evidence effect |
 |---|---|---|---|---|
@@ -5033,7 +5033,7 @@ Canonical lifecycle/scan vector objects embedded berikut adalah machine vectors 
 
 Mechanical oracle exact: equality vector harus tetap `HOLD_ACTIVE`; early/on-time/late renewal harus update deadline hanya bila increasing; bad renewal harus state-unchanged dengan error token exact; unknown/fork scan harus destruction-blocked; complete scan pada `HOLD_RELEASED` hanya mengizinkan destruction evaluation, bukan otomatis destruction.
 
-Lifecycle state-memory negative vectors embedded berikut adalah canonical machine vectors `artifact-cas-legal-hold-memory-negative-vector.v1`. Field set exact: vector metadata, initial state, tagged priorBlockingState input, memoryStatus enum `VALID/MISSING/CORRUPT/UNKNOWN`, releaseProofStatus enum `VALID/INVALID/UNKNOWN/FORKED`, decimal microsecond timestamps, proofArtifacts canonical bytes, dan expected output. Error token tambahan exact: `LEGAL_HOLD_PRIOR_STATE_MEMORY_INVALID`. Vector-vector ini menguji precedence overlap: memory missing/corrupt/unknown harus menang atas release proof apa pun, termasuk release yang otherwise valid.
+Lifecycle state-memory negative vectors embedded berikut adalah canonical machine vectors `artifact-cas-legal-hold-memory-negative-vector.v1`. Field set exact: vector metadata, initial state, `memoryInput` object, expected memory classification, releaseProofStatus enum `VALID/INVALID/UNKNOWN/FORKED`, decimal microsecond timestamps, proofArtifacts canonical bytes, dan expected output. `memoryInput` exact berisi `taggedState`, `canonicalBytes` compact JSON sorted-key dari taggedState itu, dan `evidenceOutcome` enum `RESOLVED/ABSENT/UNRESOLVED/FORKED`; evidenceOutcome adalah oracle input authoritative yang bersama taggedState menentukan classification sesuai predicate total di atas, bukan label bebas. Dengan demikian corrupt dan unknown independently representable: corrupt memakai encoding-valid impossible enum bytes; unknown memakai evidenceOutcome `UNRESOLVED`/`FORKED` meskipun byte placeholder sama dengan missing. Error token tambahan exact: `LEGAL_HOLD_PRIOR_STATE_MEMORY_INVALID`. Vector-vector ini menguji precedence overlap: memory missing/corrupt/unknown harus menang atas release proof apa pun, termasuk release yang otherwise valid.
 
 ```json
 [
@@ -5041,18 +5041,22 @@ Lifecycle state-memory negative vectors embedded berikut adalah canonical machin
     "schema": "artifact-cas-legal-hold-memory-negative-vector.v1",
     "vectorId": "LH-MEMORY-MISSING-001",
     "initialHoldState": "RELEASE_PENDING_VERIFICATION",
-    "priorBlockingState": {
-      "present": false
+    "memoryInput": {
+      "taggedState": {
+        "present": false
+      },
+      "canonicalBytes": "{\"present\":false}",
+      "evidenceOutcome": "ABSENT"
     },
-    "memoryStatus": "MISSING",
+    "expectedMemoryClassification": "MISSING",
     "releaseProofStatus": "VALID",
     "nowUtcMicros": "1700000000000002",
     "releaseCommitUtcMicros": "1700000000000001",
     "proofArtifacts": [
       {
         "objectRef": "proof-lh-memory-missing-001",
-        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-missing-001\",\"result\":\"state-memory-missing-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
-        "sha256": "2682084911f1a9759c9ade94041fd415d3a5ec6715b31fd0bb506ca23654e397"
+        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-missing-001\",\"result\":\"missing-memory-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "15d95642f419b556c5a323ba1e26f7b2151b5c22ca291475a11db65fc11a8ce9"
       }
     ],
     "expected": {
@@ -5064,20 +5068,114 @@ Lifecycle state-memory negative vectors embedded berikut adalah canonical machin
   },
   {
     "schema": "artifact-cas-legal-hold-memory-negative-vector.v1",
-    "vectorId": "LH-MEMORY-CORRUPT-001",
+    "vectorId": "LH-MEMORY-RESOLVED-FALSE-001",
     "initialHoldState": "RELEASE_PENDING_VERIFICATION",
-    "priorBlockingState": {
-      "present": false
+    "memoryInput": {
+      "taggedState": {
+        "present": false
+      },
+      "canonicalBytes": "{\"present\":false}",
+      "evidenceOutcome": "RESOLVED"
     },
-    "memoryStatus": "CORRUPT",
+    "expectedMemoryClassification": "MISSING",
     "releaseProofStatus": "INVALID",
     "nowUtcMicros": "1700000000000002",
     "releaseCommitUtcMicros": "1700000000000001",
     "proofArtifacts": [
       {
-        "objectRef": "proof-lh-memory-corrupt-001",
-        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-corrupt-001\",\"result\":\"state-memory-corrupt-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
-        "sha256": "aac848a50c4b8c17e95be518791a9cd5fbfb95133db7f15984585398d6a394b9"
+        "objectRef": "proof-lh-memory-resolved-false-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-resolved-false-001\",\"result\":\"resolved-false-memory-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "51ea6883c69b26bb0089372eb5ceddaaf6b0504fa6483152a027930b056de826"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "errorToken": "LEGAL_HOLD_PRIOR_STATE_MEMORY_INVALID",
+      "destructionEvaluationAllowed": false,
+      "precedenceWinner": "STATE_MEMORY_VALIDATION"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-memory-negative-vector.v1",
+    "vectorId": "LH-MEMORY-CORRUPT-HOLD-NONE-001",
+    "initialHoldState": "RELEASE_PENDING_VERIFICATION",
+    "memoryInput": {
+      "taggedState": {
+        "present": true,
+        "value": "HOLD_NONE"
+      },
+      "canonicalBytes": "{\"present\":true,\"value\":\"HOLD_NONE\"}",
+      "evidenceOutcome": "RESOLVED"
+    },
+    "expectedMemoryClassification": "CORRUPT",
+    "releaseProofStatus": "VALID",
+    "nowUtcMicros": "1700000000000002",
+    "releaseCommitUtcMicros": "1700000000000001",
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-memory-corrupt-hold-none-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-corrupt-hold-none-001\",\"result\":\"impossible-hold-none-memory-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "3d84ecf676b0a49c3fe839789d1ba2649c3da66c80992692c8961752dd827e43"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "errorToken": "LEGAL_HOLD_PRIOR_STATE_MEMORY_INVALID",
+      "destructionEvaluationAllowed": false,
+      "precedenceWinner": "STATE_MEMORY_VALIDATION"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-memory-negative-vector.v1",
+    "vectorId": "LH-MEMORY-CORRUPT-RELEASE-PENDING-001",
+    "initialHoldState": "RELEASE_PENDING_VERIFICATION",
+    "memoryInput": {
+      "taggedState": {
+        "present": true,
+        "value": "RELEASE_PENDING_VERIFICATION"
+      },
+      "canonicalBytes": "{\"present\":true,\"value\":\"RELEASE_PENDING_VERIFICATION\"}",
+      "evidenceOutcome": "RESOLVED"
+    },
+    "expectedMemoryClassification": "CORRUPT",
+    "releaseProofStatus": "INVALID",
+    "nowUtcMicros": "1700000000000002",
+    "releaseCommitUtcMicros": "1700000000000001",
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-memory-corrupt-release-pending-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-corrupt-release-pending-001\",\"result\":\"impossible-release-pending-memory-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "7bafe3b72caaadd4d25c5ac791ee5a72574874c4947a5bbf25c781db364f7f93"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "errorToken": "LEGAL_HOLD_PRIOR_STATE_MEMORY_INVALID",
+      "destructionEvaluationAllowed": false,
+      "precedenceWinner": "STATE_MEMORY_VALIDATION"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-memory-negative-vector.v1",
+    "vectorId": "LH-MEMORY-CORRUPT-HOLD-RELEASED-001",
+    "initialHoldState": "RELEASE_PENDING_VERIFICATION",
+    "memoryInput": {
+      "taggedState": {
+        "present": true,
+        "value": "HOLD_RELEASED"
+      },
+      "canonicalBytes": "{\"present\":true,\"value\":\"HOLD_RELEASED\"}",
+      "evidenceOutcome": "RESOLVED"
+    },
+    "expectedMemoryClassification": "CORRUPT",
+    "releaseProofStatus": "FORKED",
+    "nowUtcMicros": "1700000000000002",
+    "releaseCommitUtcMicros": "1700000000000001",
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-memory-corrupt-hold-released-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-corrupt-hold-released-001\",\"result\":\"impossible-hold-released-memory-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "0083c3d8299b05742cf1150af3d842b6a69ed4f1f0ecff3ebdae6661fb9e5531"
       }
     ],
     "expected": {
@@ -5091,18 +5189,22 @@ Lifecycle state-memory negative vectors embedded berikut adalah canonical machin
     "schema": "artifact-cas-legal-hold-memory-negative-vector.v1",
     "vectorId": "LH-MEMORY-UNKNOWN-001",
     "initialHoldState": "RELEASE_PENDING_VERIFICATION",
-    "priorBlockingState": {
-      "present": false
+    "memoryInput": {
+      "taggedState": {
+        "present": false
+      },
+      "canonicalBytes": "{\"present\":false}",
+      "evidenceOutcome": "UNRESOLVED"
     },
-    "memoryStatus": "UNKNOWN",
-    "releaseProofStatus": "FORKED",
+    "expectedMemoryClassification": "UNKNOWN",
+    "releaseProofStatus": "VALID",
     "nowUtcMicros": "1700000000000002",
     "releaseCommitUtcMicros": "1700000000000001",
     "proofArtifacts": [
       {
         "objectRef": "proof-lh-memory-unknown-001",
-        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-unknown-001\",\"result\":\"state-memory-unknown-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
-        "sha256": "0dea575e15bf71de70822423fe4385bfa96bbe1191da8ac868dae06cd09dcc52"
+        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-unknown-001\",\"result\":\"unresolved-memory-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "fb37f7e4ad2eaf180c79f6365efd676bb926f88859e39a258786e9be4daf8f48"
       }
     ],
     "expected": {

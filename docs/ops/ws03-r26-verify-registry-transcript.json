@@ -12,71 +12,81 @@
   },
   "executor": {
     "path": "docs/ops/ws03-r26-canonical-executor.py",
-    "bytes": 37842,
-    "sha256": "586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b",
-    "implementationVersion": "v5.4"
+    "bytes": 41658,
+    "sha256": "c37f07ea7ab6657504b3cbddeaf559651cbfff903939892f8c9ef7db079ee1ed",
+    "implementationVersion": "v5.5"
   },
-  "positiveControlSubject": "positive-frozen.md is the r14 containing registry fixture; positiveControlLiteral.validArtifact intentionally remains a frozen round-25 external historical subject r13 bound by externalHistoricalSubject commit/path/digest, not a validation claim over current r14 candidate bytes",
+  "positiveControlSubject": "positive-frozen.md is the r14 containing registry fixture; positiveControlLiteral.validArtifact intentionally remains a frozen round-25 external historical subject r13 bound by externalHistoricalSubject commit/path/digest, not a validation claim over current r14 candidate bytes; owner-ratified decision/witness refs resolve and digest-verify through declared referenceResolutionDomain fixture inventory",
   "fixtures": [
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/positive-frozen.md",
-      "bytes": 325249,
-      "sha256": "ea4e53169064c705013415ea75b30b618e94e753fa1d1bd161e7d6e174187952"
+      "bytes": 336725,
+      "sha256": "dbd2ed94fc2432619822c3f2f4ae5496a9504a25494aa7e754f2f077b7cb5433"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-omit-one.md",
-      "bytes": 325188,
-      "sha256": "ff335a23cf13a317fc5fb790b3545b93a7abf68f83cd7d5e70726dce96a481a9"
+      "bytes": 336664,
+      "sha256": "0c7b1b4acc7b187f4c974c003476aa7bccbcefe96d510ba727fc7274d835e3c0"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-unsorted.md",
-      "bytes": 325249,
-      "sha256": "68de694ff6b661f2a427270c3cd832fc24bbe43e9a81ddea3e9368e175e82e05"
+      "bytes": 336725,
+      "sha256": "8b7d8e036f06a027552b8a56aa391f747d2f58ff04beb566756820aef6514a68"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-evaluatedat-divergence.md",
-      "bytes": 325249,
-      "sha256": "68b15b9f6614976e2846fc7c680328724098f0acec1e91016274d427e8880e23"
+      "bytes": 336725,
+      "sha256": "fde7f4ad4274718a72b1e72f053af419814b0561ca3cff78e49e64d9b2208efe"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-duplicate-path.md",
-      "bytes": 325324,
-      "sha256": "7590c56a3b774055b3426b956c7d39a073a900e1f18c731f6abd9fe401fad7a9"
+      "bytes": 336800,
+      "sha256": "c1c15aba1da0fd4493e7cd1534b0a663935cfd3ffd4a3049a22cecde47e0a0b0"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-disclosed-not-addition.md",
-      "bytes": 325254,
-      "sha256": "8c069f235a92cb8dc13a8e5eda32983cd4a870cd401540960fa04dc7ec16ced1"
+      "bytes": 336730,
+      "sha256": "80933a87fc03eba7886f7e8263bc63d049453a4434e277e0f41ae952149cdd55"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-invalid-zero-empty-disclosure.md",
-      "bytes": 324421,
-      "sha256": "eb27f9898010f2df5c00aff420aa973004d02acf64598506b87bf1b092de3bcb"
+      "bytes": 335897,
+      "sha256": "aeb751fe65aaeec1bc523412304143207fd5b3e38d869680a6930b2f883f5f43"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-missing-evaluatedat.md",
-      "bytes": 325186,
-      "sha256": "11281793bcd6c4dbb42e07d29b82cc44cc094eb8835dd83cf0049283dce400b4"
+      "bytes": 336662,
+      "sha256": "0165f4ce588b11aa0347f4e7aa46009cacb92bc6e141c60bc1110464c2ad97be"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-rl-n1-root-absent.md",
-      "bytes": 322397,
-      "sha256": "5aa6f23b4c9141f2c0898ef23957ea72a2c801b0fb33e8d90571a577f02a6dcf"
+      "bytes": 333873,
+      "sha256": "05c003fa04cbe860fb9c7a96ed094cbc49ba24f8781f39a8c23256b71c0b3046"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-rl-n2-lagwindow-absent.md",
-      "bytes": 322451,
-      "sha256": "3f0785e031c278c6c3005042f7541ce08f637e984159df6ecef00d77fe6e0069"
+      "bytes": 333927,
+      "sha256": "2c0ee58ec7ec20119e703688ffb18e95d7b9ffdcbd2dc0bbd1a24f215245b370"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-rl-n3-root-unbound.md",
-      "bytes": 324987,
-      "sha256": "a5289245b887593574cc5b37d4ee258c9eaf6995dc09f78dade3a21b253b9c7b"
+      "bytes": 336463,
+      "sha256": "021f7a1c59f725287280a82b89f9b7b0d0fa61455448c8ecda8d5b563e484f46"
     },
     {
       "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-rl-n4-lagwindow-omission.md",
-      "bytes": 325168,
-      "sha256": "95ce97e3b0dd3fcc41971086e4555c0fb1903b960008fd3b5a8530e84c4db50c"
+      "bytes": 336644,
+      "sha256": "c6dc56681f3130adc33dee2871413c12b0ad7ca2ae9b403bcdc9425c9b1691da"
+    },
+    {
+      "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-owner-ratified-unresolvable-refs.md",
+      "bytes": 336725,
+      "sha256": "d2daa6ca31675fa8ad4bea491d80379ada3721d2e5ece30d416ad3167cf000f7"
+    },
+    {
+      "path": "docs/ops/ws03-r26-verify-registry-fixtures/negative-reference-digest-mismatch.md",
+      "bytes": 336725,
+      "sha256": "fc77bee05758f6a66d20c81a7e09bc71f979c290ffd9b6238970e9577fbf2bad"
     }
   ],
   "mutationLegend": {
@@ -90,7 +100,9 @@
     "negative-rl-n1-root-absent.md": "RL-N1 exact JSON patch remove /addedPaths from positiveControlLiteral.validArtifact; same positive-control root-field mutation class reproduced by r26 reviewer",
     "negative-rl-n2-lagwindow-absent.md": "RL-N2 exact JSON patch remove /lagWindow from positiveControlLiteral.validArtifact; same positive-control root-field mutation class reproduced by r26 reviewer",
     "negative-rl-n3-root-unbound.md": "RL-N3 exact JSON patch remove /addedPaths/0 from positiveControlLiteral.validArtifact",
-    "negative-rl-n4-lagwindow-omission.md": "RL-N4 exact JSON patch remove /lagWindow/addedPaths/0 from positiveControlLiteral.validArtifact"
+    "negative-rl-n4-lagwindow-omission.md": "RL-N4 exact JSON patch remove /lagWindow/addedPaths/0 from positiveControlLiteral.validArtifact",
+    "negative-owner-ratified-unresolvable-refs.md": "RR-N1 adversarial reviewer probe class: owner-ratified positive-control artifact with ownerDecisionRefs[0].contentId sha256:0000000000000000000000000000000000000000000000000000000000000000 and witnessRefs[0].evidenceRef sha256:1111111111111111111111111111111111111111111111111111111111111111, both well-formed but absent from declared referenceResolutionDomain",
+    "negative-reference-digest-mismatch.md": "RR-N2 preserve positive resolvable refs but corrupt bytesHex in both declared referenceResolutionDomain artifact entries, making sha256 recomputation mismatch declared contentId"
   },
   "invocations": [
     {
@@ -183,6 +195,54 @@
       "stderrLfCount": 0,
       "stderrCrlfCount": 0,
       "expectedExit": 0,
+      "exitPass": true
+    },
+    {
+      "id": "negative-owner-ratified-unresolvable-refs",
+      "command": [
+        "python",
+        "docs/ops/ws03-r26-canonical-executor.py",
+        "verify-registry",
+        "6795036da295ac9ce44647528850c83102ad590d",
+        "docs/ops/ws03-r26-verify-registry-fixtures/negative-owner-ratified-unresolvable-refs.md"
+      ],
+      "commandLine": "python docs/ops/ws03-r26-canonical-executor.py verify-registry 6795036da295ac9ce44647528850c83102ad590d docs/ops/ws03-r26-verify-registry-fixtures/negative-owner-ratified-unresolvable-refs.md",
+      "exit": 1,
+      "stdout": "{\n \"mode\": \"verify-registry\",\n \"declaredPin\": \"90a2655bce40fae149d72fc0edbe5b25431988cc\",\n \"evalCommit\": \"6795036da295ac9ce44647528850c83102ad590d\",\n \"pinUniverse\": 51,\n \"evalUniverse\": 62,\n \"postPinAdditions\": 11,\n \"disclosed\": 11,\n \"positiveControl\": {\n  \"pass\": false,\n  \"failures\": [\n   \"schema-violation: ownerDecisionRef-contentId-unresolvable: 0\",\n   \"schema-violation: witnessRef-evidenceRef-unresolvable: 0\"\n  ],\n  \"rootFields\": 16,\n  \"entries\": 100,\n  \"familyEffects\": 10,\n  \"dependencyPreimageBytes\": 29285,\n  \"subjectBinding\": {\n   \"bindingKind\": \"external-historical-subject\",\n   \"registryCommit\": \"48e79bef03baee76488feca9e032775a067a836c\",\n   \"registryPath\": \"docs/ops/cross-design-artifact-registry-v1-2026-12.md\",\n   \"registryBytesSha256\": \"fd81ea44a6fae6f4d2850ad057a1789641a7488248ed4b3dd1757216394c6bcb\",\n   \"subjectCandidateRevision\": \"r13\",\n   \"evaluatedIntegrationCommit\": \"6795036da295ac9ce44647528850c83102ad590d\"\n  },\n  \"triggerEvaluation\": []\n },\n \"failures\": [\n  \"schema-violation: ownerDecisionRef-contentId-unresolvable: 0\",\n  \"schema-violation: witnessRef-evidenceRef-unresolvable: 0\"\n ],\n \"pass\": false\n}\n",
+      "stderr": "",
+      "stdoutBytes": 1137,
+      "stdoutSha256": "f42e7f5d7d6af74733e39c89c052fa401bb26a1c54a2b1aa89b141c6966c1941",
+      "stderrBytes": 0,
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdoutLfCount": 34,
+      "stdoutCrlfCount": 0,
+      "stderrLfCount": 0,
+      "stderrCrlfCount": 0,
+      "expectedExit": 1,
+      "exitPass": true
+    },
+    {
+      "id": "negative-reference-digest-mismatch",
+      "command": [
+        "python",
+        "docs/ops/ws03-r26-canonical-executor.py",
+        "verify-registry",
+        "6795036da295ac9ce44647528850c83102ad590d",
+        "docs/ops/ws03-r26-verify-registry-fixtures/negative-reference-digest-mismatch.md"
+      ],
+      "commandLine": "python docs/ops/ws03-r26-canonical-executor.py verify-registry 6795036da295ac9ce44647528850c83102ad590d docs/ops/ws03-r26-verify-registry-fixtures/negative-reference-digest-mismatch.md",
+      "exit": 1,
+      "stdout": "{\n \"mode\": \"verify-registry\",\n \"declaredPin\": \"90a2655bce40fae149d72fc0edbe5b25431988cc\",\n \"evalCommit\": \"6795036da295ac9ce44647528850c83102ad590d\",\n \"pinUniverse\": 51,\n \"evalUniverse\": 62,\n \"postPinAdditions\": 11,\n \"disclosed\": 11,\n \"positiveControl\": {\n  \"pass\": false,\n  \"failures\": [\n   \"schema-violation: ownerDecisionRef-contentId-digest-mismatch: 0\",\n   \"schema-violation: witnessRef-evidenceRef-digest-mismatch: 0\"\n  ],\n  \"rootFields\": 16,\n  \"entries\": 100,\n  \"familyEffects\": 10,\n  \"dependencyPreimageBytes\": 29285,\n  \"subjectBinding\": {\n   \"bindingKind\": \"external-historical-subject\",\n   \"registryCommit\": \"48e79bef03baee76488feca9e032775a067a836c\",\n   \"registryPath\": \"docs/ops/cross-design-artifact-registry-v1-2026-12.md\",\n   \"registryBytesSha256\": \"fd81ea44a6fae6f4d2850ad057a1789641a7488248ed4b3dd1757216394c6bcb\",\n   \"subjectCandidateRevision\": \"r13\",\n   \"evaluatedIntegrationCommit\": \"6795036da295ac9ce44647528850c83102ad590d\"\n  },\n  \"triggerEvaluation\": []\n },\n \"failures\": [\n  \"schema-violation: ownerDecisionRef-contentId-digest-mismatch: 0\",\n  \"schema-violation: witnessRef-evidenceRef-digest-mismatch: 0\"\n ],\n \"pass\": false\n}\n",
+      "stderr": "",
+      "stdoutBytes": 1149,
+      "stdoutSha256": "327ea408e4f7921afcc9cfd73c75998672342f5990b9437125988b299608c99d",
+      "stderrBytes": 0,
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdoutLfCount": 34,
+      "stdoutCrlfCount": 0,
+      "stderrLfCount": 0,
+      "stderrCrlfCount": 0,
+      "expectedExit": 1,
       "exitPass": true
     },
     {

@@ -1,5 +1,5 @@
 {
-  "evidenceVersion": "ws03-propagation-scan-evidence.v2",
+  "evidenceVersion": "ws03-propagation-scan-evidence.v3",
   "commandExact": "python docs/ops/ws03-r26-propagation-scan.py",
   "captureCommandExact": "python docs/ops/ws03-r26-propagation-scan.py (subprocess capture_output raw bytes; stdout bytes written to docs/ops/ws03-r26-propagation-scan-output.json)",
   "cwd": "repository worktree root x/plan-ws03-reconciliation-r5",
@@ -15,23 +15,23 @@
   "stderr": "",
   "stderrBytes": 0,
   "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "stdoutBytes": 4888,
-  "stdoutSha256": "9824b39b6a179bfb43e5ffcbb58172f3463f52cb6e5f9a98117b8c8e61ce9fd4",
+  "stdoutBytes": 5869,
+  "stdoutSha256": "ea4fc39c15fa34162b4d043c64f19e3951c4f8e6e89df3f22a89ae7d787126a2",
   "stdoutCrlfCount": 0,
   "stderrCrlfCount": 0,
   "script": {
     "path": "docs/ops/ws03-r26-propagation-scan.py",
-    "bytes": 4063,
-    "sha256": "d664a3a7f63c2d071a34eeb855c5e730baa643e0099f60a40630fb705ac655a7"
+    "bytes": 4924,
+    "sha256": "ea3cf300f8cda71f5b75ef7018b8aa1c6818d27e279c716e05773b461ef08fc8"
   },
   "outputArtifact": {
     "path": "docs/ops/ws03-r26-propagation-scan-output.json",
-    "bytes": 4888,
-    "sha256": "9824b39b6a179bfb43e5ffcbb58172f3463f52cb6e5f9a98117b8c8e61ce9fd4"
+    "bytes": 5869,
+    "sha256": "ea4fc39c15fa34162b4d043c64f19e3951c4f8e6e89df3f22a89ae7d787126a2"
   },
-  "outputDigest": "9824b39b6a179bfb43e5ffcbb58172f3463f52cb6e5f9a98117b8c8e61ce9fd4",
+  "outputDigest": "ea4fc39c15fa34162b4d043c64f19e3951c4f8e6e89df3f22a89ae7d787126a2",
   "regex": "not used — all patterns are exact literal strings; forbidden literals are scanned with str.count",
-  "countUnit": "non-overlapping exact UTF-8 string occurrences per decoded file; title check is byte-exact first line equality after UTF-8 decode",
+  "countUnit": "non-overlapping exact UTF-8 string occurrences per decoded file; title check is byte-exact first line equality after UTF-8 decode; exactCounts require exact equality while requiredCounts are presence checks for registry and exact-one checks for companions",
   "exemptions": [
     "historical round labels R4..R13 in addenda/ledger prose are allowed; this scan does not count generic round labels",
     "no exemption permits the exact false claim, stale transcript phrase, stale CLI shape, stale executor digest, presence-rejection wording, or misal r11 literal"
@@ -39,66 +39,80 @@
   "inputFiles": [
     {
       "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
-      "bytes": 325249,
-      "sha256": "ea4e53169064c705013415ea75b30b618e94e753fa1d1bd161e7d6e174187952"
+      "bytes": 336725,
+      "sha256": "dbd2ed94fc2432619822c3f2f4ae5496a9504a25494aa7e754f2f077b7cb5433"
     },
     {
       "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
-      "bytes": 73045,
-      "sha256": "ef123494de085d818930cf21f92f4842847368a5044b933318665cc70254c76f"
+      "bytes": 74197,
+      "sha256": "463b5d0392d147b3ffb9b58915b80db0807be194dcac58ef277f77482651e4b3"
     },
     {
       "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
-      "bytes": 38993,
-      "sha256": "1a751bed248efb7e9478b28f7d6894b7c857afe9b0932c939e7c76fcfe17d41b"
+      "bytes": 40145,
+      "sha256": "c7c91f74952098e2991fbf8a95b534d81d56cd7d5516cecf158372fbd6cd96ae"
     }
   ],
   "allPass": true,
   "perFileResults": [
     {
       "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
-      "bytes": 325249,
-      "sha256": "ea4e53169064c705013415ea75b30b618e94e753fa1d1bd161e7d6e174187952",
+      "bytes": 336725,
+      "sha256": "dbd2ed94fc2432619822c3f2f4ae5496a9504a25494aa7e754f2f077b7cb5433",
       "titlePass": true,
       "forbiddenPass": true,
       "requiredPass": true,
+      "exactPass": true,
       "pass": true,
       "nonzeroForbiddenCounts": {},
       "requiredCounts": {
-        "586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b": 6,
+        "c37f07ea7ab6657504b3cbddeaf559651cbfff903939892f8c9ef7db079ee1ed": 6,
         "evaluatedAt-missing": 1,
         "schema-violation: root-addedPaths-binding-mismatch": 6,
         "authority-ref: revalidationRootSchemaExtension.truthTable2x2": 4,
-        "exactlyOneValidCombination": 2
+        "exactlyOneValidCombination": 2,
+        "referenceResolutionDomain": 5,
+        "schema-violation: ownerDecisionRef-contentId-unresolvable: <index>": 1,
+        "schema-violation: witnessRef-evidenceRef-digest-mismatch: <index>": 1,
+        "CORRECTION ATTEMPTED NOT_CONFIRMED": 2
+      },
+      "exactCounts": {
+        "Lane 28 tetap hard-blocked": 4
       }
     },
     {
       "path": "docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md",
-      "bytes": 73045,
-      "sha256": "ef123494de085d818930cf21f92f4842847368a5044b933318665cc70254c76f",
+      "bytes": 74197,
+      "sha256": "463b5d0392d147b3ffb9b58915b80db0807be194dcac58ef277f77482651e4b3",
       "titlePass": true,
       "forbiddenPass": true,
       "requiredPass": true,
+      "exactPass": true,
       "pass": true,
       "nonzeroForbiddenCounts": {},
       "requiredCounts": {
         "## Addendum propagation R26": 1,
-        "## Addendum propagation R27": 1
-      }
+        "## Addendum propagation R27": 1,
+        "## Addendum propagation R28": 1
+      },
+      "exactCounts": {}
     },
     {
       "path": "docs/reviews/ws03-r4-amendment-review-2026-12.md",
-      "bytes": 38993,
-      "sha256": "1a751bed248efb7e9478b28f7d6894b7c857afe9b0932c939e7c76fcfe17d41b",
+      "bytes": 40145,
+      "sha256": "c7c91f74952098e2991fbf8a95b534d81d56cd7d5516cecf158372fbd6cd96ae",
       "titlePass": true,
       "forbiddenPass": true,
       "requiredPass": true,
+      "exactPass": true,
       "pass": true,
       "nonzeroForbiddenCounts": {},
       "requiredCounts": {
         "## Addendum propagation R26": 1,
-        "## Addendum propagation R27": 1
-      }
+        "## Addendum propagation R27": 1,
+        "## Addendum propagation R28": 1
+      },
+      "exactCounts": {}
     }
   ]
 }

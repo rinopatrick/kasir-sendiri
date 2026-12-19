@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# cross-design-artifact-registry canonical extraction executor v5.4 — COMMITTED, executable
+# cross-design-artifact-registry canonical extraction executor v5.5 — COMMITTED, executable
 # usage: python executor.py selftest                          -> embedded probes, JSON results
 #        python executor.py extract <pin-commit>              -> JSONL verdicts per universe member
 #        python executor.py verify <pin-commit>               -> universe digest + unknown count
@@ -28,6 +28,10 @@ ROOT_ADDED_FIELDS = {'path', 'currentSha256', 'note'}
 OWNER_REF_FIELDS = {'artifactSchema', 'contentId', 'role'}
 WITNESS_FIELDS = {'witnessId', 'witnessKind', 'evidenceRef'}
 DECISION_FIELDS = {'kind', 'decisionUtcMicros'}
+RESOLUTION_DOMAIN_FIELDS = {'schema', 'resolutionDomainId', 'resolutionRule', 'artifacts'}
+RESOLUTION_ARTIFACT_FIELDS = {'artifactSchema', 'role', 'contentId', 'bytesHex'}
+RESOLUTION_DOMAIN_SCHEMA = 'cross-design-artifact-reference-resolution-inventory.v1'
+HEX_EVEN_RX = re.compile(r'^[0-9a-f]*$')
 REVALIDATION_SCHEMA = 'cross-design-artifact-registry-revalidation.v1'
 REGISTRY_PATH = 'docs/ops/cross-design-artifact-registry-v1-2026-12.md'
 SEMANTIC_AUTHORITY_GROUPS = {
@@ -363,8 +367,56 @@ def validate_family_effects(artifact, subject_block, entry_map, path_group):
         if value.get('effect') == 'unchanged' and semantic_changed & (set(evidence) | group_paths):
             failures.append('schema-violation: familyEffect-unchanged-conflicts-semantic-entry: ' + family)
     return failures
-def validate_decision_and_witnesses(artifact):
-    failures = []
+def validate_reference_resolution_domain(block):
+    result = {'artifacts': {}, 'failures': []}
+    failures = result['failures']
+    rse = block.get('revalidationRootSchemaExtension')
+    domain = rse.get('referenceResolutionDomain') if isinstance(rse, dict) else None
+    if not isinstance(domain, dict) or set(domain) != RESOLUTION_DOMAIN_FIELDS:
+        failures.append('schema-violation: reference-resolution-domain-shape-mismatch')
+        return result
+    if domain.get('schema') != RESOLUTION_DOMAIN_SCHEMA:
+        failures.append('schema-violation: reference-resolution-domain-schema-mismatch')
+    if not isinstance(domain.get('resolutionDomainId'), str) or not (1 <= len(domain.get('resolutionDomainId','')) <= 160):
+        failures.append('schema-violation: reference-resolution-domain-id-invalid')
+    if not isinstance(domain.get('resolutionRule'), str) or not domain.get('resolutionRule'):
+        failures.append('schema-violation: reference-resolution-domain-rule-invalid')
+    artifacts = domain.get('artifacts')
+    if not isinstance(artifacts, list):
+        failures.append('schema-violation: reference-resolution-artifacts-not-array')
+        return result
+    for i, item in enumerate(artifacts):
+        if not isinstance(item, dict) or set(item) != RESOLUTION_ARTIFACT_FIELDS:
+            failures.append('schema-violation: reference-resolution-artifact-shape-mismatch: ' + str(i))
+            continue
+        for field in ('artifactSchema', 'role'):
+            if not isinstance(item.get(field), str) or not item.get(field):
+                failures.append('schema-violation: reference-resolution-artifact-' + field + '-invalid: ' + str(i))
+        content_id = item.get('contentId')
+        content_valid = isinstance(content_id, str) and re.fullmatch(r'sha256:[0-9a-f]{64}', content_id)
+        if not content_valid:
+            failures.append('schema-violation: reference-resolution-artifact-contentId-invalid: ' + str(i))
+        bytes_hex = item.get('bytesHex')
+        bytes_valid = isinstance(bytes_hex, str) and len(bytes_hex) % 2 == 0 and HEX_EVEN_RX.fullmatch(bytes_hex)
+        if not bytes_valid:
+            failures.append('schema-violation: reference-resolution-artifact-bytesHex-invalid: ' + str(i))
+        if not (content_valid and bytes_valid):
+            continue
+        if content_id in result['artifacts']:
+            failures.append('schema-violation: reference-resolution-artifact-duplicate-contentId: ' + str(i))
+            continue
+        result['artifacts'][content_id] = 'sha256:' + sha256_hex(bytes.fromhex(bytes_hex))
+    return result
+def reference_resolution_status(content_id, artifacts):
+    actual = artifacts.get(content_id)
+    if actual is None:
+        return 'unresolvable'
+    if actual != content_id:
+        return 'digest-mismatch'
+    return 'resolved'
+def validate_decision_and_witnesses(artifact, resolution):
+    failures = list(resolution.get('failures', []))
+    resolution_artifacts = resolution.get('artifacts', {})
     decision = artifact.get('decision')
     if not isinstance(decision, dict) or set(decision) != DECISION_FIELDS:
         failures.append('schema-violation: decision-shape-mismatch')
@@ -383,6 +435,10 @@ def validate_decision_and_witnesses(artifact):
             failures.append('schema-violation: ownerDecisionRef-shape-mismatch: ' + str(i))
         elif not re.fullmatch(r'sha256:[0-9a-f]{64}', str(ref.get('contentId',''))):
             failures.append('schema-violation: ownerDecisionRef-contentId-invalid: ' + str(i))
+        else:
+            status = reference_resolution_status(ref.get('contentId'), resolution_artifacts)
+            if status != 'resolved':
+                failures.append('schema-violation: ownerDecisionRef-contentId-' + status + ': ' + str(i))
     witnesses = artifact.get('witnessRefs')
     if not isinstance(witnesses, list):
         failures.append('schema-violation: witnessRefs-not-array'); witnesses = []
@@ -395,6 +451,10 @@ def validate_decision_and_witnesses(artifact):
         evidence = ref.get('evidenceRef')
         if evidence is not None and not re.fullmatch(r'sha256:[0-9a-f]{64}', str(evidence)):
             failures.append('schema-violation: witnessRef-evidenceRef-invalid: ' + str(i))
+        elif evidence is not None:
+            status = reference_resolution_status(evidence, resolution_artifacts)
+            if status != 'resolved':
+                failures.append('schema-violation: witnessRef-evidenceRef-' + status + ': ' + str(i))
         if ref.get('witnessKind') in {'owner','independent-reviewer'} and evidence is not None:
             qualified = True
     if kind in {'owner-ratified','owner-rejected'} and (not owner_refs or not qualified):
@@ -588,7 +648,8 @@ def validate_positive_control(block):
     result['dependencyPreimageBytes'] = preimage_len
     failures.extend(validate_family_effects(artifact, subject_block, entry_map, path_group))
     result['familyEffects'] = len(artifact.get('familyEffects', {})) if isinstance(artifact.get('familyEffects'), dict) else 0
-    failures.extend(validate_decision_and_witnesses(artifact))
+    resolution = validate_reference_resolution_domain(block)
+    failures.extend(validate_decision_and_witnesses(artifact, resolution))
     failures.extend(validate_completeness(subject_block))
     failures.extend(validate_state_manifest(subject_block))
     failures.extend(validate_lag_window_and_root(artifact, subject_block))

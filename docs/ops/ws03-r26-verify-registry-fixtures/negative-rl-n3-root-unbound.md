@@ -2,6 +2,7 @@
 
 Tanggal: 2026-12
 Status: **amendment candidate koreksi R14; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
+Round-28 correction status: **CORRECTION ATTEMPTED NOT_CONFIRMED — docs-only registry correction atas blocker R27-01; belum independent re-review/owner confirmation**
 
 Registry ini adalah kandidat single source untuk identitas artifact lintas WS-01/WS-02/WS-03b/c/d/e, chain EM6–EM10, exact federation lineage migration XG-22, dan signing/trust custody XG-25. Ia tidak menggantikan semantic authority domain masing-masing: partition/closure tetap `archive-cutoff-partition-closure-registry.v1`; selection executable tetap `copyforward-selection-matrix.v1`; report semantics tetap kontrak WS-03e; lineage/installer semantics tetap kontrak XG-22; custody/witness semantics tetap runbook XG-25. Registry ini hanya mengikat identitas, role, producer/consumer, binding, dan failure behavior artifact.
 
@@ -28,6 +29,8 @@ R14 correction (revision r10, structural validation-order closure): (1) R13-01 �
 R15/R16/R17 corrections: R15 structural machine closure (completeness universe machine-generated, movingLaneStates structured). R16 lag-window doctrine + generic universe + zero-dual-authority. R17 (revision r11): lagWindow KNOWN closed root schema field dengan validation exact; verdict-extraction.v2 dua-form total (heading-form + metadata-line-form, coverage nol UNKNOWN at pin); v1/v2 rule withdrawals machine-explicit dengan supersededBy exact — zero divergent authority; refreshNote consistency rule enforcing current-pin reference. Lane 28 tetap hard-blocked, bukan production GO.
 
 R27 correction (revision r14, validation closure/byte-exact transcript/revision-policy coherence): (1) canonical verify-registry executor v5.4 mengeksekusi positive-control schema/golden-vector closure end-to-end — root schema closed, entries, canonical dependencySetDigest, familyEffects, decision/witness rules, completeness/state-manifest consistency, lagWindow, dan root addedPaths mirror; RL-N1..RL-N4 direpresentasikan sebagai fixture executable dan wajib FAIL nonzero. (2) transcript verify-registry v2 memakai explicit LF byte output (`sys.stdout.buffer`/`sys.stderr.buffer`) plus per-stream byte count/sha256; semantic normalization bukan lagi basis klaim. (3) substantive validation-rule amendment meng-increment registryCandidateRevision r13→r14 di seluruh coordinated current surfaces; positive control tetap frozen round-25 subject r13 sebagai external historical subject yang machine-documented, bukan current-candidate claim. Lane 28 tetap hard-blocked, bukan implementation authorization, bukan production GO.
+
+R28 correction (revision r14, CORRECTION ATTEMPTED NOT_CONFIRMED): blocker R27-01 dikoreksi pada level contract+executor tanpa membuka implementation lane. Resolution domain diputus machine-exact sebagai declared inline artifact inventory dalam validation fixture bundle (`cross-design-artifact-reference-resolution-inventory.v1`), bukan git-object scan pada pinned integration commit, bukan ambient filesystem, dan bukan network/locator resolution. Canonical executor v5.5 mengeksekusi resolution oracle: setiap non-null `ownerDecisionRefs[].contentId` dan `witnessRefs[].evidenceRef` harus exactly-one declared entry, bytes didecode dari `bytesHex`, sha256 direcompute, dan digest equality diverifikasi; unresolvable/digest-mismatch invalid fail-closed dengan failure token exact. Positive control kini owner-ratified dengan refs yang benar-benar resolve; negative reference fixtures RR-N1/RR-N2 wajib FAIL nonzero. Transcript per-stream digests diregenerasi. Koreksi ini docs-only dan belum independent-confirmed; Lane 28 tetap dalam status hard-blocked, tanpa implementation authorization atau production GO.
 
 ## 0A. Provenance pin, dependency manifest, dan invalidation machine contract
 
@@ -2479,7 +2482,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "authorityStructure": "authority-ref: revalidationRootSchemaExtension.truthTable2x2 adalah satu-satunya authority untuk kombinasi root addedPaths/lagWindow; semua statement lain non-authoritative provenance",
     "presenceWording": "lagWindow required-present: presence selalu wajib dan valid; absence invalid selalu sebagai missing required root field"
   },
-  "verdictExtractionGrammar": "verdict-extraction.v5.1 (canonical implementation = embedded executor v5.4 sha256:586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b) SATU regex authority exact — parenthetical contradicting text WITHDRAWN machine-explicit: whole-line form authority regex byte-exact `^\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(READY-INTEGRATE|NEEDS-CHANGES)[.:]?(?:\\*\\*|__)?\\s*[.:]?\\s*$` — satu-satunya authority, tidak ada variasi parenthetical. Assertion forms: (i) whole-line per regex di atas; (ii) verdict-label ^\\s*[-*]?\\s*Verdict\\s*:; (iii) inline dalam sentence segment ber-cue verdict. Tokenization uniquely determined: verdict tokens case-sensitive uppercase; cues case-insensitive. Historical-mention exclusion per segment exact. Precedence fail-closed NEEDS-CHANGES>READY-INTEGRATE order-independent. CANONICAL EXECUTOR embedded dalam dokumen ini fenced python-executor-v5 digest-pinned — executable dari committed blob saja, menghilangkan kelas boolean-tanpa-executor.",
+  "verdictExtractionGrammar": "verdict-extraction.v5.1 (canonical implementation = embedded executor v5.5 sha256:c37f07ea7ab6657504b3cbddeaf559651cbfff903939892f8c9ef7db079ee1ed) SATU regex authority exact — parenthetical contradicting text WITHDRAWN machine-explicit: whole-line form authority regex byte-exact `^\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(READY-INTEGRATE|NEEDS-CHANGES)[.:]?(?:\\*\\*|__)?\\s*[.:]?\\s*$` — satu-satunya authority, tidak ada variasi parenthetical. Assertion forms: (i) whole-line per regex di atas; (ii) verdict-label ^\\s*[-*]?\\s*Verdict\\s*:; (iii) inline dalam sentence segment ber-cue verdict. Tokenization uniquely determined: verdict tokens case-sensitive uppercase; cues case-insensitive. Historical-mention exclusion per segment exact. Precedence fail-closed NEEDS-CHANGES>READY-INTEGRATE order-independent. CANONICAL EXECUTOR embedded dalam dokumen ini fenced python-executor-v5 digest-pinned — executable dari committed blob saja, menghilangkan kelas boolean-tanpa-executor.",
   "stateManifestConsistencyRuleV1Withdrawal": {
     "status": "withdrawn",
     "normativeForce": "none",
@@ -2516,7 +2519,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "lagWindowPresenceRule": "lagWindow object required-present: presence SELALU wajib dan valid; absence invalid selalu sebagai missing required root field — kontradiksi penolakan presence withdrawn machine-explicit",
     "addedPathsFinalResolution": "authority-ref: revalidationRootSchemaExtension.truthTable2x2 adalah satu-satunya authority untuk kombinasi root addedPaths/lagWindow; semua statement lain non-authoritative provenance",
     "positiveControlLiteral": {
-      "description": "positive control object literal — kombinasi valid root-present + lagWindow-present yang schema-complete dan executable-validated pada round-27",
+      "description": "positive control object literal — kombinasi valid root-present + lagWindow-present yang schema-complete, owner-ratified, dan reference-resolved executable-validated pada round-28",
       "externalHistoricalSubject": {
         "bindingKind": "external-historical-subject",
         "registryCommit": "48e79bef03baee76488feca9e032775a067a836c",
@@ -3373,14 +3376,45 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
           }
         },
         "decision": {
-          "kind": "lane-attested",
+          "kind": "owner-ratified",
           "decisionUtcMicros": "1797700800000000"
         },
-        "ownerDecisionRefs": [],
+        "ownerDecisionRefs": [
+          {
+            "artifactSchema": "owner-decision.v1",
+            "contentId": "sha256:854b3d68ca4a30a4b2345351f29223cdb3059d26307a27156161b0905b8c23c7",
+            "role": "owner-ratification"
+          }
+        ],
         "createdUtcMicros": "1797700800000000",
-        "witnessRefs": []
+        "witnessRefs": [
+          {
+            "witnessId": "owner-witness-positive",
+            "witnessKind": "owner",
+            "evidenceRef": "sha256:766855db1f68fca29c458cfdf8fb502f52111c503d6e9ffe1b950f94c84d2be6"
+          }
+        ]
       },
-      "verification": "round-27 executable verification: validArtifact memuat tepat 16 required root fields 0B.2, zero unknown keys; canonical verify-registry mengeksekusi root schema, entries/digest closure, familyEffects, decision/witness rules, completeness/state-manifest consistency, lagWindow, dan root addedPaths mirror. Control subject tetap frozen round-25 registry bytes sha256:fd81ea44a6fae6f4d2850ad057a1789641a7488248ed4b3dd1757216394c6bcb sebagai external historical subject r13 yang di-bind machine-explicit oleh externalHistoricalSubject; ia bukan validation claim atas current r14 candidate bytes karena artifact embedded tidak dapat byte-bind containing mutable registry tanpa self-reference."
+      "verification": "round-28 executable verification: validArtifact adalah owner-ratified positive control; ownerDecisionRefs[0].contentId dan witnessRefs[0].evidenceRef wajib resolve melalui revalidationRootSchemaExtension.referenceResolutionDomain dengan digest recomputation exact. Canonical verify-registry mengeksekusi root schema, entries/digest closure, familyEffects, decision/witness shape plus reference-resolution oracle, completeness/state-manifest consistency, lagWindow, dan root addedPaths mirror. Control subject tetap frozen round-25 registry bytes sha256:fd81ea44a6fae6f4d2850ad057a1789641a7488248ed4b3dd1757216394c6bcb sebagai external historical subject r13 yang di-bind machine-explicit oleh externalHistoricalSubject; ia bukan validation claim atas current r14 candidate bytes karena artifact embedded tidak dapat byte-bind containing mutable registry tanpa self-reference."
+    },
+    "referenceResolutionDomain": {
+      "schema": "cross-design-artifact-reference-resolution-inventory.v1",
+      "resolutionDomainId": "ws03-r28-positive-control-fixture-resolution",
+      "resolutionRule": "declared-inline-artifact-inventory: exactly artifacts[] entries are resolvable; bytesHex is lowercase hexadecimal exact artifact bytes; consumer decodes bytesHex, recomputes sha256, and byte-compares declared contentId; no git objects, filesystem paths, network locators, ambient files, or undeclared bytes are in domain",
+      "artifacts": [
+        {
+          "artifactSchema": "owner-decision.v1",
+          "role": "owner-ratification",
+          "contentId": "sha256:854b3d68ca4a30a4b2345351f29223cdb3059d26307a27156161b0905b8c23c7",
+          "bytesHex": "7b226172746966616374536368656d61223a226f776e65722d6465636973696f6e2e7631222c226465636973696f6e223a227261746966696564222c226465636973696f6e5574634d6963726f73223a2231373937373030383030303030303030222c2265766964656e6365436c617373223a22636f6e74726163742d66697874757265222c22726576616c69646174696f6e4964223a2252562d5231332d46524f5a454e2d504f534954495645222c22726f6c65223a226f776e65722d726174696669636174696f6e222c227375626a6563745265676973747279446967657374223a227368613235363a66643831656134346136666165366634643238353061643035376131373839363431613734383832343865643462336464313735373231363339346336626362227d"
+        },
+        {
+          "artifactSchema": "owner-witness-evidence.v1",
+          "role": "witness-evidence",
+          "contentId": "sha256:766855db1f68fca29c458cfdf8fb502f52111c503d6e9ffe1b950f94c84d2be6",
+          "bytesHex": "7b226172746966616374536368656d61223a226f776e65722d7769746e6573732d65766964656e63652e7631222c2265766964656e6365436c617373223a22636f6e74726163742d66697874757265222c2273746174656d656e74223a22706f7369746976652d636f6e74726f6c206f776e6572207769746e6573732065766964656e636520666f72206465636973696f6e207265666572656e6365207265736f6c7574696f6e222c227375626a6563744465636973696f6e436f6e74656e744964223a227368613235363a38353462336436386361346133306134623233343533353166323932323363646233303539643236333037613237313536313631623039303562386332336337222c227769746e6573734964223a226f776e65722d7769746e6573732d706f736974697665222c227769746e6573734b696e64223a226f776e6572222c227769746e65737365645574634d6963726f73223a2231373937373030383030303030303031227d"
+        }
+      ]
     },
     "truthTable2x2": {
       "root-absent + lagWindow-absent": "INVALID — missing required root field addedPaths dan missing required root field lagWindow",
@@ -3447,7 +3481,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "bothForms": 3,
     "neitherForm": 0,
     "unknownAfterV51": 0,
-    "executorReference": "embedded executor v5.4 sha256:586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b (37842 bytes/649 lines LF-count-exact)",
+    "executorReference": "embedded executor v5.5 sha256:c37f07ea7ab6657504b3cbddeaf559651cbfff903939892f8c9ef7db079ee1ed (41658 bytes/710 lines LF-count-exact)",
     "honestyNote": "counts machine-recomputed under literal v5.1 grammar pada pin declared — tidak ada klaim atas execution yang tidak dilakukan"
   },
   "pinSequencingProcedure": "pin-sequencing.v2 PIN-FREEZE doctrine exact (jalan (a) dipilih round-21 menggantikan regenerasi-total jalan (b) yang terbukti error-prone manual): (1) declared pin P beku — SEMUA machine facts dalam satu currency block WAJIB computed at P yang sama byte-exact; mixed-pin adalah violation `pin-coherence-violation: mixed-pin-facts`. (2) pin advance adalah keputusan deliberat infrequent, bukan chasing otomatis — advance hanya saat lane memilih, dengan regenerasi total dalam satu pass. (3) antara advances: post-pin additions di keeper adalah EXPECTED LAG — disclosure wajib dalam postPinAdditionsDisclosure machine field: set-difference(universe at evaluation, universe at P) byte-exact sorted; absence disclosure saat additions ada = invalidating `pin-sequencing-violation: undisclosed-post-pin-additions`. (4) final gate pre-commit: re-read tip; bila bergerak JANGAN regenerate — update HANYA postPinAdditionsDisclosure + observationAt; facts tetap at-P coherent. (5) step-9 wajib PASS pada declared pin P persis.",
@@ -3465,13 +3499,13 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "digest-all": true
     },
     "allPass": true,
-    "executorReference": "embedded executor v5.4 sha256:586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b (37842 bytes/649 lines LF-count-exact)",
+    "executorReference": "embedded executor v5.5 sha256:c37f07ea7ab6657504b3cbddeaf559651cbfff903939892f8c9ef7db079ee1ed (41658 bytes/710 lines LF-count-exact)",
     "pinCoherence": "SEMUA facts computed at declaredPin byte-exact — pin-sequencing.v2"
   },
   "extractionProbesProof": {
     "grammarVersion": "v5.1",
     "computedAtPin": "90a2655bce40fae149d72fc0edbe5b25431988cc",
-    "executorReference": "embedded executor v5.4 sha256:586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b",
+    "executorReference": "embedded executor v5.5 sha256:c37f07ea7ab6657504b3cbddeaf559651cbfff903939892f8c9ef7db079ee1ed",
     "probes": {
       "bare-mention-fp": {
         "expected": "UNKNOWN",
@@ -3548,7 +3582,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     },
     "probeCount": 12,
     "allPass": true,
-    "executorImplementationVersion": "v5.4"
+    "executorImplementationVersion": "v5.5"
   },
   "companionPropagationRule": "exact per-section: (1) title convention adalah current-revision-only — companion title memakai revision current byte-exact dan tidak append historical round chain; (2) revision-history ledger lines TIDAK ditulis ulang — propagation hanya append addendum baru dengan heading `## Addendum propagation R<round>`; (3) blind substitution atas historical references DILARANG — koreksi false history machine-explicit documented; (4) companion tidak mengklaim koreksi independent atas substansi revision baru",
   "postPinAdditionsDisclosure": {
@@ -3572,15 +3606,15 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "manualVsMachineStatement": "exact: MACHINE-VERIFIED dari committed evidence — extraction verdicts (executor extract/verify), universe enumeration digest, probe suite, withdrawal scan strings. MANUAL — full regeneration authoring (evidence entries/blob digests/closure authoring dilakukan generator lane manual per pin advance deliberat), companion propagation editing. Tidak ada klaim machine atas bagian manual.",
   "committedTranscript": {
-    "note": "transcript lengkap round-27 committed di docs/ops/ws03-r26-verify-registry-transcript.json; command/exit/raw stdout/stderr exact ada di artifact itu, dengan explicit LF byte output dan per-stream byte count/sha256 — bukan prose summary dan bukan semantic normalization",
+    "note": "transcript lengkap round-28 committed di docs/ops/ws03-r26-verify-registry-transcript.json; command/exit/raw stdout/stderr exact ada di artifact itu, dengan explicit LF byte output dan per-stream byte count/sha256 — bukan prose summary dan bukan semantic normalization. Replay byte-exact wajib mematerialisasi fixture markdown dari git object bytes atau LF-preserving extraction; checkout Windows core.autocrlf=true yang mengubah LF menjadi CRLF bukan input transcript sah.",
     "commands": [
       "python docs/ops/ws03-r26-canonical-executor.py selftest",
       "python docs/ops/ws03-r26-canonical-executor.py verify 90a2655bce40fae149d72fc0edbe5b25431988cc",
       "python docs/ops/ws03-r26-canonical-executor.py extract 90a2655bce40fae149d72fc0edbe5b25431988cc",
       "python docs/ops/ws03-r26-canonical-executor.py verify-registry 6795036da295ac9ce44647528850c83102ad590d docs/ops/ws03-r26-verify-registry-fixtures/positive-frozen.md"
     ],
-    "executorSha256": "586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b",
-    "executorImplementationVersion": "v5.4",
+    "executorSha256": "c37f07ea7ab6657504b3cbddeaf559651cbfff903939892f8c9ef7db079ee1ed",
+    "executorImplementationVersion": "v5.5",
     "transcriptArtifact": "docs/ops/ws03-r26-verify-registry-transcript.json",
     "fixtureDirectory": "docs/ops/ws03-r26-verify-registry-fixtures/"
   }
@@ -3628,9 +3662,9 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 | `addedPaths` | array (wajib; boleh kosong) | closed objects `{path, currentSha256, note}`; amendment R26 replace-inline: field retained sebagai required derived mirror non-authoritative atas `lagWindow.addedPaths` (withdrawal lama superseded); sorted ascending UTF-16 by `path`; set `path` wajib byte-equal `lagWindow.addedPaths`; `currentSha256` blobSha256 at evaluatedCommit; `note` byte-equal `post-pin-addition-disclosure`; mismatch invalid `schema-violation: root-addedPaths-binding-mismatch` |
 | `familyEffects` | object | section 0B.4; key coverage exact |
 | `decision` | object | section 0B.6 |
-| `ownerDecisionRefs` | array (boleh kosong) | closed objects `{artifactSchema, contentId, role}`; `contentId` wajib `sha256:`+64hex |
+| `ownerDecisionRefs` | array (boleh kosong) | closed objects `{artifactSchema, contentId, role}`; `contentId` wajib `sha256:`+64hex dan wajib resolve+digest-verify dalam resolution domain 0B.6 item 6 |
 | `createdUtcMicros` | string | decimal string microseconds UTC |
-| `witnessRefs` | array (boleh kosong) | closed objects `{witnessId, witnessKind, evidenceRef}`; `witnessKind` enum `lane-author\|independent-reviewer\|owner\|operator`; `evidenceRef` nullable, bila ada `sha256:`+64hex |
+| `witnessRefs` | array (boleh kosong) | closed objects `{witnessId, witnessKind, evidenceRef}`; `witnessKind` enum `lane-author\|independent-reviewer\|owner\|operator`; `evidenceRef` nullable, bila ada `sha256:`+64hex dan wajib resolve+digest-verify dalam resolution domain 0B.6 item 6 |
 
 ### 0B.3 `entries` rules machine-decidable
 
@@ -3659,13 +3693,14 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 
 1. `decision` closed object tepat `{kind, decisionUtcMicros}`; `kind` enum `lane-attested|owner-ratified|owner-rejected`; `decisionUtcMicros` decimal string.
 2. `lane-attested`: self-attested observation lane. Ia **boleh** menyatakan movement/deferral arah konservatif (`semantic-updated`, `superseded`, `deferred`, `metadata-only` bila digest unchanged). Ia **tidak pernah** boleh (a) meng-upgrade normalizationState family menjadi exact, (b) mengklasifikasi byte-change pada semantic-authority group sebagai `metadata-only`, atau (c) menghapus blocking dependency. Violation salah satu = artifact invalid.
-3. `owner-ratified` valid hanya bila: `ownerDecisionRefs` non-empty; setiap ref closed shape valid; **dan** minimal satu `witnessRefs` entry dengan `witnessKind` `owner` atau `independent-reviewer` yang `evidenceRef` non-null. Ref yang bytes-nya tidak dapat di-resolve/diverifikasi digest oleh consumer membuat artifact invalid, bukan silent downgrade.
+3. `owner-ratified` valid hanya bila: `ownerDecisionRefs` non-empty; setiap ref closed shape valid; **dan** minimal satu `witnessRefs` entry dengan `witnessKind` `owner` atau `independent-reviewer` yang `evidenceRef` non-null. Ref yang bytes-nya tidak dapat di-resolve/diverifikasi digest oleh consumer membuat artifact invalid, bukan silent downgrade. Resolution domain machine-exact dan failure token exact di item 6 adalah bagian normative inseparable dari rule ini.
 4. `owner-rejected` valid dengan syarat sama seperti owner-ratified; efeknya trigger `REGISTRY_SUPERSEDED_OR_REJECTED` untuk seluruh candidate.
 5. Kehadiran artifact valid dengan `owner-ratified` tidak pernah auto-refresh registry; ia hanya evidence disposition sampai refreshed registry amendment teratifikasi.
+6. **Resolution domain machine-exact (R28).** Resolution domain sah satu-satunya untuk canonical verify-registry adalah declared inline artifact inventory dalam validation fixture bundle dengan schema `cross-design-artifact-reference-resolution-inventory.v1`; instantiation canonical ada di `revalidationRootSchemaExtension.referenceResolutionDomain`. Inventory closed object tepat `{schema, resolutionDomainId, resolutionRule, artifacts}`; setiap artifact entry closed object tepat `{artifactSchema, role, contentId, bytesHex}`. `bytesHex` adalah lowercase hexadecimal exact artifact bytes. Resolution tidak boleh memakai git-object scan pada pinned integration commit, ambient filesystem scan, network fetch, basename/path/locatorHint substitution, atau undeclared bytes. Untuk setiap non-null `ownerDecisionRefs[].contentId` dan `witnessRefs[].evidenceRef` — tanpa memandang decision kind — consumer wajib menemukan exactly-one entry dengan declared `contentId` sama, decode `bytesHex`, recompute sha256 atas exact bytes, dan byte-compare digest. Absent/not-exactly-one/malformed entry membuat artifact invalid; digest mismatch juga invalid. Failure token exact: `schema-violation: ownerDecisionRef-contentId-unresolvable: <index>`, `schema-violation: ownerDecisionRef-contentId-digest-mismatch: <index>`, `schema-violation: witnessRef-evidenceRef-unresolvable: <index>`, dan `schema-violation: witnessRef-evidenceRef-digest-mismatch: <index>`; malformed inventory fail-closed dengan `schema-violation: reference-resolution-...` exact dari executor.
 
 ### 0B.7 Validation order machine
 
-Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules; (8) mengevaluasi family effects terhadap trigger enum section 0A; (9) **completeness machine check machine-closed** — validator wajib: (a) enumerate universe exactly per completenessModel.universe.enumerationAlgorithm at artifact-pinned integrationCommit; (b) recompute enumeratedInputSetDigest dan byte-compare terhadap completenessModel.enumeratedInputSetDigest.value — mismatch failureReason `completeness-violation: enumerated-input-set-digest-mismatch`; (c) verify setiap universe member ada dalam dependencyGroups entries — omission failureReason exact `completeness-violation: enumerated-universe-member-absent-from-dependencyGroups: <path>`; (d) verify tidak ada extraneous lane-review entry — `completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>`; (e) verify unique-path invariant — duplicate failureReason `completeness-violation: duplicate-path: <path>`; golden vectors NV-COMP-1/2/3 wajib FAIL dengan reason exact; (10) **state-manifest consistency executable** — execute movingLaneStates.consistencyRule v3 persis (enumeration byte-compare per lane, dependencyGroups presence, verdict re-extraction per verdictExtractionGrammar) dengan failureReasons exact `state-inconsistent-with-dependencyGroups: ...`; NV-STATE-1 representable sebagai exact JSON patch wajib FAIL; (11) **lag-window check** — compute postPinAdditions = set-difference(enumerated universe at evaluatedCommit, at pinnedCommit) dan verify required lagWindow.addedPaths byte-equal sorted ascending — violation failureReason exact per lagWindowSemantics.failureReasons; post-pin additions yang ter-disclose adalah EXPECTED LAG bukan defect (fixpoint circularity acknowledged, self-inclusion tidak dikejar). Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity.
+Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules dan execute decision/witness reference-resolution oracle item 0B.6.6 — setiap non-null owner/witness ref wajib exactly-one declared inventory entry dan digest-recompute equal; (8) mengevaluasi family effects terhadap trigger enum section 0A; (9) **completeness machine check machine-closed** — validator wajib: (a) enumerate universe exactly per completenessModel.universe.enumerationAlgorithm at artifact-pinned integrationCommit; (b) recompute enumeratedInputSetDigest dan byte-compare terhadap completenessModel.enumeratedInputSetDigest.value — mismatch failureReason `completeness-violation: enumerated-input-set-digest-mismatch`; (c) verify setiap universe member ada dalam dependencyGroups entries — omission failureReason exact `completeness-violation: enumerated-universe-member-absent-from-dependencyGroups: <path>`; (d) verify tidak ada extraneous lane-review entry — `completeness-violation: extraneous-lane-review-entry-not-in-universe: <path>`; (e) verify unique-path invariant — duplicate failureReason `completeness-violation: duplicate-path: <path>`; golden vectors NV-COMP-1/2/3 wajib FAIL dengan reason exact; (10) **state-manifest consistency executable** — execute movingLaneStates.consistencyRule v3 persis (enumeration byte-compare per lane, dependencyGroups presence, verdict re-extraction per verdictExtractionGrammar) dengan failureReasons exact `state-inconsistent-with-dependencyGroups: ...`; NV-STATE-1 representable sebagai exact JSON patch wajib FAIL; (11) **lag-window check** — compute postPinAdditions = set-difference(enumerated universe at evaluatedCommit, at pinnedCommit) dan verify required lagWindow.addedPaths byte-equal sorted ascending — violation failureReason exact per lagWindowSemantics.failureReasons; post-pin additions yang ter-disclose adalah EXPECTED LAG bukan defect (fixpoint circularity acknowledged, self-inclusion tidak dikejar). Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity.
 
 ### 0B.8 Golden vectors
 
@@ -3682,9 +3717,11 @@ sha256:065c097db5aaecaf05b092aeecda925e2ca47a49e1f969e14e8e94ef0229d349
 
 digest input pre-image length **548** bytes. Consumer implementation yang menghitung nilai berbeda invalid.
 
-**Negative vectors** (masing-masing cukup untuk invalid total): RV-N1 entries tidak sorted; RV-N2 cardinality kurang/lebih dari manifest; RV-N3 unknown root/entry/familyEffect field; RV-N4 `metadata-only` pada semantic-authority entry dalam lane-attested artifact; RV-N5 `owner-ratified` tanpa ownerDecisionRefs atau tanpa witness qualified; RV-N6 `registryContentDigest` mismatch terhadap file registry; RV-N7 effect `unchanged` sementara entry semantic digest-changed dalam family itu; RV-N8 `proofPhase`-style decimal integer ditulis sebagai bare number JSON; RV-N9 `dependencySetDigest` dihitung dengan ordering/encoding/framing berbeda; RV-N10 revalidationId reuse.
+**Negative vectors** (masing-masing cukup untuk invalid total): RV-N1 entries tidak sorted; RV-N2 cardinality kurang/lebih dari manifest; RV-N3 unknown root/entry/familyEffect field; RV-N4 `metadata-only` pada semantic-authority entry dalam lane-attested artifact; RV-N5 `owner-ratified` tanpa ownerDecisionRefs atau tanpa witness qualified; RV-N6 `registryContentDigest` mismatch terhadap file registry; RV-N7 effect `unchanged` sementara entry semantic digest-changed dalam family itu; RV-N8 `proofPhase`-style decimal integer ditulis sebagai bare number JSON; RV-N9 `dependencySetDigest` dihitung dengan ordering/encoding/framing berbeda; RV-N10 revalidationId reuse; RV-N11 owner/witness ref well-formed tetapi unresolvable dalam declared resolution inventory; RV-N12 declared inventory entry untuk ref ada tetapi recompute digest mismatch.
 
 **Root/lagWindow golden vectors R26** machine-exact di `revalidationRootSchemaExtension.rootLagWindowGoldenVectors`: positive control adalah schema-complete literal; RL-N1..RL-N4 adalah JSON-patch mutation vectors exact untuk root-absent, lagWindow-absent, root-unbound, dan lagWindow omission. Exactly-one valid combination adalah `root-present + lagWindow-present` dengan root mirror byte-bound; semua kombinasi lain invalid total.
+
+**Reference-resolution golden vectors R28**: positive control adalah owner-ratified artifact dengan `ownerDecisionRefs[0].contentId` dan `witnessRefs[0].evidenceRef` yang benar-benar resolve+digest-verify dalam `referenceResolutionDomain`. RR-N1 (`negative-owner-ratified-unresolvable-refs.md`) mereproduksi adversarial probe reviewer R27 byte-exact secara semantic: `decision.kind="owner-ratified"`, owner ref `sha256:000…000`, witness owner evidence `sha256:111…111`; expected failures exact `schema-violation: ownerDecisionRef-contentId-unresolvable: 0` dan `schema-violation: witnessRef-evidenceRef-unresolvable: 0`. RR-N2 (`negative-reference-digest-mismatch.md`) mempertahankan refs positive tetapi mengkorupsi `bytesHex` kedua inventory entries; expected failures exact `schema-violation: ownerDecisionRef-contentId-digest-mismatch: 0` dan `schema-violation: witnessRef-evidenceRef-digest-mismatch: 0`. Keduanya wajib exit nonzero/`pass=false`.
 
 ## 1. Model identitas yang exact
 
@@ -4144,11 +4181,11 @@ Golden vector positive/negative wajib dibuat saat implementation lane dibuka, me
 
 ## Canonical executor embedded (digest-pinned, GENERATED-FENCE protocol)
 
-Extraction instructions strict-boundary exact: program bytes adalah tepat bytes antara opening fence line dan closing fence line — tanpa trimming. Program: 37842 bytes, 649 lines LF-count-exact, sha256 `586a582a2abaca803d974afba741c9ffc0d275dc924233234ccb00ee16cbc24b`. Modes: selftest | extract <pin> | verify <pin> | verify-registry <evalCommit> <regpath>. Zero-triple-backtick fence-safe by construction.
+Extraction instructions strict-boundary exact: program bytes adalah tepat bytes antara opening fence line dan closing fence line — tanpa trimming. Program: 41658 bytes, 710 lines LF-count-exact, sha256 `c37f07ea7ab6657504b3cbddeaf559651cbfff903939892f8c9ef7db079ee1ed`. Modes: selftest | extract <pin> | verify <pin> | verify-registry <evalCommit> <regpath>. Zero-triple-backtick fence-safe by construction.
 
 ```python-executor-v5
 #!/usr/bin/env python3
-# cross-design-artifact-registry canonical extraction executor v5.4 — COMMITTED, executable
+# cross-design-artifact-registry canonical extraction executor v5.5 — COMMITTED, executable
 # usage: python executor.py selftest                          -> embedded probes, JSON results
 #        python executor.py extract <pin-commit>              -> JSONL verdicts per universe member
 #        python executor.py verify <pin-commit>               -> universe digest + unknown count
@@ -4177,6 +4214,10 @@ ROOT_ADDED_FIELDS = {'path', 'currentSha256', 'note'}
 OWNER_REF_FIELDS = {'artifactSchema', 'contentId', 'role'}
 WITNESS_FIELDS = {'witnessId', 'witnessKind', 'evidenceRef'}
 DECISION_FIELDS = {'kind', 'decisionUtcMicros'}
+RESOLUTION_DOMAIN_FIELDS = {'schema', 'resolutionDomainId', 'resolutionRule', 'artifacts'}
+RESOLUTION_ARTIFACT_FIELDS = {'artifactSchema', 'role', 'contentId', 'bytesHex'}
+RESOLUTION_DOMAIN_SCHEMA = 'cross-design-artifact-reference-resolution-inventory.v1'
+HEX_EVEN_RX = re.compile(r'^[0-9a-f]*$')
 REVALIDATION_SCHEMA = 'cross-design-artifact-registry-revalidation.v1'
 REGISTRY_PATH = 'docs/ops/cross-design-artifact-registry-v1-2026-12.md'
 SEMANTIC_AUTHORITY_GROUPS = {
@@ -4512,8 +4553,56 @@ def validate_family_effects(artifact, subject_block, entry_map, path_group):
         if value.get('effect') == 'unchanged' and semantic_changed & (set(evidence) | group_paths):
             failures.append('schema-violation: familyEffect-unchanged-conflicts-semantic-entry: ' + family)
     return failures
-def validate_decision_and_witnesses(artifact):
-    failures = []
+def validate_reference_resolution_domain(block):
+    result = {'artifacts': {}, 'failures': []}
+    failures = result['failures']
+    rse = block.get('revalidationRootSchemaExtension')
+    domain = rse.get('referenceResolutionDomain') if isinstance(rse, dict) else None
+    if not isinstance(domain, dict) or set(domain) != RESOLUTION_DOMAIN_FIELDS:
+        failures.append('schema-violation: reference-resolution-domain-shape-mismatch')
+        return result
+    if domain.get('schema') != RESOLUTION_DOMAIN_SCHEMA:
+        failures.append('schema-violation: reference-resolution-domain-schema-mismatch')
+    if not isinstance(domain.get('resolutionDomainId'), str) or not (1 <= len(domain.get('resolutionDomainId','')) <= 160):
+        failures.append('schema-violation: reference-resolution-domain-id-invalid')
+    if not isinstance(domain.get('resolutionRule'), str) or not domain.get('resolutionRule'):
+        failures.append('schema-violation: reference-resolution-domain-rule-invalid')
+    artifacts = domain.get('artifacts')
+    if not isinstance(artifacts, list):
+        failures.append('schema-violation: reference-resolution-artifacts-not-array')
+        return result
+    for i, item in enumerate(artifacts):
+        if not isinstance(item, dict) or set(item) != RESOLUTION_ARTIFACT_FIELDS:
+            failures.append('schema-violation: reference-resolution-artifact-shape-mismatch: ' + str(i))
+            continue
+        for field in ('artifactSchema', 'role'):
+            if not isinstance(item.get(field), str) or not item.get(field):
+                failures.append('schema-violation: reference-resolution-artifact-' + field + '-invalid: ' + str(i))
+        content_id = item.get('contentId')
+        content_valid = isinstance(content_id, str) and re.fullmatch(r'sha256:[0-9a-f]{64}', content_id)
+        if not content_valid:
+            failures.append('schema-violation: reference-resolution-artifact-contentId-invalid: ' + str(i))
+        bytes_hex = item.get('bytesHex')
+        bytes_valid = isinstance(bytes_hex, str) and len(bytes_hex) % 2 == 0 and HEX_EVEN_RX.fullmatch(bytes_hex)
+        if not bytes_valid:
+            failures.append('schema-violation: reference-resolution-artifact-bytesHex-invalid: ' + str(i))
+        if not (content_valid and bytes_valid):
+            continue
+        if content_id in result['artifacts']:
+            failures.append('schema-violation: reference-resolution-artifact-duplicate-contentId: ' + str(i))
+            continue
+        result['artifacts'][content_id] = 'sha256:' + sha256_hex(bytes.fromhex(bytes_hex))
+    return result
+def reference_resolution_status(content_id, artifacts):
+    actual = artifacts.get(content_id)
+    if actual is None:
+        return 'unresolvable'
+    if actual != content_id:
+        return 'digest-mismatch'
+    return 'resolved'
+def validate_decision_and_witnesses(artifact, resolution):
+    failures = list(resolution.get('failures', []))
+    resolution_artifacts = resolution.get('artifacts', {})
     decision = artifact.get('decision')
     if not isinstance(decision, dict) or set(decision) != DECISION_FIELDS:
         failures.append('schema-violation: decision-shape-mismatch')
@@ -4532,6 +4621,10 @@ def validate_decision_and_witnesses(artifact):
             failures.append('schema-violation: ownerDecisionRef-shape-mismatch: ' + str(i))
         elif not re.fullmatch(r'sha256:[0-9a-f]{64}', str(ref.get('contentId',''))):
             failures.append('schema-violation: ownerDecisionRef-contentId-invalid: ' + str(i))
+        else:
+            status = reference_resolution_status(ref.get('contentId'), resolution_artifacts)
+            if status != 'resolved':
+                failures.append('schema-violation: ownerDecisionRef-contentId-' + status + ': ' + str(i))
     witnesses = artifact.get('witnessRefs')
     if not isinstance(witnesses, list):
         failures.append('schema-violation: witnessRefs-not-array'); witnesses = []
@@ -4544,6 +4637,10 @@ def validate_decision_and_witnesses(artifact):
         evidence = ref.get('evidenceRef')
         if evidence is not None and not re.fullmatch(r'sha256:[0-9a-f]{64}', str(evidence)):
             failures.append('schema-violation: witnessRef-evidenceRef-invalid: ' + str(i))
+        elif evidence is not None:
+            status = reference_resolution_status(evidence, resolution_artifacts)
+            if status != 'resolved':
+                failures.append('schema-violation: witnessRef-evidenceRef-' + status + ': ' + str(i))
         if ref.get('witnessKind') in {'owner','independent-reviewer'} and evidence is not None:
             qualified = True
     if kind in {'owner-ratified','owner-rejected'} and (not owner_refs or not qualified):
@@ -4737,7 +4834,8 @@ def validate_positive_control(block):
     result['dependencyPreimageBytes'] = preimage_len
     failures.extend(validate_family_effects(artifact, subject_block, entry_map, path_group))
     result['familyEffects'] = len(artifact.get('familyEffects', {})) if isinstance(artifact.get('familyEffects'), dict) else 0
-    failures.extend(validate_decision_and_witnesses(artifact))
+    resolution = validate_reference_resolution_domain(block)
+    failures.extend(validate_decision_and_witnesses(artifact, resolution))
     failures.extend(validate_completeness(subject_block))
     failures.extend(validate_state_manifest(subject_block))
     failures.extend(validate_lag_window_and_root(artifact, subject_block))

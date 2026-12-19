@@ -258,7 +258,7 @@ trustCasBindingIndex = {
   inventoryCoverage:"COMPLETE_FOR_SCOPE"|"UNEVALUATED",
   sourceBindingRefs:array<objectRef,0,256>,
   entries:array<indexEntry,0,256>,
-  conflicts:array<indexConflict,0,2048>
+  conflicts:array<indexConflict,0,512>
 }
 
 indexEntry = {

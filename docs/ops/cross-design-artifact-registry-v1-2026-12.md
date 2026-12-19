@@ -44,7 +44,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "c992ea14ed4511c197f0e3300fe047c8687c102c",
+    "integrationCommit": "ce0b463bc4c5da04db14406a49c1fc5fa0f6bd36",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes",
     "refreshNote": "r14 refresh: pin advanced mengikuti keeper tip ke 79c679587e755d095a894edfd786810f8cd2d48c dengan loop gate atomic re-read at execution; seluruh digest recomputed byte-exact. refreshNote wajib merujuk integrationCommit current pada field yang sama setiap refresh (rule dari r12)."
@@ -1950,9 +1950,9 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "postPinObservations": {
     "role": "informational-only-non-normative",
-    "note": "post-pin observations pada pin c992ea14ed4511c197f0e3300fe047c8687c102c per pointInTimeSemanticsContract: movingLaneStates machine object adalah satu-satunya authority; tidak ada prose verdict/round di object ini agar kontradiksi internal mustahil struktural.",
+    "note": "post-pin observations pada pin ce0b463bc4c5da04db14406a49c1fc5fa0f6bd36 per pointInTimeSemanticsContract: movingLaneStates machine object adalah satu-satunya authority; tidak ada prose verdict/round di object ini agar kontradiksi internal mustahil struktural.",
     "documents": [],
-    "observationAt": "c992ea14ed4511c197f0e3300fe047c8687c102c",
+    "observationAt": "ce0b463bc4c5da04db14406a49c1fc5fa0f6bd36",
     "movingLaneStatesRef": "movingLaneStates machine object adalah satu-satunya authority untuk moving-lane states; prose list withdrawn sejak moving-lane-states.v2"
   },
   "dependencyManifestDigestSemantics": {

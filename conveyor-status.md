@@ -853,3 +853,17 @@ Dijawab langsung oleh owner atas tiga pertanyaan gate dari audit `docs/reviews/p
 3. **3a — merge sekarang dengan draft non-authoritative.** Kontrak in-flux (trust custody, CAS, WS-04 rehearsal, R4 registry) boleh masuk `main` dalam keadaan remediation aktif SELAMA tetap berlabel eksplisit non-authoritative/bukan production GO — conveyor remediation berlanjut setelah merge. WS-01 streaming dan owner surface sudah READY-INTEGRATE/terintegrasi. Labeling eksplisit sudah ada di tiap dokumen kontrak (dinyatakan audit + diverifikasi berulang lane review).
 
 Hygiene cleanup: 23 trailing whitespace di-strip exact-line dari 7 file (B1 closed), diffcheck full range harus exit 0 pada candidate. Owner decision ini bukan production GO, bukan implementation authorization, dan tidak mengubah freeze implementation. Gate mechanical + fresh full verify exact candidate wajib PASS sebelum fast-forward.
+
+---
+
+## 2026-12-19T02:52:00Z — MERGE KE MAIN SELESAI di d3b002e; owner decisions 1b/2a/3a dieksekusi
+
+**Fast-forward `e96f305..d3b002e` ke `main` public berhasil.** Kedua ref remote (`main`, `integrate/keeper`) kini di `d3b002e37026ecf5f349dd9c0328aebf8a6ae383`.
+
+Gate evidence exact pada commit yang sama: (G2) graph fast-forward 0/243; (G3) freeze implementation nol file pada `src/`, `scripts/`, package surface; (G4) diffcheck full range exit 0 — 23 trailing whitespace di 7 file di-strip di `8cac673` (B1 closed); (G5) disclosure scan bersih — hit tersisa hanya fixture `browser-qa-pass-1`/`browser-qa-r9-device-secret` (test-only, sudah public, confined harness) + phone fixture `+6281234567890` + false-positive numeric/npm-version "emails"; (G7) owner decision 3a: kontrak in-flux masuk main dengan label non-authoritative eksplisit (terverifikasi di keempat surface); (G8) fresh full verify exact candidate **PASS 1941/1941 VERIFY_RC=0** (41s); (G9) artifact size diterima owner (2a); (G10) final scan post-cleanup bersih.
+
+Sanitasi path (1b): scope awal salah-scan; true scope 255 file/2760 hit. Setelah analisis: 243 file adalah pre-existing public identik di origin/main lama (bukan exposure baru, sanitasi tidak menambah manfaat dan menimbulkan noise) — direvert; **12 file delta keeper** disanitasi di `d3b002e` (2760→0 hit residual pada file delta). Placeholder `<user-home>`. Catatan integritas: blob hash historis yang dikutip docs tetap valid terhadap blob historis; bytes tip berubah oleh sanitasi — inherent pada forward sanitization tanpa rewrite history.
+
+Catatan: local ref `main` stale di `f8825bc` (ancestor, nol commit unik) dan ter-checkout di worktree `kasir-riset` — tidak di-force; remote adalah fakta canonical. Bila worktree itu selesai, local main bisa di-fast-forward biasa.
+
+**Ini bukan production GO, bukan implementation authorization.** Conveyor remediation BERLANJUT di keeper setelah merge: trust round-13 (baseline bundle), CAS round-6, WS-04 round-7 (baru dispatched, review r6 NEEDS-CHANGES terintegrasi), R4 round-9 independent review `mcp:b893feb5`. WS-01 streaming + owner surface sudah READY-INTEGRATE/terintegrasi.

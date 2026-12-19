@@ -774,8 +774,14 @@ Input pass ini independent review R19 (`docs/reviews/ws04-remediation-r19-indepe
 | 1b | stale abort timestamp/signature proof wording removed | `278a7b423369b187e1a88a6dc0908875ea7a39d8` |
 | 1c | missing-scan circularity removed; literal abort-label multiplicity table expanded to 45 rows | `de7c5cd30cf9b541a6dd7b61f4c78c633c49973c` |
 | 2 | initial closure-map propagation round-20 | `85dc5be0cb6dc4b3fcee260120af2f179eb22f75` |
-| 2a | followup closure-map propagation for terminal semantics, stale wording, circularity, and 45-row table | retrospective — SHA recorded only after commit; tidak dipakai sebagai evidence closure |
+| 2a | followup closure-map propagation for terminal semantics, stale wording, circularity, and 45-row table | `c55062738f9aac3cb570c1a6af056bb136ff06ce` |
 | final-verification | verification output round-20 exact | retrospective — SHA recorded only after commit; tidak dipakai sebagai evidence closure |
+
+### Verification machine round-20 — bukan machine validator WS-04
+
+- `npm run verify` exit `0` pada committed tree sebelum final-record commit: `tsc --noEmit` pass, exact-money checker hanya baselined existing debt, tests `1941 pass / 0 fail`, duration_ms `73711.5741`. Ini baseline repository verification, bukan schema implementation/golden-vector proof untuk WS-04.
+- Lane sweep machine pass pada final design text: lifecycle rows `24/24` unique Cartesian; multiplicity rows `45/45` unique atas `{0,1,N} × {0,1,N} × {0,1/A0,1/A1,1/A2,N}`; first-error precedence exact; valid lifecycle rows exactly `L01,L02,L06,L07,L08,L16,L17,L24`; `proofSignature=0`; zero Addendum headings; measured union, host UUID regex, ledger digest domains, dan closure-scan inventory `17g` retained; stale temporal proof phrases absent.
+- `lane-prompts/post-migration/22-production-copy-rehearsal.md` sweep menemukan zero occurrence untuk stale terms `abortTimestampUtc`, `evidenceCutoffUtc`, `post-abort`, `duplicate`, `multiplicity`, `witness closure`, `signedTimestamp`; lane prompt tidak diubah round-20.
 
 ### Positives round-16/17/18/19 yang dipertahankan exact
 

@@ -463,6 +463,13 @@ Round-10 menerbitkan candidate byte vectors tambahan: key-copy lifecycle create/
 
 Round-11/12 memperbaiki semantic vector defects: scan coverage closure memakai object wrapper versioned authoritative, backup-copied nullability dan transition rows direkonsiliasi, terminal digest mutated targets direcompute, dan serialized failure output ditambahkan. Descriptor mutation lama ditandai superseded. Namun baseline bundle cross-linked non-placeholder, per-ND byte-package expansion penuh, dan full verification-report integration tetap terbuka/fail-closed. Tidak ada implementation atau production GO.
 
+
+### 12.12 Round-13 cross-linked baseline bundle
+
+Round-13 menerbitkan runbook §5.2D.18 sebagai baseline bundle candidate byte-exact yang cross-linked: catalog/transcript/verification-report signed, scan attestation, replication quorum, chain-head checkpoint, artifact payload, inventory evidence, lineage/upstream evidence, dan seluruh side evidence scan/replication yang direferensikan. Bundle memuat 25 canonical object. Self-recompute semantic sebelum commit memverifikasi closed root shapes, terminal digest catalog/transcript/report/attestation/proof, canonical bytes exact, cross-reference catalog/transcript/scan/quorum, scan coverage closure object wrapper versioned, replication independence/write-outcome proof schema, freshness linkage, protected metadata 10-field, dan Ed25519 signature verification. Tidak ada placeholder single-char/repeating-char digest di dalam §5.2D.18.
+
+Bundle ini tetap candidate published-by-lane, bukan oracle final; independent verifier wajib recompute end-to-end sesuai recipe §5.2D.18. Placeholder-backed vectors pra-R13 di luar §5.2D.18 tidak memenuhi baseline cross-link requirement dan tidak boleh dipakai sebagai bukti baseline terintegrasi. Deferred eksplisit ke round berikut: per-ND exact binding satu byte-package per drill, exhaustive owner/scan/lineage negative mutation matrix, dan full key-copy transition matrix termasuk incident/destruction. Round-13 tidak mengklaim item tersebut. Bundle adalah fixture-only candidate, bukan implementation readiness, owner decision, production evidence, atau production GO.
+
 ## 13. Kesimpulan R1
 
 Paket ini memberi kontrak operational/machine-checkable yang cukup untuk direview owner dan dipakai sebagai dasar implementation lane XG-25. Ia sengaja konservatif: fingerprint external tetap root operational, catalog/transcript/ledger hanya evidence, artifact native contracts tidak digandakan, dan owner policy tidak diputuskan agent.

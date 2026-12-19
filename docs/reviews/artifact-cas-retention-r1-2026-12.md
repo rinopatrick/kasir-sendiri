@@ -305,3 +305,18 @@ Input round-8: independent review canonical blob `41a9a1926561597fba6ddda7ff9925
 Semua regression wins round-7 yang diakui reviewer harus tetap dipertahankan: canonical digest vectors, dependency proof/applicability, 31/31 drill digest reproduction, CAS-DR-004/005 byte execution, replication utama, scan machine, legal canonical vectors, dan schema-filename coherence tidak boleh diregresikan. XG-16/XG-17/XG-23/XG-25 tetap blocked. Tidak ada implementation, owner decision, registry ratification, production readiness, atau production GO.
 
 Independent re-review ulang wajib membaca final commit range round-8, reconstruct deadline/legal machines, parse semua negative vectors, validate evidence-ref resolution, recompute digests, dan memastikan tidak ada regression pada wins round-7. Disposition di atas hanya kandidat sampai review itu selesai.
+
+## 14. Round-9 honesty record dan re-review preparation
+
+Input round-9: independent review canonical blob `54d71fde56d4957e84fc27f53a729789f3adc96e` pada path `docs/reviews/artifact-cas-round8-independent-review-2026-12.md`, verdict **NEEDS-CHANGES** dengan dua blocker sempit replication negative-vector exactness dan legal-hold state-memory normalization. Record ini bukan pembatalan verdict.
+
+### 14.1 Disposition jujur round-9
+
+| Blocker round-8 | Round-9 disposition kandidat |
+|---|---|
+| R8-B1 replication negative-vector union bukan executable exact input shape | **CORRECTED-DOCUMENTATION-CANDIDATE**. Canonical union prose yang truncated diganti field-set exact per vectorKind; count/evidence vectors sekarang memakai `evaluatedArtifact.contentSha256` explicit sebagai target operand; validation precedence/error taxonomy ditulis exact; `NV-REP-007` didesain ulang menjadi copy-entry schema-valid dengan publish ref nonempty tetapi unresolvable secara semantic, sehingga mengisolasi `REPLICATION_PUBLISH_PROOF_MISSING` dari schema/count errors. Belum runtime validator execution. |
+| R8-B2 legal-hold state-memory precedence tidak total / vectors tidak distinct | **CORRECTED-DOCUMENTATION-CANDIDATE**. Memory-validity predicate sekarang total atas `(taggedState,evidenceOutcome)` untuk valid active/overdue, missing, impossible enum values, malformed encoding, absent, unresolved, dan forked evidence. Corrupt memory direpresentasikan dengan encoding-valid impossible enum bytes untuk ketiga impossible states; unknown direpresentasikan oleh evidenceOutcome `UNRESOLVED` yang authoritative; vectors mencakup valid-release overlap dan branch resolved-false/absent. Belum runtime lifecycle engine execution. |
+
+Regression wins round-7/8 harus tetap dipertahankan: deadline/per-copy/scan matrices, canonical digest/STOP/closure vectors, drill fixture reproduction/constructors, legal canonical vectors, measurement narrow closure, dan schema-filename coherence. XG-16/XG-17/XG-23/XG-25 tetap blocked. Tidak ada implementation, owner decision, registry ratification, production readiness, atau production GO.
+
+Independent re-review ulang wajib membaca final commit range round-9, sweep negative-vector union tanpa implicit assumptions, evaluate memory predicate atas semua tagged shapes/enum values, recompute proof artifacts/digests, reconstruct matrices, dan regression sample. Disposition di atas hanya kandidat sampai review itu selesai.

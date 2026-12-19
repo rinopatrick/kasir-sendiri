@@ -1023,3 +1023,7 @@ Seam r4 correction (3 checkpoint: byte-exactness git blob, derivation determinis
 ## 2026-12-19T13:31:45Z — WS-04 r16 konsolidasi selesai, review di-dispatch
 
 WS-04 r16 continuation selesai 8 checkpoint (konsolidasi in-place: sweep machine bersih -- attestationId-copy 0, hash-chain lama 0 active, Addendum headings 0; 14 domain separators; upstream journal states exact; inventory 17e regenerated; verify lane 1941/1941; honest UPSTREAM-PARTIAL U1/U2/B8). Branch canonical fast-forward ke 0e64f81 (worktree mati thread lama dibersihkan). Review r16 thread mcp:9c49d3b9-4b6e-4da9-8d1d-b4da3c236464 (x/review-ws04-r16-independent). Tiga review paralel: ws04 r16, seam r4 (mcp:ce691b4c), r4 r20 (mcp:ca583064).
+
+## 2026-12-19T13:38:24Z — R4 r20 review terintegrasi, correction r21 berjalan
+
+R4 r20 NEEDS-CHANGES, satu memburuk: R20-01 dua kontradiksi simultan addedPaths (unsatisfiable), R20-02 extraction v5 dual-regex internal + executor r20_impl.py+probe bytes TIDAK COMMITTED (proof tidak executable), R20-03 mixed-pin coherence rusak (facts di fff2516 vs declared 70a67d6, 47-vs-50 kontradiksi), R20-04 klaim sweep false (honesty class). Steering r21: embed executor exact bytes dalam kontrak digest-pinned (docs-only compatible), single-pin rule, evaluasi ulang jalan (a) lag-window vs (b) error-prone manual regen, zero klaim tak terbukti. Terkirim mcp:9e5bd5c8. Verify PASS. Berjalan: ws04 r16 review, seam r4 review, r4 r21 correction.

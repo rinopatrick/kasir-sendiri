@@ -61,7 +61,7 @@ Konsekuensi batas yang tetap berlaku: BK-01 CLOSED adalah closure software/custo
 
 ### Positive-chain frozen HEAD — evidence hash dan wall-clock per fase
 
-Harness yang dijalankan adalah `node scripts/prove-exact-money-positive-chain.ts --root C:/Users/patri/AppData/Local/Temp/pcp-frozen-762dc17-run1`; root berada di luar repo dan kosong sebelum run. Semua transition dieksekusi packaged production CLI. Wall-clock total `663887.000ms` (±11 menit 3.9 detik), final schema `905`, retirement report hash `95af5c0a565890a7e614d7a001b46124eaca19d0ba91773837f903c415adbc20`, summary SHA-256 `45fe2a8e7193fa1bd61367efdb4e33ad8e8c7df10a5361495d599db054da14c0`, proof-index SHA-256 `013fd8b14e1c963c920f13ae3e37e674c19567f34241e5f705fb437e2f2010a7`. Database fixture final SHA-256 `4565a7ea726395bfa6fa29a4f8dc43ecb0c9da6ce9b6442ffa07cbb19a053279`.
+Harness yang dijalankan adalah `node scripts/prove-exact-money-positive-chain.ts --root <user-home>/AppData/Local/Temp/pcp-frozen-762dc17-run1`; root berada di luar repo dan kosong sebelum run. Semua transition dieksekusi packaged production CLI. Wall-clock total `663887.000ms` (±11 menit 3.9 detik), final schema `905`, retirement report hash `95af5c0a565890a7e614d7a001b46124eaca19d0ba91773837f903c415adbc20`, summary SHA-256 `45fe2a8e7193fa1bd61367efdb4e33ad8e8c7df10a5361495d599db054da14c0`, proof-index SHA-256 `013fd8b14e1c963c920f13ae3e37e674c19567f34241e5f705fb437e2f2010a7`. Database fixture final SHA-256 `4565a7ea726395bfa6fa29a4f8dc43ecb0c9da6ce9b6442ffa07cbb19a053279`.
 
 | Step | Schema | Exit | Verdict | Wall-clock | Report/activation hash |
 |---|---:|---:|---|---:|---|

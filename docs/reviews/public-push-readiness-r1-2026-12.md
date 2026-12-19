@@ -312,9 +312,9 @@ Ada exposure local path yang nyata, tetapi kategorinya sudah sangat precedented 
 
 Contoh exposure baru/range:
 
-1. `ops/browser-qa-r9/probe-evidence/probe-results.json` — banyak escaped absolute path di bawah `C:\Users\patri\.t3\worktrees\kasir-sendiri\x-audit-browser-qa-r9-c-d469d171b4388493`.
+1. `ops/browser-qa-r9/probe-evidence/probe-results.json` — banyak escaped absolute path di bawah `<user-home>\.t3\worktrees\kasir-sendiri\x-audit-browser-qa-r9-c-d469d171b4388493`.
 2. `ops/browser-qa-r9/sweep-evidence/report.md` dan `report.json` — fixture DB/browser/screenshot absolute paths.
-3. `ops/cutoff-profile-2026-12/scale-evidence/scale-validation.json` — repository root `C:\Users\patri\.t3\worktrees\kasir-sendiri\x-validate-cutoff-profi-d5c0c6cb14bf4e99`, Windows/CPU/memory metadata.
+3. `ops/cutoff-profile-2026-12/scale-evidence/scale-validation.json` — repository root `<user-home>\.t3\worktrees\kasir-sendiri\x-validate-cutoff-profi-d5c0c6cb14bf4e99`, Windows/CPU/memory metadata.
 4. `docs/ops/exact-money-production-migration-runbook.md` — `<local-temp>/pcp-frozen-762dc17-run1`.
 5. Beberapa review migration/federated/trust docs — local worktree path.
 6. Pada delta supplemental `integrate/keeper`, conveyor menambah `<office-repo>/playbook-t3-orchestration.md`, yaitu path ke playbook orchestration lokal di luar repo.

@@ -22,7 +22,7 @@ Anchor wajib:
 
 | Check | Hasil |
 |---|---|
-| Working directory | `C:\Users\patri\.t3\worktrees\kasir-sendiri\x-audit-federated-bridg-235e94668d5d3302` |
+| Working directory | `<user-home>\.t3\worktrees\kasir-sendiri\x-audit-federated-bridg-235e94668d5d3302` |
 | Remote | `https://github.com/rinopatrick/kasir-sendiri.git` |
 | HEAD | `c533034fd5af70630ea547f0a8aa3ba9edc59905` |
 | Base integrasi `c533034` | ada sebagai commit |

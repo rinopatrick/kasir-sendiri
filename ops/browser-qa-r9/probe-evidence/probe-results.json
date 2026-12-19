@@ -1927,22 +1927,22 @@
   },
   "artifacts": {
     "screenshots": [
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-whatsapp-desktop.png",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-whatsapp-mobile-scrolled.png",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-r8-followup-snooze-desktop.png",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\akuntansi-r9-inventory-valuation-date-blind.png",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-r9-aging-current-state.png",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\fraud-r8-manual-scan-desktop.png",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\kasir-r8-drawer-close-desktop.png",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\akuntansi-r8-drawer-decision-desktop.png",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\backup-r9-verify-drill-pass-desktop.png"
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-whatsapp-desktop.png",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-whatsapp-mobile-scrolled.png",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-r8-followup-snooze-desktop.png",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\akuntansi-r9-inventory-valuation-date-blind.png",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-r9-aging-current-state.png",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\fraud-r8-manual-scan-desktop.png",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\kasir-r8-drawer-close-desktop.png",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\akuntansi-r8-drawer-decision-desktop.png",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\backup-r9-verify-drill-pass-desktop.png"
     ],
     "downloads": [
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\piutang-aging.csv",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\neraca-saldo.csv",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\laba-rugi.csv",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\kartu-stok.csv",
-      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\inventory-valuation-client.csv"
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\piutang-aging.csv",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\neraca-saldo.csv",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\laba-rugi.csv",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\kartu-stok.csv",
+      "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\inventory-valuation-client.csv"
     ]
   },
   "browserExecutable": "C:\\Program Files/Google/Chrome/Application/chrome.exe",

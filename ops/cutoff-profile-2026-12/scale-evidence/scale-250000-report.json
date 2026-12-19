@@ -3,8 +3,8 @@
   "lane": "WS-03a-cutoff-profile",
   "input": {
     "path": "ops/scale-capacity-2026-12/fixtures/scale-250000.sqlite",
-    "resolvedPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99\\ops\\scale-capacity-2026-12\\fixtures\\scale-250000.sqlite",
-    "directory": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99\\ops\\scale-capacity-2026-12\\fixtures",
+    "resolvedPath": "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99\\ops\\scale-capacity-2026-12\\fixtures\\scale-250000.sqlite",
+    "directory": "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99\\ops\\scale-capacity-2026-12\\fixtures",
     "bytes": 746098688,
     "openedReadOnly": true
   },
@@ -30246,20 +30246,20 @@
     "thresholdChars": 240,
     "overallStatus": "pass",
     "input": {
-      "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99\\ops\\scale-capacity-2026-12\\fixtures\\scale-250000.sqlite",
+      "path": "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99\\ops\\scale-capacity-2026-12\\fixtures\\scale-250000.sqlite",
       "length": 139,
       "status": "pass",
       "exists": true
     },
     "sidecars": [
       {
-        "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99\\ops\\scale-capacity-2026-12\\fixtures\\scale-250000.sqlite-wal",
+        "path": "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99\\ops\\scale-capacity-2026-12\\fixtures\\scale-250000.sqlite-wal",
         "length": 143,
         "status": "pass",
         "exists": false
       },
       {
-        "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99\\ops\\scale-capacity-2026-12\\fixtures\\scale-250000.sqlite-shm",
+        "path": "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99\\ops\\scale-capacity-2026-12\\fixtures\\scale-250000.sqlite-shm",
         "length": 143,
         "status": "pass",
         "exists": false

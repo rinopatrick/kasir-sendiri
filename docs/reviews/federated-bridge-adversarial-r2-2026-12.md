@@ -235,7 +235,7 @@ Yang belum konsisten:
 Repo/remote/anchor terverifikasi:
 
 ```text
-worktree = C:\Users\patri\.t3\worktrees\kasir-sendiri\x-audit-federated-bridg-b71f1eae68f7eeca
+worktree = <user-home>\.t3\worktrees\kasir-sendiri\x-audit-federated-bridg-b71f1eae68f7eeca
 remote  = https://github.com/rinopatrick/kasir-sendiri.git
 HEAD    = 5b85990a8a37e0234fd8e5acca716ce200828b14
 merge-base(HEAD,5b85990) = 5b85990a8a37e0234fd8e5acca716ce200828b14

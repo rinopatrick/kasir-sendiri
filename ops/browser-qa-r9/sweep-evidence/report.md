@@ -4,7 +4,7 @@ Pass: true
 Browser: C:\Program Files/Google/Chrome/Application/chrome.exe
 Client: http://127.0.0.1:54992/
 API port: 54991
-Fixture DB: C:\Users\patri\.t3\worktrees\kasir-sendiri\x-audit-browser-qa-r9-c-d469d171b4388493\artifacts\browser-qa\latest\fixture.db
+Fixture DB: <user-home>\.t3\worktrees\kasir-sendiri\x-audit-browser-qa-r9-c-d469d171b4388493\artifacts\browser-qa\latest\fixture.db
 
 ## Coverage
 | Surface | Viewport | Focus | Scroll px | Nav px | Anti-slop errors | Anti-slop warnings | Screenshot |

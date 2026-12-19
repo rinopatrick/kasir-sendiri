@@ -3,8 +3,8 @@
   "lane": "WS-03a-cutoff-profile",
   "input": {
     "path": "ops/cutoff-profile-2026-12/validation-fixture.sqlite",
-    "resolvedPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite",
-    "directory": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12",
+    "resolvedPath": "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite",
+    "directory": "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12",
     "bytes": 1748992,
     "openedReadOnly": true
   },
@@ -1198,20 +1198,20 @@
     "thresholdChars": 240,
     "overallStatus": "pass",
     "input": {
-      "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite",
+      "path": "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite",
       "length": 136,
       "status": "pass",
       "exists": true
     },
     "sidecars": [
       {
-        "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite-wal",
+        "path": "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite-wal",
         "length": 140,
         "status": "pass",
         "exists": false
       },
       {
-        "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite-shm",
+        "path": "<user-home>\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite-shm",
         "length": 140,
         "status": "pass",
         "exists": false

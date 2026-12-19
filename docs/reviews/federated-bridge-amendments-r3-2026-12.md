@@ -182,7 +182,7 @@ Bila upstream nanti menamai ulang artifact/version, bridge tidak boleh silent al
 Repo/worktree/anchor diverifikasi sebelum perubahan:
 
 ```text
-worktree = C:\Users\patri\.t3\worktrees\kasir-sendiri\x-plan-federated-bridge-4c9c1a1c227341ec
+worktree = <user-home>\.t3\worktrees\kasir-sendiri\x-plan-federated-bridge-4c9c1a1c227341ec
 HEAD/anchor = b63cdf731446ff39081f0b95ff05ff7cb5d6a410
 branch = x/plan-federated-bridge-amendments-r3
 status awal = clean

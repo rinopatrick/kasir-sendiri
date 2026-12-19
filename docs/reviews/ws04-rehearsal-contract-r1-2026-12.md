@@ -694,6 +694,8 @@ Input pass ini independent review R17 (`docs/reviews/ws04-remediation-r17-indepe
 | 2 | hostCanonicalForm positive DNS/UUID regex grammar closure | `78d7a3b40adcfc05591180489a47be9f6fa21a31` |
 | 3 | witness cross-channel byte equality, scope uniqueness, abort ordering predicate | `449e986b25a2c3c20bdf394ea20cb2c2f5c3f9b3` |
 | 4 | closure-map propagation round-18 ini | `f53d90ca56544d7a498a2e797a863a2eb8632035` |
+| final-consistency | IDNA lexical boundary, pre-sign absence scan total, negative-validator propagation | `7ce98af6e78df30d65d065ce8a343c3a664d27d1` |
+| final-verification | verification output round-18 exact | retrospective — SHA recorded only after commit; tidak dipakai sebagai evidence closure |
 
 ### Positives round-16/17 yang dipertahankan exact
 
@@ -701,7 +703,7 @@ No Addendum headings/authority; §2.2A self-contained single canonical authority
 
 ### Verification round-18 docs-only lane
 
-Verification final round-18 akan dicatat exact setelah `npm run verify` dijalankan pada final tree. Tidak ada claim machine-validation atas schema WS-04, rehearsal evidence, independent confirmation, production readiness, atau owner approval sebelum output tersebut ada.
+`npm run verify` exit 0 pada worktree lane. Ringkasan output exact: `tsc --noEmit` pass; exact-money static checker hanya melaporkan baselined debt existing (`66` entries) dan exit ok; test suite `1941` tests pass, `0` fail, duration_ms `58165.3348`. Verification ini membuktikan baseline implementation repo pada worktree docs-only ini; ia bukan machine validation atas schema WS-04, bukan rehearsal evidence, bukan independent confirmation, bukan production readiness, dan bukan owner approval.
 
 ### Batas round-18
 

@@ -95,9 +95,11 @@ Pass mekanis ini tidak menutup blocker digest-bound evidence di section 3.3.
 
 Klaim seam lines 242 dan 305 tetap adalah total function dan bit-for-bit determinism. Klaim itu masih gagal secara mechanical.
 
-#### 3.1.1 Coherent duplicate: tidak ada selection rule untuk singular `bindingSha256`
+#### 3.1.1 Coherent duplicate: derivation tidak menerapkan semantic dedupe, dan tidak ada selection/order rule
 
-Round-3 table pada seam line 309 menyatakan dua binding byte-distinct dengan semantic tuple identical didedupe ke exactly one candidate/entry. Tetapi `indexEntry` pada lines 264-269 mempunyai singular `bindingSha256`; dua binding byte-distinct menurut definisi mempunyai canonical binding hash berbeda. Contract tidak menyatakan apakah hash lexicographically minimum, maximum, first inclusion-ref, atau keduanya yang harus dipakai. Schema tidak dapat memuat keduanya dalam satu entry.
+Ada dua kontradiksi berlapis.
+
+Pertama, round-3 table pada seam line 309 menyatakan dua binding byte-distinct dengan semantic tuple identical didedupe ke exactly one candidate/entry. Tetapi derivation step 1 pada line 291 membentuk candidate sebagai `(rootKind, trustRoot.digest, storageObject.digest, sha256(binding canonical bytes))`, dan step 2 line 292 hanya dedupe “exact duplicate pairs” bila **semua empat field sama**. Karena dua binding byte-distinct menurut definisi mempunyai canonical binding hash berbeda, coherent duplicate justru tidak didedupe oleh algoritma literal. Mereka juga tidak memicu `TRUST_DIGEST_AMBIGUOUS`, `STORAGE_DIGEST_AMBIGUOUS`, atau `PAIR_INCOHERENT` karena storage digest, byte-size, scope, dan rootKind semuanya equal. Akibatnya kedua candidates lolos ke `entries`; klaim uniqueness digest gagal, dan sorting hanya by `trustRootDigest` meninggalkan tie tanpa total order.
 
 Saya membangun independent fixture minimal valid-shape dari exact positive catalog tuple. Dua binding berbeda hanya pada `bindingId`; semantic tuple selain `bindingId` byte-for-byte equal:
 
@@ -109,14 +111,21 @@ binding B r3-review-coherent-duplicate-b
 semantic tuple equal true
 ```
 
-Karena tidak ada selection rule, dua validator yang sama-sama mengikuti “dedupe to exactly one entry” dapat memilih A atau B. Pada fixture reviewer yang sama, dua index valid-shape itu berbeda bit-for-bit:
+Bila validator mengikuti derivation literal dan mempertahankan kedua candidates, ordering tie A,B versus B,A menghasilkan index bytes berbeda:
+
+```text
+entries order A,B => index canonical sha256 2530b66ead022e2341a39d163b1ddabfb60d281d76be3bc34777129a98e3f857
+entries order B,A => index canonical sha256 15bad3c7861cbea7e6d828d9088ffa3662bd6e1e228063330ed4b7ee91c38f31
+```
+
+Kedua, bahkan bila validator mencoba mengikuti table line 309 dan collapse ke exactly one entry, contract tetap tidak menyatakan representative `bindingSha256` mana yang tertinggal: lexicographically minimum, maximum, first inclusion-ref, atau multi-ref/versioned schema. Dua pilihan sama-sama masuk akal dan menghasilkan index berbeda:
 
 ```text
 entry memilih A => index canonical sha256 c832246e1e6df0634a8ebcab551d5ec7dcf500b4f637ed98a7b4bc5d38e3f606
 entry memilih B => index canonical sha256 b478906609030c7b30baf9890c30d9114c856146ea466aba37ea2329e0648317
 ```
 
-Ini adalah divergence bit-for-bit langsung pada input adversarial yang round-3 explicitly klaim valid. Menambah kata “dedupe” tanpa menentukan representative hash tidak menutup determinism.
+Ini adalah divergence bit-for-bit langsung pada input adversarial yang round-3 explicitly klaim valid. Menambah kata “dedupe” tanpa menyelaraskan candidate definition dan tanpa menentukan representative/ordering hash tidak menutup determinism.
 
 #### 3.1.2 Self-collision tetap kontradiktif: schema min-1 versus derivation prose min-2
 

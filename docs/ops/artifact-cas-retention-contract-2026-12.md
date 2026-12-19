@@ -459,6 +459,8 @@ Per-copy state enum closed v1 exactly: `UNVERIFIED`, `VERIFYING`, `VERIFIED`, `C
 | from | event | guard exact | to |
 |---|---|---|---|
 | `UNVERIFIED` | `VERIFY_START` | read-only open; attemptId unique for generation/copy | `VERIFYING` |
+| `UNVERIFIED` | `CORRUPTION_DETECTED` | corruption evidence immutable | `CORRUPT` |
+| `UNVERIFIED` | `QUARANTINE_APPLIED` | incident/quarantine refs valid | `QUARANTINED` |
 | `UNVERIFIED` | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
 | `UNVERIFIED` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
 | `UNVERIFIED` | `DISPOSITIONED_RETIRE` | retention/destruction authority valid | `RETIRED_COPY` |
@@ -466,6 +468,7 @@ Per-copy state enum closed v1 exactly: `UNVERIFIED`, `VERIFYING`, `VERIFIED`, `C
 | `VERIFYING` | `VERIFY_PASS` | full required verification evidence valid | `VERIFIED` |
 | `VERIFYING` | `VERIFY_FAIL` | verification failure evidence immutable | `CORRUPT` |
 | `VERIFYING` | `CORRUPTION_DETECTED` | corruption evidence immutable | `CORRUPT` |
+| `VERIFYING` | `QUARANTINE_APPLIED` | incident/quarantine refs valid; attempt aborted with evidence | `QUARANTINED` |
 | `VERIFYING` | `MEDIA_OR_COPY_LOST` | copy/media unavailable; attempt aborted with evidence | `UNAVAILABLE_COPY` |
 | `VERIFYING` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
 | `VERIFIED` | `VERIFY_START` | periodic/reverification read-only open; new attemptId | `VERIFYING` |
@@ -488,6 +491,7 @@ Per-copy state enum closed v1 exactly: `UNVERIFIED`, `VERIFYING`, `VERIFIED`, `C
 | `REPAIRING` | `REPAIR_VERIFY_PASS` | full rehash/reread pass | `VERIFIED` |
 | `REPAIRING` | `REPAIR_VERIFY_FAIL` | mismatch/uncertain | `QUARANTINED` |
 | `REPAIRING` | `CORRUPTION_DETECTED` | corruption evidence immutable | `QUARANTINED` |
+| `REPAIRING` | `QUARANTINE_APPLIED` | incident/quarantine refs valid; repair aborted with evidence | `QUARANTINED` |
 | `REPAIRING` | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
 | `REPAIRING` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
 | `AVAILABLE_COPY` | `VERIFY_START` | periodic/reverification read-only open; new attemptId | `VERIFYING` |
@@ -498,6 +502,7 @@ Per-copy state enum closed v1 exactly: `UNVERIFIED`, `VERIFYING`, `VERIFIED`, `C
 | `AVAILABLE_COPY` | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
 | `AVAILABLE_COPY` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
 | `AVAILABLE_COPY` | `DISPOSITIONED_RETIRE` | retention/destruction authority valid | `RETIRED_COPY` |
+| `UNAVAILABLE_COPY` | `QUARANTINE_APPLIED` | incident/quarantine refs valid | `QUARANTINED` |
 | `UNAVAILABLE_COPY` | `DISCOVERED` | locator normalized and content identity proof valid | `UNVERIFIED` |
 | `UNAVAILABLE_COPY` | `WRITE_COMPLETED` | replacement copy write completed and fsync evidence valid | `UNVERIFIED` |
 | `UNAVAILABLE_COPY` | `MEDIA_OR_COPY_LOST` | still unavailable; append-only no-op state | `UNAVAILABLE_COPY` |

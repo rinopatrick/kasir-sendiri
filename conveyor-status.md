@@ -1003,3 +1003,7 @@ Seam r2 NEEDS-CHANGES nol regresi: derivation conflict bukan total function (coh
 ## 2026-12-19T12:46:56Z — WS-04 r15 review terintegrasi, tiga lane baru berjalan
 
 WS-04 r15 NEEDS-CHANGES, kelima defect open. AKAR kegagalan: pola Addendum supersede-explicit menciptakan dual-authority (active text stale vs addendum baru bertentangan -- design:427 upstream-adopted vs Addendum A self-contained; payload digest+window vs Addendum C; stale attestationId; hash-chain dua formula; inventory 17e tidak diregenerasi). Correction r16 terkirim dengan instruksi struktural KONSOLIDASI IN-PLACE satu authority per topik. Seam r3 review di-dispatch mcp:9b719e14-9d0e-4579-b2a9-5a8d770ea44c (x/review-seam-r3-independent). R4 r19 review di-dispatch mcp:bfcbf51d-5b56-423f-9530-9ed77cd0fdfa (x/review-ws03-r19-independent). Keeper base dispatch b980539. Verify PASS integrasi evidence.
+
+## 2026-12-19T12:52:59Z — WS-04 r16 continuation di-dispatch (thread asli kehabisan context)
+
+Thread correction WS-04 mcp:8cdc0177 kehabisan context budget 99% sebelum mulai r16 -- honest handoff note ditulis, zero work lost (branch tetap di tip r15 166a44b). Continuation thread baru mcp:357638e1-a28a-4572-ac08-28fc7de6b0c8 di branch x/plan-ws04-r16-continuation dari base exact tip r15, membawa seluruh instruksi konsolidasi in-place + handoff context. Setelah selesai, branch canonical x/plan-ws04-rehearsal-remediation-r2 akan di-fast-forward. Berjalan: ws04-r16cont correction, seam r3 review, r4 r19 review.

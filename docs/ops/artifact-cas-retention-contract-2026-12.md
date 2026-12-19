@@ -246,7 +246,7 @@ State generation closed enum v1: `UNSEALED_PREPARE`, `PRESEAL_VERIFYING`, `SEALE
 
 Event closed enum v1: `SEAL_VERIFICATION_START`, `SEAL_VERIFICATION_PASS`, `SEMANTIC_VERIFICATION_FAIL`, `POSTHASH_MUTATION_BEFORE_SEAL`, `POSTHASH_MUTATION_AFTER_SEAL`, `CRASH_OR_TIMEOUT_RECOVERY_FAIL`, `CRASH_OR_TIMEOUT_CLEAN_RECOVERY`, `RESEAL_APPROVED`, `CONSUMPTION_BINDING_VERIFIED`, `INCONSISTENCY_DETECTED`, `QUARANTINE_DISPOSITIONED_FOR_RESEAL`, `DESTRUCTION_COMPLETED`, `RETENTION_METADATA_CLOSE`. Actor/idempotency rule: setiap event mempunyai `eventId` unique, actor identity non-secret, attempt id, input/output digest refs, dan journal compare-and-swap sequence. Event duplicate dengan `eventId` sama dan payload byte-identical adalah idempotent no-op; `eventId` sama dengan payload berbeda adalah fork/fail-closed. Interleaving dua writer diselesaikan hanya oleh single-writer journal compare-and-swap; losing writer tidak active dan wajib quarantine/incident.
 
-Transition table exhaustive `(from,event,guard,to,evidenceSchema)`; setiap kombinasi `(from,event)` yang tidak tercantum adalah **illegal transition** dan menghasilkan immutable failure evidence, bukan warning. Notasi slash pada sel `from` adalah Cartesian expansion atas state yang disebut, bukan outcome alternatif. Frasa `any nonterminal state` pada table ini expands exactly ke `UNSEALED_PREPARE`, `PRESEAL_VERIFYING`, `SEALED`, `SEALED_SUPERSEDED_RETAINED`, `FAILED_CLOSED`; `QUARANTINED` sudah berada pada quarantine sehingga event inconsistency tambahan hanya append evidence tanpa state transition, sedangkan `DISCARD_REQUIRED`, `CONSUMED_OR_ACTIVATED`, dan `DESTROYED_EVIDENCED` tidak bertransisi ke quarantine:
+Transition table exhaustive `(from,event,guard,to,evidenceSchema)`; `to` selalu satu state enum v1. Reseal creation generation baru adalah separate generation entity initial `UNSEALED_PREPARE` yang dicatat pada evidence, bukan composite pseudo-target pada kolom `to`. Setiap kombinasi `(from,event)` yang tidak tercantum adalah **illegal transition** dan menghasilkan immutable failure evidence, bukan warning. Tidak ada meta-selector atau slash expansion pada table; semua rows concrete state/event pairs. `DISCARD_REQUIRED`, `CONSUMED_OR_ACTIVATED`, dan `DESTROYED_EVIDENCED` tidak bertransisi ke quarantine:
 
 | from | event | guard exact | to | evidence wajib |
 |---|---|---|---|---|
@@ -258,18 +258,21 @@ Transition table exhaustive `(from,event,guard,to,evidenceSchema)`; setiap kombi
 | PRESEAL_VERIFYING | CRASH_OR_TIMEOUT_CLEAN_RECOVERY | journal+reread hash membuktikan tidak ada mutation/partial adoption; verification attempt dibatalkan clean | UNSEALED_PREPARE | `artifact-cas-pair-transition-evidence.v1` |
 | SEALED | POSTHASH_MUTATION_AFTER_SEAL | mutation setelah SEALED commit | DISCARD_REQUIRED | `artifact-cas-pair-transition-evidence.v1` |
 | SEALED | CONSUMPTION_BINDING_VERIFIED | upstream consumption marker schema+final transaction proof valid; saat ini schema absent sehingga row ini blocked dan tidak boleh disimulasikan sebagai pass | CONSUMED_OR_ACTIVATED | `artifact-cas-pair-consumption-evidence.v1` |
-| SEALED | INCONSISTENCY_DETECTED | fork/custody/anchor/root/binding uncertainty atau unknown critical evidence | QUARANTINED | `artifact-cas-pair-transition-evidence.v1` |
-| SEALED | RESEAL_APPROVED | predecessor digest+chain valid; incident/quarantine refs bila ada; single-writer compare-and-swap menang | old `SEALED_SUPERSEDED_RETAINED`; new generation `UNSEALED_PREPARE` | `artifact-cas-reseal-event.v1` |
-| FAILED_CLOSED | QUARANTINE_DISPOSITIONED_FOR_RESEAL | disposition valid, predecessor evidence lengkap, compare-and-swap menang | old tetap `FAILED_CLOSED`; new generation `UNSEALED_PREPARE` | `artifact-cas-reseal-event.v1` |
-| QUARANTINED | QUARANTINE_DISPOSITIONED_FOR_RESEAL | disposition valid, predecessor evidence lengkap, compare-and-swap menang | old tetap `QUARANTINED`; new generation `UNSEALED_PREPARE` | `artifact-cas-reseal-event.v1` |
+| SEALED | RESEAL_APPROVED | predecessor digest+chain valid; incident/quarantine refs bila ada; single-writer compare-and-swap menang | SEALED_SUPERSEDED_RETAINED | `artifact-cas-reseal-event.v1`; evidence juga mencatat creation generation baru initial `UNSEALED_PREPARE` sebagai separate generation entity, bukan target state row ini |
+| FAILED_CLOSED | QUARANTINE_DISPOSITIONED_FOR_RESEAL | disposition valid, predecessor evidence lengkap, compare-and-swap menang | FAILED_CLOSED | `artifact-cas-reseal-event.v1`; evidence mencatat creation generation baru initial `UNSEALED_PREPARE` |
+| QUARANTINED | QUARANTINE_DISPOSITIONED_FOR_RESEAL | disposition valid, predecessor evidence lengkap, compare-and-swap menang | QUARANTINED | `artifact-cas-reseal-event.v1`; evidence mencatat creation generation baru initial `UNSEALED_PREPARE` |
 | DISCARD_REQUIRED | DESTRUCTION_COMPLETED | legal-hold scan/propagation pass, dependency graph proof pass, replication residual scan pass | DESTROYED_EVIDENCED | `artifact-cas-pair-destruction-evidence.v1` |
 | CONSUMED_OR_ACTIVATED | RETENTION_METADATA_CLOSE | retention/destruction lifecycle selesai sesuai section 10/13 | DESTROYED_EVIDENCED | `artifact-cas-pair-destruction-evidence.v1` |
 | SEALED | DESTRUCTION_COMPLETED | retention/destruction/legal-hold/dependency/residual checks pass dan object memang due/dispositioned | DESTROYED_EVIDENCED | `artifact-cas-pair-destruction-evidence.v1` |
 | SEALED_SUPERSEDED_RETAINED | DESTRUCTION_COMPLETED | retention/destruction/legal-hold/dependency/residual checks pass | DESTROYED_EVIDENCED | `artifact-cas-pair-destruction-evidence.v1` |
 | FAILED_CLOSED | DESTRUCTION_COMPLETED | retention/destruction/legal-hold/dependency/residual checks pass | DESTROYED_EVIDENCED | `artifact-cas-pair-destruction-evidence.v1` |
 | QUARANTINED | DESTRUCTION_COMPLETED | disposition mengizinkan destruction dan semua checks pass | DESTROYED_EVIDENCED | `artifact-cas-pair-destruction-evidence.v1` |
-| any nonterminal state | INCONSISTENCY_DETECTED | hard contradiction or unknown critical evidence | QUARANTINED | `artifact-cas-pair-transition-evidence.v1` |
-| QUARANTINED | INCONSISTENCY_DETECTED | hard contradiction or unknown critical evidence baru saat sudah quarantined | QUARANTINED (no state change; append-only evidence) | `artifact-cas-pair-transition-evidence.v1` |
+| UNSEALED_PREPARE | INCONSISTENCY_DETECTED | hard contradiction, fork/custody/anchor/root/binding uncertainty, or unknown critical evidence | QUARANTINED | `artifact-cas-pair-transition-evidence.v1` |
+| PRESEAL_VERIFYING | INCONSISTENCY_DETECTED | hard contradiction, fork/custody/anchor/root/binding uncertainty, or unknown critical evidence | QUARANTINED | `artifact-cas-pair-transition-evidence.v1` |
+| SEALED | INCONSISTENCY_DETECTED | hard contradiction, fork/custody/anchor/root/binding uncertainty, or unknown critical evidence | QUARANTINED | `artifact-cas-pair-transition-evidence.v1` |
+| SEALED_SUPERSEDED_RETAINED | INCONSISTENCY_DETECTED | hard contradiction, fork/custody/anchor/root/binding uncertainty, or unknown critical evidence | QUARANTINED | `artifact-cas-pair-transition-evidence.v1` |
+| FAILED_CLOSED | INCONSISTENCY_DETECTED | hard contradiction, fork/custody/anchor/root/binding uncertainty, or unknown critical evidence | QUARANTINED | `artifact-cas-pair-transition-evidence.v1` |
+| QUARANTINED | INCONSISTENCY_DETECTED | hard contradiction or unknown critical evidence baru saat sudah quarantined | QUARANTINED | `artifact-cas-pair-transition-evidence.v1`; append-only evidence, no state change |
 
 Illegal always: overwrite target/manifest final, delete corrupt/uncertain final, manual SQLite repair, two active generations, reseal tanpa predecessor digest, forked concurrent reseal, `DISCARD_REQUIRED→SEALED`, `CONSUMED_OR_ACTIVATED→SEALED` pada generation sama. Concurrent reseal diselesaikan hanya oleh single-writer journal compare-and-swap; losing writer tidak menjadikan generation-nya active dan wajib quarantine/incident. Generation lama tetap queryable sebagai retained evidence tetapi tidak consumable.
 
@@ -451,27 +454,64 @@ State machine dibagi dua level. Tidak ada state aggregate yang boleh disimpulkan
 
 Transisi yang tidak sah: `CORRUPT→AVAILABLE_COPY` tanpa `QUARANTINED`, `REPAIRING` + full-hash verify; `UNVERIFIED→AVAILABLE_COPY` tanpa verification evidence; mengedit bit copy corrupt in-place; menjadikan rename-unknown success tanpa reread/digest proof. Semua transisi gagal menulis immutable failure evidence.
 
-Per-copy transition machine memakai closed event enum v1: `DISCOVERED`, `WRITE_COMPLETED`, `VERIFY_START`, `VERIFY_PASS`, `VERIFY_FAIL`, `CORRUPTION_DETECTED`, `QUARANTINE_APPLIED`, `REPAIR_START`, `REPAIR_VERIFY_PASS`, `REPAIR_VERIFY_FAIL`, `PUBLISH_COMMITTED`, `PUBLISH_ROLLBACK_OR_UNKNOWN`, `MEDIA_OR_COPY_LOST`, `STALE_OR_FORK_DETECTED`, `DISPOSITIONED_RETIRE`. Matrix valid exact:
+Per-copy state enum closed v1 exactly: `UNVERIFIED`, `VERIFYING`, `VERIFIED`, `CORRUPT`, `QUARANTINED`, `REPAIRING`, `AVAILABLE_COPY`, `UNAVAILABLE_COPY`, `RETIRED_COPY`. Event closed enum v1 exactly: `DISCOVERED`, `WRITE_COMPLETED`, `VERIFY_START`, `VERIFY_PASS`, `VERIFY_FAIL`, `CORRUPTION_DETECTED`, `QUARANTINE_APPLIED`, `REPAIR_START`, `REPAIR_VERIFY_PASS`, `REPAIR_VERIFY_FAIL`, `PUBLISH_COMMITTED`, `PUBLISH_ROLLBACK_OR_UNKNOWN`, `MEDIA_OR_COPY_LOST`, `STALE_OR_FORK_DETECTED`, `DISPOSITIONED_RETIRE`. Creation dari no existing copy adalah constructor input terpisah, bukan state machine row: `DISCOVERED` atau `WRITE_COMPLETED` dengan locator normalized membuat copy baru pada `UNVERIFIED`. Matrix valid concrete exact; tidak ada meta-selector, slash state, pseudo-state, atau non-enum target:
 
-| from | event | guard | to |
+| from | event | guard exact | to |
 |---|---|---|---|
-| initial/none | `DISCOVERED`/`WRITE_COMPLETED` | locator normalized | `UNVERIFIED` |
-| `UNVERIFIED` | `VERIFY_START` | read-only open | `VERIFYING` |
+| `UNVERIFIED` | `VERIFY_START` | read-only open; attemptId unique for generation/copy | `VERIFYING` |
+| `UNVERIFIED` | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
+| `UNVERIFIED` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
+| `UNVERIFIED` | `DISPOSITIONED_RETIRE` | retention/destruction authority valid | `RETIRED_COPY` |
+| `VERIFYING` | `VERIFY_START` | same attemptId and byte-identical request; idempotent no-op | `VERIFYING` |
 | `VERIFYING` | `VERIFY_PASS` | full required verification evidence valid | `VERIFIED` |
-| `VERIFYING` | `VERIFY_FAIL`/`CORRUPTION_DETECTED` | failure evidence immutable | `CORRUPT` |
-| `CORRUPT` | `QUARANTINE_APPLIED` | incident/quarantine refs | `QUARANTINED` |
-| `QUARANTINED` | `REPAIR_START` | independent verified source, disposition valid | `REPAIRING` |
+| `VERIFYING` | `VERIFY_FAIL` | verification failure evidence immutable | `CORRUPT` |
+| `VERIFYING` | `CORRUPTION_DETECTED` | corruption evidence immutable | `CORRUPT` |
+| `VERIFYING` | `MEDIA_OR_COPY_LOST` | copy/media unavailable; attempt aborted with evidence | `UNAVAILABLE_COPY` |
+| `VERIFYING` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
+| `VERIFIED` | `VERIFY_START` | periodic/reverification read-only open; new attemptId | `VERIFYING` |
+| `VERIFIED` | `PUBLISH_COMMITTED` | registry/index transaction + parent fsync valid | `AVAILABLE_COPY` |
+| `VERIFIED` | `PUBLISH_ROLLBACK_OR_UNKNOWN` | publish proof absent/uncertain | `UNAVAILABLE_COPY` |
+| `VERIFIED` | `CORRUPTION_DETECTED` | corruption evidence immutable | `QUARANTINED` |
+| `VERIFIED` | `QUARANTINE_APPLIED` | incident/quarantine refs valid | `QUARANTINED` |
+| `VERIFIED` | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
+| `VERIFIED` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
+| `VERIFIED` | `DISPOSITIONED_RETIRE` | retention/destruction authority valid | `RETIRED_COPY` |
+| `CORRUPT` | `QUARANTINE_APPLIED` | incident/quarantine refs valid | `QUARANTINED` |
+| `CORRUPT` | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
+| `CORRUPT` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
+| `CORRUPT` | `DISPOSITIONED_RETIRE` | retention/destruction authority valid | `RETIRED_COPY` |
+| `QUARANTINED` | `REPAIR_START` | independent VERIFIED or AVAILABLE_COPY source; disposition valid | `REPAIRING` |
+| `QUARANTINED` | `CORRUPTION_DETECTED` | new corruption evidence immutable; append-only no-op state | `QUARANTINED` |
+| `QUARANTINED` | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
+| `QUARANTINED` | `STALE_OR_FORK_DETECTED` | additional stale/fork evidence; append-only no-op state | `QUARANTINED` |
+| `QUARANTINED` | `DISPOSITIONED_RETIRE` | retention/destruction authority valid | `RETIRED_COPY` |
 | `REPAIRING` | `REPAIR_VERIFY_PASS` | full rehash/reread pass | `VERIFIED` |
 | `REPAIRING` | `REPAIR_VERIFY_FAIL` | mismatch/uncertain | `QUARANTINED` |
-| `VERIFIED` | `PUBLISH_COMMITTED` | registry/index transaction + parent fsync valid | `AVAILABLE_COPY` |
-| `VERIFIED`/`AVAILABLE_COPY` | `PUBLISH_ROLLBACK_OR_UNKNOWN` | publish proof absent/uncertain | `UNAVAILABLE_COPY` |
-| any nonterminal | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
-| any nonterminal | `STALE_OR_FORK_DETECTED` | stale/fork evidence | `QUARANTINED` |
-| any state | `DISPOSITIONED_RETIRE` | retention/destruction authority valid | terminal retired copy evidence |
+| `REPAIRING` | `CORRUPTION_DETECTED` | corruption evidence immutable | `QUARANTINED` |
+| `REPAIRING` | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
+| `REPAIRING` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
+| `AVAILABLE_COPY` | `VERIFY_START` | periodic/reverification read-only open; new attemptId | `VERIFYING` |
+| `AVAILABLE_COPY` | `VERIFY_FAIL` | synchronous health-check failure evidence immutable | `QUARANTINED` |
+| `AVAILABLE_COPY` | `CORRUPTION_DETECTED` | corruption post-publish evidence immutable | `QUARANTINED` |
+| `AVAILABLE_COPY` | `QUARANTINE_APPLIED` | incident/quarantine refs valid | `QUARANTINED` |
+| `AVAILABLE_COPY` | `PUBLISH_ROLLBACK_OR_UNKNOWN` | publish proof absent/uncertain | `UNAVAILABLE_COPY` |
+| `AVAILABLE_COPY` | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
+| `AVAILABLE_COPY` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
+| `AVAILABLE_COPY` | `DISPOSITIONED_RETIRE` | retention/destruction authority valid | `RETIRED_COPY` |
+| `UNAVAILABLE_COPY` | `DISCOVERED` | locator normalized and content identity proof valid | `UNVERIFIED` |
+| `UNAVAILABLE_COPY` | `WRITE_COMPLETED` | replacement copy write completed and fsync evidence valid | `UNVERIFIED` |
+| `UNAVAILABLE_COPY` | `MEDIA_OR_COPY_LOST` | still unavailable; append-only no-op state | `UNAVAILABLE_COPY` |
+| `UNAVAILABLE_COPY` | `STALE_OR_FORK_DETECTED` | stale/fork evidence valid | `QUARANTINED` |
+| `UNAVAILABLE_COPY` | `DISPOSITIONED_RETIRE` | retention/destruction authority valid | `RETIRED_COPY` |
 
-Semua state×event pairs yang tidak terdaftar illegal-by-default dan menghasilkan failure evidence, bukan silent no-op. `VERIFY_START` bersifat idempotent hanya bila attemptId sama; attempt baru membuat generation evidence baru. Slash pada sel from/event di atas adalah Cartesian expansion exact atas enum yang disebut.
+Semua `(state,event)` pairs yang tidak terdaftar illegal-by-default dan menghasilkan immutable failure evidence dengan error `REPLICATION_TRANSITION_INVALID`, bukan silent no-op. Duplicate event dengan same `attemptId` dan payload byte-identical hanya idempotent bila row idempotency exact ada; same id dengan payload berbeda adalah fork/fail-closed. `(AVAILABLE_COPY,CORRUPTION_DETECTED)` dan `(AVAILABLE_COPY,VERIFY_FAIL)` adalah machine rows di atas, bukan prose patch. Re-entry dari `UNAVAILABLE_COPY` hanya melalui `DISCOVERED` atau `WRITE_COMPLETED` menuju `UNVERIFIED`; direct re-entry ke `VERIFIED`/`AVAILABLE_COPY` illegal. Validator matrix wajib reject duplicate `(from,event)` rows, non-enum targets, overlapping guards, atau two different outcomes untuk pair sama dengan `REPLICATION_MACHINE_NORMALIZATION_INVALID`.
 
-R6 normalization exact: `initial/none`, `any nonterminal`, dan `any state` adalah meta-selectors dokumentasi yang harus dinormalisasi validator menjadi concrete states sebelum execution; mereka bukan runtime states. Normalized per-copy state enum hanya `UNVERIFIED`, `VERIFYING`, `VERIFIED`, `CORRUPT`, `QUARANTINED`, `REPAIRING`, `AVAILABLE_COPY`, `UNAVAILABLE_COPY`, `RETIRED_COPY`. Meta-selector expansion precedence: exact row state menang atas `any nonterminal`; `any nonterminal` menang atas `any state`; tidak ada duplicate simplified-vs-normalized row yang boleh menghasilkan dua outcomes—setelah expansion outcomes harus identical atau matrix invalid. `(AVAILABLE_COPY,CORRUPTION_DETECTED)` valid dan menuju `QUARANTINED` karena corruption post-publish mengalahkan publish visibility. Re-entry dari `UNAVAILABLE_COPY` valid melalui `DISCOVERED`/`WRITE_COMPLETED` hanya setelah locator/content identity proof, kembali `UNVERIFIED`, bukan direct verified/available. Invalid consistency vectors wajib: `NV-REP-001` scalar bytesAvailable too-high => `REPLICATION_COPY_COUNT_INCONSISTENT`; `NV-REP-002` duplicate replicaDomainId => `REPLICATION_COPY_COUNT_INCONSISTENT`; `NV-REP-003` `(AVAILABLE_COPY,CORRUPTION_DETECTED)` yang tetap available => transition validation fail; `NV-REP-004` re-entry `UNAVAILABLE_COPY→VERIFIED` tanpa UNVERIFIED => transition validation fail.
+Negative machine vectors embedded exact berikut adalah discriminated union `artifact-cas-replication-negative-vector.v1`; field set ditentukan oleh `vectorKind`, tanpa null/omitted ambiguous field. Count vectors memakai `copies[]`; transition vectors memakai `fromState/event/claimedToState`; deadline vectors memakai decimal integer microsecond strings.
+
+```json
+[{"copies":[{"copyId":"copy-a","copyState":"AVAILABLE_COPY","replicaDomainId":"domain-a"}],"expectedError":"REPLICATION_COPY_COUNT_INCONSISTENT","scalarBytesAvailable":"2","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-REP-001","vectorKind":"COUNT_INCONSISTENCY"},{"copies":[{"copyId":"copy-a","copyState":"AVAILABLE_COPY","replicaDomainId":"domain-a"},{"copyId":"copy-b","copyState":"AVAILABLE_COPY","replicaDomainId":"domain-a"}],"expectedError":"REPLICATION_COPY_COUNT_INCONSISTENT","scalarBytesAvailable":"2","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-REP-002","vectorKind":"COUNT_INCONSISTENCY"},{"claimedToState":"AVAILABLE_COPY","event":"CORRUPTION_DETECTED","expectedError":"REPLICATION_TRANSITION_INVALID","fromState":"AVAILABLE_COPY","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-REP-003","vectorKind":"TRANSITION_EXPECTATION"},{"claimedToState":"VERIFIED","event":"VERIFY_PASS","expectedError":"REPLICATION_TRANSITION_INVALID","fromState":"UNAVAILABLE_COPY","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-REP-004","vectorKind":"TRANSITION_EXPECTATION"},{"claimedDeadlineState":"EXPIRED","deadlineMicros":"1700000000000000","elapsedMicros":"1700000000000000","expectedError":"DEADLINE_EQUALITY_INVALID","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-DL-001","vectorKind":"DEADLINE_EQUALITY"},{"claimedDeviationValid":true,"deadlineMicros":"1700000000000000","deviationCommitUtcMicros":"1700000000000001","expectedError":"DEVIATION_DEADLINE_INVALID","schema":"artifact-cas-replication-negative-vector.v1","vectorId":"NV-DL-002","vectorKind":"DEADLINE_DEVIATION"}]
+```
+
 
 #### B. Aggregate availability-unit states
 
@@ -508,7 +548,7 @@ Klaim “zero lag” dilarang. Yang benar adalah: W1 tidak mengekspos single-cop
 2. Timer clock monotonic; pause/reset tidak sah hanya karena operator tidak melihat alert. Reset hanya saat quorum/composite state kembali `AVAILABLE` atau object terminal quarantine/fail-closed.
 3. Evidence fields: `deadlineId`, `object/content refs`, `availabilityUnitState`, `timerStartUtc`, `deadlineOwnerValue`, `elapsed`, `lastReplicationAttempt`, `failureClass`, `escalations[]`, `ownerDeviationRef` bila ada, `postDeadlineAction`.
 4. Escalation: missed replication attempt dan approaching-deadline warning adalah operational evidence; lewat deadline wajib incident/escalation tertulis harian sampai resolution.
-5A. Deadline equality exact: evaluasi pada `elapsed == deadlineOwnerValue` masih `RUNNING`/pre-expired; state menjadi `EXPIRED` hanya pada integer comparison `elapsed > deadlineOwnerValue`. Deviation yang commit timestamp exactly sama dengan deadline instant valid hanya bila acceptance proof menunjukkan commit terjadi sebelum atau pada instant itu; equality tidak retroaktif menghapus warning. Negative vector `NV-DL-001`: equality salah diperlakukan expired harus rejected; `NV-DL-002`: deviation setelah `deadline+1us` tidak valid.
+5A. Deadline equality exact: evaluasi pada `elapsed == deadlineOwnerValue` masih `RUNNING`/pre-expired; state menjadi `EXPIRED` hanya pada integer comparison `elapsed > deadlineOwnerValue`. Deviation yang commit timestamp exactly sama dengan deadline instant valid hanya bila acceptance proof menunjukkan commit terjadi sebelum atau pada instant itu; equality tidak retroaktif menghapus warning. Negative vector objects `NV-DL-001`/`NV-DL-002` embedded pada replication negative-vector union section A; equality salah diperlakukan expired dan deviation setelah deadline harus rejected.
 5. Owner deviation hanya sah bila ditulis **sebelum** deadline, menyebut scope object, alasan non-secret, risiko, expiry/review date, dan witness/approval ref. Deviation tidak retroaktif menghapus violation evidence dan tidak mengubah state menjadi `AVAILABLE`.
 6. Post-deadline tanpa deviation sah: replication job fail-closed; dependent production/rehearsal availability evidence STOP; diagnostic reads tetap mengikuti matrix section 6.1; repair/recovery hanya melalui quarantine/incident disposition.
 
@@ -619,7 +659,7 @@ Input dievaluasi dalam order berikut; first match menang. Tidak ada judgement pr
 |---|---|---|---|
 | `TIMER_NOT_STARTED` | copy-first diagnostic visibility commit atau aggregate masuk `DEGRADED` | `RUNNING` | timerStart recorded |
 | `RUNNING` | elapsed >= owner warning threshold dan belum expired | `WARNING_EMITTED` | warning immutable |
-| `RUNNING`, `WARNING_EMITTED` | valid deviation accepted **before** deadline instant, scope object cocok, expiry/review date valid | `DEVIATION_ACTIVE` | deviation ref + acceptance time before deadline proof |
+| `RUNNING`, `WARNING_EMITTED` | valid deviation accepted **at or before** deadline instant, scope object cocok, expiry/review date valid | `DEVIATION_ACTIVE` | deviation ref + acceptance time at-or-before deadline proof |
 | `RUNNING`, `WARNING_EMITTED` | elapsed > deadline dan tidak ada valid deviation pada deadline instant | `EXPIRED` | violation evidence immutable |
 | `EXPIRED` | valid deviation kemudian ditemukan tetapi cryptographic/journal evidence membuktikan ia ditulis sebelum deadline instant dan scope cocok | `DEVIATION_ACTIVE` | transition hanya koreksi observability; `lateObservedDeviation=true`, violation evidence tetap ada dan tidak retroaktif terhapus |
 | `EXPIRED` | tidak ada valid deviation dan post-deadline action enforcement dimulai | `FAILED_CLOSED` | incident/escalation refs; repair hanya quarantine/incident disposition |

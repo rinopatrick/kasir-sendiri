@@ -738,6 +738,7 @@ Minimum output surface yang harus punya registry entry/schema/golden vectors seb
 17b. `ws04-rehearsal-target-registration.v1` adapter (satu instance per run);
 17c. `ws04-contemporaneity-proof` logical object instances (satu per attestation, embedded/referenced machine object schema exact — bukan output artifact ledger terpisah);
 17d. `ws04-witness-observation-evidence` logical object instances (satu per witness entry, machine object schema exact — bukan output artifact ledger terpisah);
+17e. canonicalization dependency exact (bukan artifact baru): type system `kasir-sendiri-canonical-json-sha256-v1` yang diadopsi dari copy-forward/trust boundary suite + thin framing profile `ws04-canonical-tuple-encoding-v1` (domain separators `WS04-PROD-EVIDENCE-SIGN-V1`/`WS04-WITNESS-OBS-SIGN-V1`/`WS04-RT-ADAPTER-PREIMAGE-V1`/`WS04-CF-FINALEV-BIND-V1`);
 18. custody closure evidence;
 19. destruction evidence;
 20. owner packet addendum dan final evidence digest/closure digest.

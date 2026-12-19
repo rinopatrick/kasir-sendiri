@@ -513,6 +513,40 @@ Status exact setelah pass ini tetap: **DESIGN CONTRACT REMEDIATED AT DOCS LEVEL 
 
 Pass ini tidak menjalankan rehearsal, tidak membuka production copy, tidak membuat implementation, tidak membuat schema registry shadow, tidak menjalankan `npm run verify` penuh, tidak push/merge/PR, dan tidak mengubah owner gates. Verification pass ini terbatas pada scope check exact dan `git diff --check` per checkpoint. Independent re-review round-13 dapat menilai ulang seluruh sub-item; R7-01/R8-02/R8-04/R8-05/R10-03 tetap closed bila tidak regressed; R2-06 tetap `BLOCKED-UPSTREAM` sampai registry/validator/golden-vector upstream benar-benar land, dan WS-04 tetap `NOT_DISPATCHABLE`.
 
+## 7O. Remediation independent review R13 round-14 — 2026-12
+
+Input pass ini adalah independent review R13 atas evidence range round-13, canonical pada keeper path `docs/reviews/ws04-remediation-r13-independent-review-2026-12.md`, verdict **NEEDS-CHANGES** dengan steering strategis: pola defect tiga round berakar pada satu kelas — canonical representation exactness — yang harus ditutup sekaligus, bukan ditambal per-defect. Yang diakui reviewer dan dipertahankan: outer framing domain separator + u32be, signing order separation, newest-terminal fail-forward, trailing refs dinamai, inventory surface narrow PASS, semua closures/boundaries sebelumnya. Tidak ada closure positif yang diregresikan; positive `finalManifestDigest` tidak dikembalikan.
+
+**Keputusan steering round-14 exact:** WS-04 MENGADOPSI `kasir-sendiri-canonical-json-sha256-v1` (copy-forward/trust boundary suite yang sudah diverifikasi independen) sebagai type system canonical representation TOTAL atas semua tipe WS-04 (structured instance key/object/array/integer/enum/digest-bytes/string/timestamp), alih-alih membangun type system piecemeal. Thin framing layer `ws04-canonical-tuple-encoding-v1` dipertahankan dengan alasan exact: canonical JSON object self-delimiting untuk satu object, tetapi concatenation multi-field/multi-component membutuhkan length-prefix unambiguity — profile ini didefinisikan sebagai thin layer di atas adopted type system (field values diserialisasi canonical JSON adopted lalu u32be length-prefixed), bukan type system baru.
+
+Status exact setelah pass ini tetap: **DESIGN CONTRACT REMEDIATED AT DOCS LEVEL — TETAP NOT_DISPATCHABLE**. Tidak ada implementation proof, owner decision, production GO, machine-validator closure, atau rehearsal execution claim.
+
+### Closure map sub-item round-14 — honest per sub-item
+
+| Sub-item | Disposition honest | Koreksi exact | Residual jujur |
+|---|---|---|---|
+| R11-01 type system structured/integer/enum | **REMEDIATED at docs level — konfirmasi hanya independent re-review round-14** | Type system total adopted `kasir-sendiri-canonical-json-sha256-v1` (object sorted keys, array ordered, integer decimal canonical, enum-as-string closed, digest lowercase-hex, timestamp canonical instant); scope encoding exact ke signature payload/unsigned preimage/adapter preimage/observation digest/recompute transcript | Profile adoption bergantung stabilitas upstream boundary suite — bila suite berubah, WS-04 mengikuti amendment upstream (bukan fork) |
+| R11-01 attestationId contradiction | **REMEDIATED at docs level — konfirmasi re-review** | `attestationId` dihapus dari tuple kedua class; binding observation↔attestation murni digest chain acyclic — tidak ada kontradiksi schema | — |
+| R11-01 witness digest payload choice | **REMEDIATED at docs level — konfirmasi re-review** | Satu pilihan exact: raw 32-byte digest bytes, bukan lowercase-hex, bukan tuple | — |
+| R11-01 transcript/taxonomy reachable | **REMEDIATED at docs level — konfirmasi re-review** | Step enum extended `witness-independence-validation`; mapping satu-ke-satu taxonomy→step exact — taxonomy di luar step-nya invalid machine | — |
+| Contemporaneity issuance/backdate/cadence/chain | **REMEDIATED at docs level — konfirmasi re-review** | Issuance invariant ≤ window end + frozen `tokenMaxLatencySeconds`; checkpoint entries countersigned trusted-token authority independent (timing trust-bound — backdate mustahil tanpa authority collusion); cadence freeze source content-bound `contemporaneityCadenceRef` run manifest; hash-chain atas canonical JSON entry bytes exact | Kekuatan bergantung time authority infrastructure belum ada (B8); collusion authority+producer residual inherent — kini machine-defined explicit |
+| R11-02 state path MANIFEST_RENAME_INTENT | **UPSTREAM-PARTIAL — transcription layer REMEDIATED at docs level — konfirmasi re-review** | Valid path exact: ordered pair `MANIFEST_RENAME_INTENT` → `SEALED_MANIFEST_RENAMED` per upstream ordering publication (evidence refs exact); honest mapping note — intent adalah journal line-level ordering requirement, bukan state baru yang diada-adakan; recovery transition enumerated upstream exact (adopt-as-sealed/retry-once/discard-republish) | Bila reviewer menilai state machine normatif upstream sendiri defect (tidak memuat intent), itu upstream defect di luar scope lane — lane tidak mengada-ada, hanya memvalidasi line-level evidence yang ada |
+| R11-02 adapter types integer/array/enum/structured | **UPSTREAM-PARTIAL — transcription layer REMEDIATED at docs level — konfirmasi re-review** | Type system total adopted menutup integer/array/enum/structured inventory row encoding | — |
+| Propagation overbroad | **CLOSED at docs level — koreksi dokumentasi** | `kasir-sendiri-canonical-json-sha256-v1` adoption + thin profile + seluruh domain separators ter-enumerate exact di design inventory 17e dan lane dependency; closure map ini tidak mengklaim melebihi koreksi dokumentasi/propagation | — |
+
+### Checkpoint commits round-14
+
+| Checkpoint | Blocker | Commit SHA |
+|---|---|---|
+| 1 | R11-01 canonical type system total adopted | `ed17af44cc919a3c258a15a3cd8222d63f8d4516` |
+| 2 | contemporaneity trust-bound exact | `91745bfc898e6cd728db8db0a928d98ec9f872e7` |
+| 3 | R11-02 state path upstream-exact | `bedb20dfa91292af4b027c72b15538f643488dc7` |
+| 4 | propagasi inventory/lane + §7O | dicatat retrospective pada re-review berikutnya; self-hash tidak dapat tertanam dalam commit itu sendiri |
+
+### Batas round-14 dan re-review berikutnya
+
+Pass ini tidak menjalankan rehearsal, tidak membuka production copy, tidak membuat implementation, tidak membuat schema registry shadow, tidak menjalankan `npm run verify` penuh, tidak push/merge/PR, dan tidak mengubah owner gates. Verification pass ini terbatas pada scope check exact dan `git diff --check` per checkpoint. Independent re-review round-14 dapat menilai ulang seluruh sub-item; R7-01/R8-02/R8-04/R8-05/R10-03 tetap closed bila tidak regressed; R2-06 tetap `BLOCKED-UPSTREAM` sampai registry/validator/golden-vector upstream benar-benar land, dan WS-04 tetap `NOT_DISPATCHABLE`.
+
 ## 8. Verification lane docs-only
 
 Catatan historis berikut berasal dari pass verification sebelum remediation adversarial round-2. Pada pass round-2, round-3, dan round-4 lane ini **tidak** menjalankan `npm run verify` penuh sesuai instruksi parent; verification round-2/round-3/round-4 hanya scope check exact dan `git diff --check`. Historisnya, `npm run verify` dijalankan pada worktree ini setelah dependency workspace lokal dipasang dengan `npm ci --ignore-scripts` (manifest/lockfile tidak diubah), diulang setelah substantive contract edits final pass pertama, integration-correction edits final pass kedua, dan blocker-correction edits final pass ketiga (B1/B2/B3). Ringkasan output akhir exact historis (run pass ketiga):

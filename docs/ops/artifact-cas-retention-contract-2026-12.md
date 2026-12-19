@@ -1095,7 +1095,7 @@ Negative machine vectors embedded exact berikut adalah discriminated union `arti
         "mediaState": "ONLINE"
       }
     ],
-    "scalarBytesAvailable": "1",
+    "scalarBytesAvailable": "0",
     "scalarCopiesVerified": "1",
     "evidenceArtifacts": [
       {
@@ -4592,21 +4592,23 @@ Precedence exact:
 
 Section ini adalah machine-exact refinement dari section 10.5. Bila prose lama berbeda, enum/table di sini menang. Ia tidak memberi legal/owner authority baru; actor/legal authority tetap upstream/owner evidence.
 
-Hold state closed enum v1 adalah satu-satunya machine vocabulary: `HOLD_NONE`, `HOLD_ACTIVE`, `REVIEW_OVERDUE`, `RELEASE_PENDING_VERIFICATION`, `HOLD_RELEASED`. Initial object state `HOLD_NONE`. `priorBlockingState` memakai tagged presence object exact `{"present":false}` atau `{"present":true,"value":"<hold state enum>"}`. Transition table exhaustive; slash pada sel `from` adalah Cartesian expansion atas state yang disebut; kombinasi lain illegal dan destruction tetap blocked:
+Hold state closed enum v1 adalah satu-satunya machine vocabulary: `HOLD_NONE`, `HOLD_ACTIVE`, `REVIEW_OVERDUE`, `RELEASE_PENDING_VERIFICATION`, `HOLD_RELEASED`. Initial object state `HOLD_NONE`. `priorBlockingState` memakai tagged presence object exact `{"present":false}` atau `{"present":true,"value":"<hold state enum>"}`. Lifecycle event closed enum exact: `HOLD_PLACEMENT_COMMITTED`, `DEADLINE_EQUAL_OR_BEFORE`, `DEADLINE_PASSED`, `RENEWAL_COMMITTED_ON_TIME`, `RENEWAL_COMMITTED_LATE`, `RELEASE_REQUESTED`, `RELEASE_VALID_COMMITTED`, `RELEASE_INVALID_PRIOR_ACTIVE`, `RELEASE_INVALID_PRIOR_OVERDUE`, `STATE_MEMORY_MISSING_CORRUPT_UNKNOWN`, `NEW_PLACEMENT_COMMITTED`. Tidak ada slash/comma/multi-state expansion dan tidak ada dynamic non-enum target. Event derivation precedence exact untuk `RELEASE_PENDING_VERIFICATION`: (1) validate `priorBlockingState` terlebih dahulu; missing/corrupt/unknown selalu menjadi event `STATE_MEMORY_MISSING_CORRUPT_UNKNOWN` dan menang atas release proof valid/invalid/forked; (2) hanya bila memory valid, classify release proof; invalid/unknown/forked dipetakan ke event prior-state exact; (3) valid release memakai `RELEASE_VALID_COMMITTED`. Semua `(state,event)` lain illegal dengan error `LEGAL_HOLD_TRANSITION_INVALID`:
 
-| from | event/guard exact | to | evidence effect |
-|---|---|---|---|
-| `HOLD_NONE` | placement valid: authority, scope/content refs, digest, deadline, witness/legal refs valid | `HOLD_ACTIVE` | placement event immutable |
-| `HOLD_ACTIVE` | evaluation pada `now == holdReviewDeadlineUtc` tanpa release/renewal valid | `HOLD_ACTIVE` | equality boundary exact: deadline adalah inclusive last-valid instant; belum overdue |
-| `HOLD_ACTIVE` | evaluation pada `now > holdReviewDeadlineUtc` tanpa release/renewal valid | `REVIEW_OVERDUE` | escalation event wajib sebelum operasi destruction apa pun; blocking penuh tetap |
-| `HOLD_ACTIVE` | early/on-time renewal valid: authority, scope/content refs, new deadline `> holdReviewDeadlineUtc`, digest, witness/legal refs valid, received `now <= holdReviewDeadlineUtc` | `HOLD_ACTIVE` | renewal event immutable; deadline berubah hanya setelah evidence commit |
-| `REVIEW_OVERDUE` | late renewal valid: authority, scope/content refs, new deadline, digest, witness/legal refs valid | `HOLD_ACTIVE` | overdue interval tetap immutable evidence |
-| `HOLD_ACTIVE`, `REVIEW_OVERDUE` | release request well-formed | `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` wajib recorded exact sebagai state asal; destruction tetap blocked |
-| `RELEASE_PENDING_VERIFICATION` | release valid: authority, digest, scope match, approval+witness valid | `HOLD_RELEASED` | post-release MIN-R/MAX-R due state dievaluasi ulang; expired MAX-R menjadi due tetapi tetap memerlukan fresh scan/propagation proof |
-| `RELEASE_PENDING_VERIFICATION` | release invalid/unknown/forked | recorded `priorBlockingState` | incident evidence; destruction blocked |
-| `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` missing/corrupt/unknown | `HOLD_ACTIVE` | conservative state-memory recovery; incident evidence; destruction blocked |
-| `HOLD_RELEASED` | new valid placement | `HOLD_ACTIVE` | new placement event; release lama tidak dipakai |
-
+| from | event | guard exact | to | evidence effect |
+|---|---|---|---|---|
+| `HOLD_NONE` | `HOLD_PLACEMENT_COMMITTED` | authority, scope/content refs, digest, deadline, witness/legal refs valid | `HOLD_ACTIVE` | placement event immutable |
+| `HOLD_ACTIVE` | `DEADLINE_EQUAL_OR_BEFORE` | evaluation now <= holdReviewDeadlineUtc; equality inclusive | `HOLD_ACTIVE` | deadline evaluation evidence |
+| `HOLD_ACTIVE` | `DEADLINE_PASSED` | evaluation now > holdReviewDeadlineUtc tanpa release/renewal valid | `REVIEW_OVERDUE` | escalation event wajib; blocking penuh tetap |
+| `REVIEW_OVERDUE` | `DEADLINE_PASSED` | repeat evaluation while still overdue; idempotent state retention | `REVIEW_OVERDUE` | overdue evaluation evidence append-only |
+| `HOLD_ACTIVE` | `RENEWAL_COMMITTED_ON_TIME` | authority/scope/digest/witness valid; newDeadline > current deadline; commit <= current deadline | `HOLD_ACTIVE` | renewal event immutable; deadline update after commit |
+| `REVIEW_OVERDUE` | `RENEWAL_COMMITTED_LATE` | authority/scope/digest/witness valid; newDeadline > current deadline; prior state overdue | `HOLD_ACTIVE` | late renewal event; overdue interval immutable |
+| `HOLD_ACTIVE` | `RELEASE_REQUESTED` | release request well-formed | `RELEASE_PENDING_VERIFICATION` | priorBlockingState recorded exact HOLD_ACTIVE; destruction blocked |
+| `REVIEW_OVERDUE` | `RELEASE_REQUESTED` | release request well-formed | `RELEASE_PENDING_VERIFICATION` | priorBlockingState recorded exact REVIEW_OVERDUE; destruction blocked |
+| `RELEASE_PENDING_VERIFICATION` | `RELEASE_VALID_COMMITTED` | state memory valid + authority/digest/scope/approval/witness valid | `HOLD_RELEASED` | release event immutable; post-release retention state re-evaluated |
+| `RELEASE_PENDING_VERIFICATION` | `RELEASE_INVALID_PRIOR_ACTIVE` | state memory valid value HOLD_ACTIVE + release invalid/unknown/forked | `HOLD_ACTIVE` | incident evidence; destruction blocked |
+| `RELEASE_PENDING_VERIFICATION` | `RELEASE_INVALID_PRIOR_OVERDUE` | state memory valid value REVIEW_OVERDUE + release invalid/unknown/forked | `REVIEW_OVERDUE` | incident evidence; destruction blocked |
+| `RELEASE_PENDING_VERIFICATION` | `STATE_MEMORY_MISSING_CORRUPT_UNKNOWN` | priorBlockingState missing/corrupt/unknown regardless release proof classification | `HOLD_ACTIVE` | conservative recovery; incident evidence; destruction blocked |
+| `HOLD_RELEASED` | `NEW_PLACEMENT_COMMITTED` | new placement authority/scope/content/digest/deadline/witness valid | `HOLD_ACTIVE` | new placement event; old release not reused |
 Legal-hold lifecycle R7 exact ordering guards: renewal event valid hanya bila authority/scope/content/digest valid, `newDeadlineUtc > currentDeadlineUtc`, renewal commit timestamp exact, dan evidence committed atomically before state effect. Early renewal requires `renewalCommitUtc < currentDeadlineUtc`; on-time renewal requires equality exact `renewalCommitUtc == currentDeadlineUtc`; late renewal requires prior state `REVIEW_OVERDUE` and keeps overdue interval immutable. Renewal commit exactly at deadline is on-time/equality-valid. Unknown ordering/timestamp inversion membuat vector invalid, bukan pass.
 
 Scan adalah separate non-state machine yang menggate destruction/release effects, bukan hold state tambahan. Scan state enum exact: `SCAN_NOT_RUN`, `SCAN_RUNNING`, `SCAN_COMPLETE`, `SCAN_UNKNOWN`, `SCAN_FAILED`, `SCAN_FORKED`. Scan event enum exact: `START_SCAN`, `SCAN_PASS_COMMITTED`, `SCAN_MEDIA_UNRESOLVED`, `SCAN_IO_OR_SCHEMA_ERROR`, `SCAN_DIGEST_CONFLICT`, `SCAN_TIMEOUT`, `RETRY_SCAN`, `FORK_RESOLUTION_COMMITTED`. Transition table concrete total; semua `(state,event)` lain illegal dengan `LEGAL_HOLD_SCAN_TRANSITION_INVALID`:
@@ -4989,6 +4991,88 @@ Canonical lifecycle/scan vector objects embedded berikut adalah machine vectors 
 ```
 
 Mechanical oracle exact: equality vector harus tetap `HOLD_ACTIVE`; early/on-time/late renewal harus update deadline hanya bila increasing; bad renewal harus state-unchanged dengan error token exact; unknown/fork scan harus destruction-blocked; complete scan pada `HOLD_RELEASED` hanya mengizinkan destruction evaluation, bukan otomatis destruction.
+
+Lifecycle state-memory negative vectors embedded berikut adalah canonical machine vectors `artifact-cas-legal-hold-memory-negative-vector.v1`. Field set exact: vector metadata, initial state, tagged priorBlockingState input, memoryStatus enum `VALID/MISSING/CORRUPT/UNKNOWN`, releaseProofStatus enum `VALID/INVALID/UNKNOWN/FORKED`, decimal microsecond timestamps, proofArtifacts canonical bytes, dan expected output. Error token tambahan exact: `LEGAL_HOLD_PRIOR_STATE_MEMORY_INVALID`. Vector-vector ini menguji precedence overlap: memory missing/corrupt/unknown harus menang atas release proof apa pun, termasuk release yang otherwise valid.
+
+```json
+[
+  {
+    "schema": "artifact-cas-legal-hold-memory-negative-vector.v1",
+    "vectorId": "LH-MEMORY-MISSING-001",
+    "initialHoldState": "RELEASE_PENDING_VERIFICATION",
+    "priorBlockingState": {
+      "present": false
+    },
+    "memoryStatus": "MISSING",
+    "releaseProofStatus": "VALID",
+    "nowUtcMicros": "1700000000000002",
+    "releaseCommitUtcMicros": "1700000000000001",
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-memory-missing-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-missing-001\",\"result\":\"state-memory-missing-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "2682084911f1a9759c9ade94041fd415d3a5ec6715b31fd0bb506ca23654e397"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "errorToken": "LEGAL_HOLD_PRIOR_STATE_MEMORY_INVALID",
+      "destructionEvaluationAllowed": false,
+      "precedenceWinner": "STATE_MEMORY_VALIDATION"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-memory-negative-vector.v1",
+    "vectorId": "LH-MEMORY-CORRUPT-001",
+    "initialHoldState": "RELEASE_PENDING_VERIFICATION",
+    "priorBlockingState": {
+      "present": false
+    },
+    "memoryStatus": "CORRUPT",
+    "releaseProofStatus": "INVALID",
+    "nowUtcMicros": "1700000000000002",
+    "releaseCommitUtcMicros": "1700000000000001",
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-memory-corrupt-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-corrupt-001\",\"result\":\"state-memory-corrupt-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "aac848a50c4b8c17e95be518791a9cd5fbfb95133db7f15984585398d6a394b9"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "errorToken": "LEGAL_HOLD_PRIOR_STATE_MEMORY_INVALID",
+      "destructionEvaluationAllowed": false,
+      "precedenceWinner": "STATE_MEMORY_VALIDATION"
+    }
+  },
+  {
+    "schema": "artifact-cas-legal-hold-memory-negative-vector.v1",
+    "vectorId": "LH-MEMORY-UNKNOWN-001",
+    "initialHoldState": "RELEASE_PENDING_VERIFICATION",
+    "priorBlockingState": {
+      "present": false
+    },
+    "memoryStatus": "UNKNOWN",
+    "releaseProofStatus": "FORKED",
+    "nowUtcMicros": "1700000000000002",
+    "releaseCommitUtcMicros": "1700000000000001",
+    "proofArtifacts": [
+      {
+        "objectRef": "proof-lh-memory-unknown-001",
+        "canonicalBytes": "{\"proofId\":\"proof-lh-memory-unknown-001\",\"result\":\"state-memory-unknown-precedence\",\"schema\":\"artifact-cas-legal-hold-synthetic-proof.v1\"}",
+        "sha256": "0dea575e15bf71de70822423fe4385bfa96bbe1191da8ac868dae06cd09dcc52"
+      }
+    ],
+    "expected": {
+      "holdState": "HOLD_ACTIVE",
+      "errorToken": "LEGAL_HOLD_PRIOR_STATE_MEMORY_INVALID",
+      "destructionEvaluationAllowed": false,
+      "precedenceWinner": "STATE_MEMORY_VALIDATION"
+    }
+  }
+]
+```
 `holdCheck` outcome enum v1: `NONE_ACTIVE`, `RELEASED_VALID`, `BLOCKED_ACTIVE`, `BLOCKED_REVIEW_OVERDUE`, `SCAN_UNKNOWN`, `SCAN_FAILED`, `HOLD_REGISTRY_FORKED`, `RELEASE_INVALID`. Unknown/failed/forked/invalid semuanya fail-closed. Tidak ada outcome prose lain dan tidak ada lowercase compatibility value pada machine output.
 
 Per-copy propagation object logical `artifact-cas-legal-hold-propagation.v1` schema typed exact:

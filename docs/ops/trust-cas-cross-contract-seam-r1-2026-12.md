@@ -626,6 +626,185 @@ Positive golden vectors wajib (binding construction valid; validator harus mener
 | `XCSEAM2-DEST-NEG-007` | verification report chain-head `externalThroughSequence` atau `presentedThroughSequence` lebih kecil dari destroy event sequence | `XCSEAM2_VERIFICATION_REPORT_COVERAGE_ABSENT` |
 | `XCSEAM2-DEST-NEG-008` | binding untuk private-key copy/secret-bearing subject | `XCSEAM2_SUBJECT_CLASS_INVALID` |
 
+### 3.6A Typed coverage artifact machine-resolvable `kasir-sendiri.lane25-r2-docs-contract-coverage.v1` (XCSEAM-R1-03 remediation)
+
+Independent review r1 menolak proof coverage `SATISFIED` pada `DEP-XG25-01` karena round-15 review blob tidak memuat satu pun exact requirement id `LANE25-R2-B01..B09` — prose verdict tidak machine-resolvable per requirement. Remediation lane ini adalah **typed coverage artifact** berikut; ia memetakan setiap exact requirement id ke digest-bound evidence yang machine-checkable. Artifact ini adalah canonical JSON object logical tunggal; pretty JSON di bawah adalah human-readable representation dan validator wajib parse lalu re-canonicalize mengikuti `kasir-sendiri-canonical-json-sha256-v1` (key sort UTF-16, no insignificant whitespace, no trailing newline), bukan mendigest whitespace markdown.
+
+Canonical object byte length `3524`; content digest:
+
+`sha256:51c9322c517aec9e8f48b96442ecab96462a03767081e74a41a5cce4b19a8cf4`
+
+```json
+{
+  "assessmentClass": "docs-contract-coverage",
+  "coverageId": "LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2",
+  "nonClaims": [
+    "NOT_EXECUTABLE_VERIFICATION",
+    "NOT_PRODUCTION_GO",
+    "NOT_REGISTRY_RATIFIED"
+  ],
+  "requirements": [
+    {
+      "coverageStatus": "SATISFIED_DOCS_CONTRACT",
+      "evidenceTokens": [
+        "canonicalObjectBytes",
+        "stripForRootDigest"
+      ],
+      "nonClaims": [
+        "NOT_EXECUTABLE_VERIFICATION",
+        "NOT_PRODUCTION_GO",
+        "NOT_REGISTRY_RATIFIED"
+      ],
+      "requirementId": "LANE25-R2-B01",
+      "verdictEvidence": "ROUND15_READY_INTEGRATE_DOCS_CONTRACT"
+    },
+    {
+      "coverageStatus": "SATISFIED_DOCS_CONTRACT",
+      "evidenceTokens": [
+        "canonicalObjectBytes",
+        "kasir-sendiri-canonical-json-sha256-xg25-v1"
+      ],
+      "nonClaims": [
+        "NOT_EXECUTABLE_VERIFICATION",
+        "NOT_PRODUCTION_GO",
+        "NOT_REGISTRY_RATIFIED"
+      ],
+      "requirementId": "LANE25-R2-B02",
+      "verdictEvidence": "ROUND15_READY_INTEGRATE_DOCS_CONTRACT"
+    },
+    {
+      "coverageStatus": "SATISFIED_DOCS_CONTRACT",
+      "evidenceTokens": [
+        "canonicalPayloadHash",
+        "protectedMetadataDigest"
+      ],
+      "nonClaims": [
+        "NOT_EXECUTABLE_VERIFICATION",
+        "NOT_PRODUCTION_GO",
+        "NOT_REGISTRY_RATIFIED"
+      ],
+      "requirementId": "LANE25-R2-B03",
+      "verdictEvidence": "ROUND15_READY_INTEGRATE_DOCS_CONTRACT"
+    },
+    {
+      "coverageStatus": "SATISFIED_DOCS_CONTRACT",
+      "evidenceTokens": [
+        "closureState",
+        "ownerDecisionRef"
+      ],
+      "nonClaims": [
+        "NOT_EXECUTABLE_VERIFICATION",
+        "NOT_PRODUCTION_GO",
+        "NOT_REGISTRY_RATIFIED"
+      ],
+      "requirementId": "LANE25-R2-B04",
+      "verdictEvidence": "ROUND15_READY_INTEGRATE_DOCS_CONTRACT"
+    },
+    {
+      "coverageStatus": "SATISFIED_DOCS_CONTRACT",
+      "evidenceTokens": [
+        "branchSequence",
+        "chainHeadAssertion",
+        "incarnationId"
+      ],
+      "nonClaims": [
+        "NOT_EXECUTABLE_VERIFICATION",
+        "NOT_PRODUCTION_GO",
+        "NOT_REGISTRY_RATIFIED"
+      ],
+      "requirementId": "LANE25-R2-B05",
+      "verdictEvidence": "ROUND15_READY_INTEGRATE_DOCS_CONTRACT"
+    },
+    {
+      "coverageStatus": "SATISFIED_DOCS_CONTRACT",
+      "evidenceTokens": [
+        "backup-copied",
+        "keyCopyState"
+      ],
+      "nonClaims": [
+        "NOT_EXECUTABLE_VERIFICATION",
+        "NOT_PRODUCTION_GO",
+        "NOT_REGISTRY_RATIFIED"
+      ],
+      "requirementId": "LANE25-R2-B06",
+      "verdictEvidence": "ROUND15_READY_INTEGRATE_DOCS_CONTRACT"
+    },
+    {
+      "coverageStatus": "SATISFIED_DOCS_CONTRACT",
+      "evidenceTokens": [
+        "coverageClosureDigest",
+        "scan-attestation"
+      ],
+      "nonClaims": [
+        "NOT_EXECUTABLE_VERIFICATION",
+        "NOT_PRODUCTION_GO",
+        "NOT_REGISTRY_RATIFIED"
+      ],
+      "requirementId": "LANE25-R2-B07",
+      "verdictEvidence": "ROUND15_READY_INTEGRATE_DOCS_CONTRACT"
+    },
+    {
+      "coverageStatus": "SATISFIED_DOCS_CONTRACT",
+      "evidenceTokens": [
+        "replicationQuorum",
+        "verifiedIndependentCopyCount"
+      ],
+      "nonClaims": [
+        "NOT_EXECUTABLE_VERIFICATION",
+        "NOT_PRODUCTION_GO",
+        "NOT_REGISTRY_RATIFIED"
+      ],
+      "requirementId": "LANE25-R2-B08",
+      "verdictEvidence": "ROUND15_READY_INTEGRATE_DOCS_CONTRACT"
+    },
+    {
+      "coverageStatus": "SATISFIED_DOCS_CONTRACT",
+      "evidenceTokens": [
+        "applicabilityProof",
+        "failureReasons"
+      ],
+      "nonClaims": [
+        "NOT_EXECUTABLE_VERIFICATION",
+        "NOT_PRODUCTION_GO",
+        "NOT_REGISTRY_RATIFIED"
+      ],
+      "requirementId": "LANE25-R2-B09",
+      "verdictEvidence": "ROUND15_READY_INTEGRATE_DOCS_CONTRACT"
+    },
+    {
+      "coverageStatus": "BLOCKED",
+      "evidenceTokens": [],
+      "nonClaims": [],
+      "requirementId": "LANE25-R2-B10",
+      "verdictEvidence": "NONE"
+    }
+  ],
+  "schema": "kasir-sendiri.lane25-r2-docs-contract-coverage.v1",
+  "trustRound15ReviewRef": {
+    "objectRef": "docs/reviews/trust-custody-round15-independent-review-2026-12.md",
+    "schemaName": "independent-review-document",
+    "schemaVersion": "trust-custody-round15-independent-review-2026-12",
+    "sha256": "9135d8de7c6260dad8ca253039fee6e0061db5e345822b00cb915145f13f0fdd"
+  },
+  "trustRunbookRef": {
+    "objectRef": "docs/ops/signing-trust-custody-runbook-2026-12.md",
+    "schemaName": "ops-runbook-document",
+    "schemaVersion": "signing-trust-custody-runbook-2026-12",
+    "sha256": "74202eb89b1fd3d7961d267bb6442160faa37a241e883b738c8866b9c3d294a5"
+  }
+}
+```
+
+Extraction/resolution rule exact untuk objectRef `embedded-canonical:docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md#LANE25-R2-DOCS-CONTRACT-COVERAGE-2026-12-R2`: verifier mengambil exactly one json fenced block dalam section 3.6A dokumen ini, parse JSON, re-canonicalize, dan membandingkan sha256 terhadap digest di atas serta terhadap `proofArtifactRef.sha256` yang mengklaimnya. Satu block saja yang valid; zero atau dua+ candidate blocks membuat resolution fail-closed.
+
+Machine-checkable semantics exact:
+
+1. `requirements[]` memuat exactly one row per exact requirement id `LANE25-R2-B01..LANE25-R2-B10`, sorted, unique. DEP-XG25-01 `upstreamProofCoverage[]` entry machine-resolves bila `proofArtifactRef` menunjuk artifact ini **dan** artifact memuat row dengan `requirementId` exactly equal entry `upstreamRequirementId` dengan `coverageStatus="SATISFIED_DOCS_CONTRACT"`.
+2. Untuk setiap row `SATISFIED_DOCS_CONTRACT`: setiap string dalam `evidenceTokens[]` wajib occur sebagai exact byte substring dalam blob `trustRunbookRef` yang digest-pinned (runbook sha256 `74202eb8…`), dan `trustRound15ReviewRef` harus resolve ke review blob digest-pinned (sha256 `9135d8de…`). Mechanical scan ini membuktikan evidence **location/addressability**, bukan semantic sufficiency — semantic verdict bersumber dari round-15 independent review yang mendokumentasikan READY-INTEGRATE docs-contract closure.
+3. Status token sengaja distinct: `SATISFIED_DOCS_CONTRACT` bukan executable satisfaction. `nonClaims` konstan `NOT_EXECUTABLE_VERIFICATION`, `NOT_PRODUCTION_GO`, `NOT_REGISTRY_RATIFIED` berlaku untuk setiap row satisfied dan artifact overall. Artifact ini tidak mengklaim XG-25 machine hard gate, tidak mengklaim production readiness, dan tidak mengubah `OWNER_DECISION_ABSENT`/`STILL_BLOCKED` status DEP-XG25-01.
+4. `LANE25-R2-B10` tetap `BLOCKED` dengan `evidenceTokens` kosong dan `verdictEvidence="NONE"` — executable hard gate memang belum ada; tidak ada fake closure.
+5. Artifact ini bukan Lane-25 root object, tidak masuk namespace `XG25_TRUST_ROOT_SHA256_V1`, dan tidak mengubah dependency closure digest grammar CAS (coverage adalah evidence-validation input di luar digest byte grammar v1).
+
 ### 3.7 CAS contract adoption requirements
 
 CAS F-TRC modeling yang mengadopsi seam ini wajib memenuhi:

@@ -271,7 +271,7 @@ indexEntry = {
 indexConflict = {
   conflictKind:"TRUST_DIGEST_AMBIGUOUS"|"STORAGE_DIGEST_AMBIGUOUS"|"NAMESPACE_COLLISION"|"PAIR_INCOHERENT",
   digest:hex64,
-  bindingSha256s:array<hex64,2,16>
+  bindingSha256s:array<hex64,1,16>
 }
 ```
 
@@ -299,6 +299,36 @@ Validator wajib re-derive `entries`/`conflicts` dari validated bindings dan memb
 4. Candidates yang berpartisipasi dalam conflict apa pun **tidak** masuk `entries` — tidak ada partial resolution atas digest conflicted.
 5. `entries` = candidates non-conflicted, sorted by `trustRootDigest` ascending lexicographic hex; uniqueness `trustRootDigest` dan `storageObjectDigest` masing-masing enforced oleh langkah 3.
 6. `conflicts` sorted by `(conflictKind,digest)` lexicographic ascending.
+
+#### 1.9.3A Adversarial input totality exact (XCSEAM-R1-01 round-3)
+
+Derivation adalah total function: **setiap** input sah (schema-valid binding set + snapshot candidate) mempunyai exactly one outcome berikut. Tidak ada input sah tanpa outcome. Enumeration lengkap atas kelas adversarial:
+
+| input class exact | outcome exact | representation |
+|---|---|---|
+| coherent duplicate pair — dua binding artifacts byte-distinct tetapi semantic tuple `(rootKind,trustRootDigest,storageObjectDigest,storedByteSize,strippedCanonicalByteSize,scope)` identical | **valid**: dedupe ke exactly one candidate; entry tunggal di `entries`; tidak ada conflict record | entry normal; dedupe adalah no-op semantik |
+| `PAIR_INCOHERENT` — digest pair sama tetapi byte sizes/scope/rootKind berbeda antar bindings | conflict record `PAIR_INCOHERENT`, digest = trust digest pair itu, semua bindingSha256s partisipan | pair **excluded** dari `entries`; query digest itu => `XCSEAM_BINDING_CONFLICT` |
+| self-collision — satu binding dengan `trustRootDigest == storageObjectDigest` internal | conflict record `NAMESPACE_COLLISION` dengan `bindingSha256s` exactly one element | excluded; query => `XCSEAM_NAMESPACE_COLLISION` |
+| cross-collision — trust digest binding A equal storage digest binding B (A!=B) | conflict record `NAMESPACE_COLLISION`, digest = digest yang colliding, kedua bindingSha256s | both pairs excluded; query => `XCSEAM_NAMESPACE_COLLISION` |
+| unresolvable/invalid binding dalam `sourceBindingRefs` (schema invalid, scope mismatch, digest recompute gagal) | **construction-time rejection**: tidak ada snapshot valid yang dapat dibangun; snapshot apa pun yang tetap mempresentasikan dirinya => `XCSEAM_BINDING_INDEX_INVALID` | tidak ada partial exclusion silent; input invalid total |
+| fork input — dua snapshot same-scope same-`publicationEpoch` digest berbeda dipresentasikan sebagai current | resolution rejection `XCSEAM_BINDING_INDEX_INVALID`; tidak ada tie-break, tidak ada merge | berlaku untuk query apa pun terhadap scope itu |
+| inventory mismatch — `inventoryCoverage="COMPLETE_FOR_SCOPE"` tetapi scan inventory digest-pinned menemukan binding rows 40/41/43/44 absent dari `sourceBindingRefs` | snapshot invalid `XCSEAM_BINDING_INDEX_INVALID` | completeness claim adalah machine-checkable predicate, bukan prose |
+| empty inclusion list — `sourceBindingRefs` kosong | **valid empty snapshot**: `entries`/`conflicts` kosong; semua query => `XCSEAM_OBJECT_NOT_FOUND`/`XCSEAM_WRONG_NAMESPACE` sesuai rule, atau `XCSEAM_BINDING_ABSENT` bila digest dikenal F-TRC | empty adalah outcome sah, bukan error |
+| candidate count overflow — lebih dari 256 distinct valid pairs | construction-time rejection; snapshot invalid | array bound enforced exact |
+
+Dedupe key exact untuk kelas pertama adalah full semantic tuple, bukan digest pair saja — dua bindings dengan digest pair sama tetapi byte size berbeda adalah `PAIR_INCOHERENT`, bukan duplicate.
+
+Adversarial golden vectors (construction fixtures; expected outcome exact):
+
+| vector | exact input class | expected outcome |
+|---|---|---|
+| `XCSEAM-IDX-ADV-001` | dua binding artifacts byte-distinct, semantic tuple identical | valid; exactly one entry; no conflict record |
+| `XCSEAM-IDX-ADV-002` | dua bindings digest pair sama, `storedByteSize` berbeda | `PAIR_INCOHERENT` record; entries exclude pair; query => `XCSEAM_BINDING_CONFLICT` |
+| `XCSEAM-IDX-ADV-003` | satu binding self-collision trust==storage digest | `NAMESPACE_COLLISION` record 1-element `bindingSha256s`; query => `XCSEAM_NAMESPACE_COLLISION` |
+| `XCSEAM-IDX-ADV-004` | binding A trust digest == binding B storage digest | `NAMESPACE_COLLISION` record 2-element; both excluded |
+| `XCSEAM-IDX-ADV-005` | empty `sourceBindingRefs` | valid empty snapshot; query positive digest => `XCSEAM_OBJECT_NOT_FOUND` |
+| `XCSEAM-IDX-ADV-006` | COMPLETE claim tetapi inventory memuat satu binding hilang | `XCSEAM_BINDING_INDEX_INVALID` |
+| `XCSEAM-IDX-ADV-007` | fork: dua snapshot same-scope same-epoch digest berbeda | `XCSEAM_BINDING_INDEX_INVALID` untuk semua query scope itu |
 
 #### 1.9.4 Resolution input total dan membership semantics
 

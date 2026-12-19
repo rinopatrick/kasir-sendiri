@@ -732,11 +732,16 @@ Input pass ini independent review R18 (`docs/reviews/ws04-remediation-r18-indepe
 | Checkpoint | Scope | Commit SHA |
 |---|---|---|
 | 1 | witness lifecycle/nullability matrix total, partial-capable witness entries, abort enum expansion, ordering correction | `dd46c1ae3b296683ce80b433a9036b536711fd34` |
-| 2 | closure-map propagation round-19 ini | retrospective — SHA recorded only after commit; tidak dipakai sebagai evidence closure |
+| 2 | closure-map propagation round-19 ini | `510e5eff6adef3f90a2f501a7b9d341df9766655` |
+| final-consistency | embedded/detached post-abort signature terminology cleanup dan verification record round-19 | retrospective — SHA recorded only after commit; tidak dipakai sebagai evidence closure |
 
 ### Positives round-16/17/18 yang dipertahankan exact
 
 No Addendum headings/authority; §2.2A self-contained single canonical authority; upstream canonical suite explicitly informational/provenance only; `proofSignature` absent; measured-value closed tagged union and total atomic-unit mapping unchanged; hostCanonicalForm positive LDH/UUID regex grammar unchanged; ledger digest constructions/domain rows unchanged; checkpoint signed-payload operand derivations unchanged; digest representation in framed/signature payloads remains lowercase-hex canonical JSON string with sole raw32 detached witness input exception; signature object representation exact; stale production/observation `attestationId` uses absent; upstream success/failure journal states enumerated exact; recovery mapping remains adapter-local and honestly not upstream-normative; cadence/timestamp-equality predicates continue rejecting honest-authority batch-backdated construction; no end-to-end upstream closure claim.
+
+### Verification round-19 docs-only lane
+
+`npm run verify` exit 0 pada worktree lane. Ringkasan output exact: `tsc --noEmit` pass; exact-money static checker hanya melaporkan baselined debt existing (`66` entries) dan exit ok; test suite `1941` tests pass, `0` fail, duration_ms `49394.4646`. Machine sweep lane pada committed/propagated text mem-parse lifecycle matrix literal: 24 rows, 24 unique Cartesian combinations, nullability konsisten dengan axes, valid terminal set exact `L01/L02/L06/L07/L08/L16/L17/L24`; regression sweep measured-value register tetap 47 rows/61 atomic measurements/10 atomic units dan domain matrix tetap 17 rows/16 distinct separators. Verification ini membuktikan baseline implementation repo pada worktree docs-only ini dan konsistensi textual sweep lane; ia bukan machine validation executable atas schema WS-04, bukan rehearsal evidence, bukan independent confirmation, bukan production readiness, dan bukan owner approval.
 
 ### Batas round-19
 

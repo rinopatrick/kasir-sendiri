@@ -746,19 +746,27 @@ Validation exact:
 14. `observationRelation` ordering exact: `CAS_INPUT_TO_TRUST` requires `cas.evaluatedAtUtcMicros <= trustQuorum.evaluatedAtUtcMicros`; `TRUST_INPUT_TO_CAS` requires reverse ordering; `INDEPENDENT_PARALLEL` membuat binding hanya corroboration, bukan causal proof input. Ordering violation => `XCSEAM2_REPLICATION_TIME_ORDER_INVALID`.
 15. Binding valid tidak berarti production availability/GO. Ia hanya membuktikan bahwa dua evidence streams menunjuk artifact/quorum/copy yang sama pada scope dan waktu yang dinyatakan.
 
-#### 3.3A Row-to-evidence recomputation binding exact (XCSEAM-R1-02 round-3)
+#### 3.3A Executable machine-byte golden vectors (v3, full validation evidence)
 
-`copyCorrespondence` rows adalah **derived claims, bukan evidence**. Validator wajib merecompute setiap row terhadap underlying evidence fields yang di-resolve dari `casReplicationEvidenceRef`/`trustVerificationReportRef` digest-pinned. Row fields tidak pernah dipercaya. Untuk setiap row dengan `casPresence="PRESENT"` validator merecompute dari copy entry `(replicaDomainId,copyId)` pada `copyStates[]` CAS evidence:
+Round-6: fixtures adalah full validation evidence. Schema fixture `kasir-sendiri.trust-cas-replication-binding-fixture.v3` dengan top-level exact keys `schema`,`fixtureId`,`binding`,`casEvidence`,`trustVerificationReport`,`evidenceBundle`,`maxVerificationAgeMicros`,`expectedVerdict`,`resolutionScopeNote`. Tidak ada reduced harness: `casEvidence` adalah full `artifact-cas-replication-evidence.v1`; `trustVerificationReport` adalah full `kasir-sendiri.signing-trust-verification-report.v2` (seluruh root fields grammar 5.2D.2 termasuk lineage/chainheads/secretScan/checks/signature, `reportDigest` recompute-exact atas `stripForRootDigest`, exactly one applicable `replicationQuorums[]` entry); `binding` adalah full `kasir-sendiri.trust-cas-replication-binding.v1`.
 
-1. `casCopyState` harus equal exact copy entry `copyState`; deviation => `XCSEAM2_REPLICATION_COPY_MISMATCH` (row fabrication).
-2. `casContentSha256` harus equal copy entry `contentSha256` byte-exact.
-3. `casPositiveCounted` harus equal recompute `casPositive(copy)` predicate atas fields actual copy entry — termasuk `staleMarker`, tiga evidence-refs arrays, dan digest equality terhadap `artifactIdentity.casStorageObjectDigest`. Row yang mengklaim `YES` atas copy yang predicate-nya false adalah fabricated positive => `XCSEAM2_REPLICATION_COPY_MISMATCH`.
+**Ref resolution exact (total).** Resolution scope replication-binding validation tertutup: (a) `binding.casReplicationEvidenceRef` dan `binding.trustVerificationReportRef` resolve ke fixture-embedded top-level objects `casEvidence`/`trustVerificationReport` — objectRef sha256 harus equal canonical digest object embedded; reportRef digest harus equal `reportDigest` recompute; (b) semua typed refs dalam `casEvidence` (`verificationEvidenceRefs`/`publishEvidenceRefs`/`independenceEvidenceRefs`/`mediaEvidenceRefs`/`custodyBindingRefs` per copy, top `evidenceRefs`, `dependencyStatusRef`) dan dalam applicable quorum entry (`policyRef`, per-copy `independenceProofRef`, `writeOutcomeProofRef`) resolve via `evidenceBundle`: key = hex digest, canonical digest object pada key harus equal key itu sendiri dan equal ref digest/sha256. Leaf proof validity exact: object `schemaVersion` == ref schemaName, `status`=="PASS", `artifactContentId` == artifact dievaluasi. Ref di luar scope ini — report-internal trust-domain refs (lineage, chain head assertions, catalog snapshot, scan/check/signature refs) — divalidasi oleh trust-domain report validation, di luar replication-binding scope; validator replication-binding tidak men-resolve-nya dan tidak menganggapnya blocking. Semua digest refs dalam scope POS fixtures resolve byte-exact (19 leaf/bundle objects POS-001).
 
-Symmetric untuk trust side terhadap `replicationQuorum.copies[]` entry: `trustCopyState` equality, `trustRecomputedContentDigest` equality dengan `verification.recomputedContentDigest`, `trustPositiveCounted` equality dengan recompute `trustPositive(copy)` termasuk **freshness arithmetic exact** `evaluatedAtUtcMicros - verification.verifiedAtUtcMicros <= maxVerificationAgeMicros` unsigned integer setelah decimal conversion dan **independence proof presence** `independenceProofRef` valid-typed pada copy entry actual. Validator yang tidak me-resolve underlying refs digest-pinned dan merecompute semua rows tidak menjalankan binding validation; self-consistent fabricated rows bukan evidence.
+**Validation precedence total first-match exact** — validator mengevaluasi dalam order ini dan berhenti pada failure pertama:
+1. `XCSEAM2_BINDING_SCHEMA_INVALID` — shape/schema binding object: unknown/missing/wrong-type fields; row dengan both-positive flags tetapi state pair selain `(AVAILABLE_COPY,AVAILABLE)`; array bound violations.
+2. `XCSEAM2_ARTIFACT_IDENTITY_MISMATCH` — contentId != `sha256:`+digest pada identity; relasi BYTE_IDENTICAL digest/byteSize diverge; summary artifactContentId diverge dari identity.
+3. `XCSEAM2_UNDERLYING_EVIDENCE_INVALID` — ref resolution failure/digest mismatch dalam scope; CAS evidence internal inconsistency: `bytesAvailable` != count distinct positive domains recompute, `copiesVerified` != count copies state `VERIFIED`/`AVAILABLE_COPY` dengan verification leaf PASS, duplicate `(replicaDomainId,copyId)`, deterministic aggregation inconsistency (FORKED hard-contradiction ⇒ wajib `FAIL_CLOSED`+blocker `COPY_STALE_OR_FORKED`; zero positive ⇒ `UNAVAILABLE`+`NO_VERIFIED_COPY`; positive >= requiredQuorum tanpa fork ⇒ `AVAILABLE`); report digest/self-consistency failure; applicable quorum entry != exactly one.
+4. `XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE` — input `FAIL_CLOSED`/`BLOCKED_UPSTREAM` consistent yang diklaim `AVAILABLE` sisi lain.
+5. `XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH` — summary scalars diverge dari underlying evidence/report, cross-side scalar inequality, atau positive domain-dedupe recompute != scalars.
+6. `XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED` — union cardinality underlying copy pairs > 256 (dievaluasi dari underlying evidence sebelum row comparison; binding dengan rows overflow shape-invalid di rule 1).
+7. `XCSEAM2_REPLICATION_COPY_MISMATCH` — rows != exact union, one-sided, state/digest row divergence dari underlying, positive asymmetry, fabricated positive flags.
+8. else `XCSEAM2_REPLICATION_BINDING_VALID`.
 
-Cardinality exact: CAS `copyStates` tidak mempunyai upper bound pada kontraknya; trust `copies` bounded `0,16`. Binding union max didefinisikan exact `256` distinct pairs. Bila union cardinality underlying evidence melebihi 256, binding construction impossible — outcome `XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED` fail-closed; tidak ada truncation, sampling, atau lazy validation. Valid binding strict-union tidak pernah melebihi 16 rows karena trust bound, tetapi validator wajib tetap memproses rows invalid-input hingga bound untuk diagnosis exact.
+**Mutation semantics exact.** Path grammar `a.b.c` dengan array selector `[key=value]`/`[key=value,key2=value2]` exactly-one match (zero/multi = mutation invalid). Ops tertutup `setField`/`removeArrayElement`/`appendArrayElement` (`DUPLICATE_OF:<domain>:<copyId>` deep-copy element dinamai)/`synthesizeUnionPairs`. Setelah semua field ops, **digest normalization wajib** dalam exact order: (1) recompute `trustVerificationReport.reportDigest` = sha256 canonical `stripForRootDigest` report dan update `signature.canonicalPayloadHash`; (2) update `binding.trustVerificationReportRef` contentId/digest/byteSize; (3) update `binding.casReplicationEvidenceRef.sha256` = canonical digest mutated casEvidence. Ini memodelkan re-publikasi evidence; tanpa normalisasi mutations atas digest-bearing objects tidak byte-exact.
 
-Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `kasir-sendiri.trust-cas-replication-binding-fixture.v1` logical tunggal; pretty JSON human-readable, validator re-canonicalize. Fixture memuat `casEvidence`/`trustEvidence`/`copyCorrespondence` minimal-fields berbentuk schema-valid dan `expectedVerdict`; validator menjalankan full validation atas fixture dan harus memperoleh verdict exact.
+`synthesizeUnionPairs` byte-constructible exact: untuk `i` ascending dari `startIndex`, tambah pair `synth-%03d` hingga final union cardinality == `count`. Placement `cas-only` (trust copies array grammar-bounded 16 sehingga overflow hanya dapat direpresentasikan cas-side; rows TIDAK ditambah — cardinality dievaluasi dari underlying). CAS copy template exact: semua mandatory fields, state `UNVERIFIED`, evidence arrays empty (legal untuk UNVERIFIED), `staleMarker` NONE, `lagSequenceGap` present:false, `lastVerifiedAtUtcMicros` "0", `mediaState` UNKNOWN, `contentSha256` = artifact digest.
+
+Positive fixtures embedded (canonical re-canonicalize digests): POS-001 `5a69d0f9ac1de7a643aca092a9322a853ba2ebfba3ac37b4ae362f82198f509f` (27045 bytes), POS-002 `6586d465939897d18baaee5565dc5769e186483a9cef349cd444d7beb5ffea44` (33332 bytes). POS-002 construction exact per section 3.6: pairs `(VERIFYING,VERIFYING)`,`(UNAVAILABLE_COPY,UNAVAILABLE)`,`(VERIFIED,UNVERIFIED)` — VERIFIED copy memakai evidence arrays nonempty resolving ke dedicated offsite-c leaves; copiesVerified "1" (tepat satu VERIFIED copy dengan verification leaf PASS).
 
 ```json
 {
@@ -778,10 +786,10 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
     "bindingId": "XCSEAM2-REP-POS-001-BINDING",
     "branchSequence": "1",
     "casReplicationEvidenceRef": {
-      "objectRef": "fixture:artifact-cas-replication-evidence.v1:77777777",
+      "objectRef": "fixture:cas-evidence-pos001",
       "schemaName": "artifact-cas-replication-evidence.v1",
       "schemaVersion": "1",
-      "sha256": "7777777777777777777777777777777777777777777777777777777777777777"
+      "sha256": "8829964635d89ee896571dabc6f980a8a2abf0b58c625dc6118bfcdf6e53d999"
     },
     "casReplicationSummary": {
       "anchorAvailable": "YES",
@@ -867,9 +875,9 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
       "writeQuorum": "2"
     },
     "trustVerificationReportRef": {
-      "byteSize": "20193",
-      "contentId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      "byteSize": "8055",
+      "contentId": "sha256:543dbf2f84eb32d480fb11df0b1e3c02b3881140f4705564984e08c55de7f70a",
+      "digest": "543dbf2f84eb32d480fb11df0b1e3c02b3881140f4705564984e08c55de7f70a"
     }
   },
   "casEvidence": {
@@ -893,10 +901,10 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
         "custodyBindingRefs": [],
         "independenceEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-independence-proof.v1:cccccccc",
+            "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-a-copy-1",
             "schemaName": "cas-independence-proof.v1",
             "schemaVersion": "1",
-            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            "sha256": "7f0da9d007c159b58e2ad3a68161dc338a884e0e106b373cc230ca50cecc8fa9"
           }
         ],
         "lagSequenceGap": {
@@ -905,29 +913,29 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
         "lastVerifiedAtUtcMicros": "1900",
         "mediaEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-media-evidence.v1:eeeeeeee",
+            "objectRef": "fixture:cas-media-evidence.v1:media-offsite-a-copy-1",
             "schemaName": "cas-media-evidence.v1",
             "schemaVersion": "1",
-            "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            "sha256": "a9e08691995e660bf359d3013d90dbff1dcf842fe4067e436a81878d76bd2c27"
           }
         ],
         "mediaState": "OFFSITE",
         "publishEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-publish-proof.v1:dddddddd",
+            "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-a-copy-1",
             "schemaName": "cas-publish-proof.v1",
             "schemaVersion": "1",
-            "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            "sha256": "e75a9f844e9c12373f91cc6149821e759629f75012c0d7bca21a70402d8d6fb5"
           }
         ],
         "replicaDomainId": "offsite-a",
         "staleMarker": "NONE",
         "verificationEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-verification-evidence.v1:bbbbbbbb",
+            "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
             "schemaName": "cas-verification-evidence.v1",
             "schemaVersion": "1",
-            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
           }
         ]
       },
@@ -938,10 +946,10 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
         "custodyBindingRefs": [],
         "independenceEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-independence-proof.v1:cccccccc",
+            "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-a-copy-2",
             "schemaName": "cas-independence-proof.v1",
             "schemaVersion": "1",
-            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            "sha256": "0275f247de60d478f4dbf94b6730657689df4aee03a6e9c34d9320c101568b06"
           }
         ],
         "lagSequenceGap": {
@@ -950,29 +958,29 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
         "lastVerifiedAtUtcMicros": "1900",
         "mediaEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-media-evidence.v1:eeeeeeee",
+            "objectRef": "fixture:cas-media-evidence.v1:media-offsite-a-copy-2",
             "schemaName": "cas-media-evidence.v1",
             "schemaVersion": "1",
-            "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            "sha256": "eb46bc5f59cd3dad34e9ff896f405cec1fcfc838ac1eea3796ef946de5ac8aa6"
           }
         ],
         "mediaState": "OFFSITE",
         "publishEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-publish-proof.v1:dddddddd",
+            "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-a-copy-2",
             "schemaName": "cas-publish-proof.v1",
             "schemaVersion": "1",
-            "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            "sha256": "b0a925fdd2bfe01ae0477fa43bded3290c465d33daf31456b4d772d07a8d9ad9"
           }
         ],
         "replicaDomainId": "offsite-a",
         "staleMarker": "NONE",
         "verificationEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-verification-evidence.v1:bbbbbbbb",
+            "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-2",
             "schemaName": "cas-verification-evidence.v1",
             "schemaVersion": "1",
-            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "sha256": "2f7580a8f004ed418d2b464acda8107e5fd701c673facd3cf7f892027b7b48a8"
           }
         ]
       },
@@ -983,10 +991,10 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
         "custodyBindingRefs": [],
         "independenceEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-independence-proof.v1:cccccccc",
+            "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-b-copy-1",
             "schemaName": "cas-independence-proof.v1",
             "schemaVersion": "1",
-            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            "sha256": "2a41f3129a9eb3b90c4c28c3692c0dedf078e9105b78481161c4170547ddc33f"
           }
         ],
         "lagSequenceGap": {
@@ -995,29 +1003,29 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
         "lastVerifiedAtUtcMicros": "1900",
         "mediaEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-media-evidence.v1:eeeeeeee",
+            "objectRef": "fixture:cas-media-evidence.v1:media-offsite-b-copy-1",
             "schemaName": "cas-media-evidence.v1",
             "schemaVersion": "1",
-            "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            "sha256": "6efc9ca75423018a867c9f26d6db6027b6bbea53bb65d0e8e2c6aa7fff934820"
           }
         ],
         "mediaState": "OFFSITE",
         "publishEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-publish-proof.v1:dddddddd",
+            "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-b-copy-1",
             "schemaName": "cas-publish-proof.v1",
             "schemaVersion": "1",
-            "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            "sha256": "8c259f4a4b404a12e957946728bb4d11f37f9f7c57202e4b358c94a748a3e2eb"
           }
         ],
         "replicaDomainId": "offsite-b",
         "staleMarker": "NONE",
         "verificationEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-verification-evidence.v1:bbbbbbbb",
+            "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-b-copy-1",
             "schemaName": "cas-verification-evidence.v1",
             "schemaVersion": "1",
-            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "sha256": "1f56f3592aa7f70339cccf8adee998bcf3d388b3ba40e5a3e269cfbed61a7c42"
           }
         ]
       }
@@ -1025,19 +1033,19 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
     "dataClass": "synthetic",
     "dependencyCriticality": "FIXTURE_DIAGNOSTIC_ONLY",
     "dependencyStatusRef": {
-      "objectRef": "fixture:dependency-status.v1:99999999",
+      "objectRef": "fixture:dependency-status.v1:dep-status-001",
       "schemaName": "dependency-status.v1",
       "schemaVersion": "1",
-      "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+      "sha256": "e2772b3e8c0cdf80761f5888de3dac4033059d8ca13552058bd7ce2bab630252"
     },
     "environment": "fixture",
     "evaluatedAtUtcMicros": "2000",
     "evidenceRefs": [
       {
-        "objectRef": "fixture:cas-verification-evidence.v1:bbbbbbbb",
+        "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
         "schemaName": "cas-verification-evidence.v1",
         "schemaVersion": "1",
-        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
       }
     ],
     "familyId": "F-TRC",
@@ -1048,112 +1056,566 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
     "schema": "artifact-cas-replication-evidence.v1",
     "trustInputAvailable": "YES"
   },
+  "evidenceBundle": {
+    "01a3e08961364788fbc1b213558acb33a145037f541e14ea2fa00d84220fe394": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "policy-001",
+      "schemaVersion": "replication-policy.v1",
+      "status": "PASS"
+    },
+    "0275f247de60d478f4dbf94b6730657689df4aee03a6e9c34d9320c101568b06": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "independence-offsite-a-copy-2",
+      "schemaVersion": "cas-independence-proof.v1",
+      "status": "PASS"
+    },
+    "1f56f3592aa7f70339cccf8adee998bcf3d388b3ba40e5a3e269cfbed61a7c42": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "verification-offsite-b-copy-1",
+      "schemaVersion": "cas-verification-evidence.v1",
+      "status": "PASS"
+    },
+    "2a41f3129a9eb3b90c4c28c3692c0dedf078e9105b78481161c4170547ddc33f": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "independence-offsite-b-copy-1",
+      "schemaVersion": "cas-independence-proof.v1",
+      "status": "PASS"
+    },
+    "2f7580a8f004ed418d2b464acda8107e5fd701c673facd3cf7f892027b7b48a8": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "verification-offsite-a-copy-2",
+      "schemaVersion": "cas-verification-evidence.v1",
+      "status": "PASS"
+    },
+    "42b405d9d434b4144df067de67f2fe3880534af8f812dc5b200a767a80e0dcc4": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "write-outcome-001",
+      "schemaVersion": "replication-write-outcome-proof.v1",
+      "status": "PASS"
+    },
+    "6efc9ca75423018a867c9f26d6db6027b6bbea53bb65d0e8e2c6aa7fff934820": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "media-offsite-b-copy-1",
+      "schemaVersion": "cas-media-evidence.v1",
+      "status": "PASS"
+    },
+    "7d355e78dbb3b19a102cce39a063dcdad17b2994fadaf3c5b81a8d665a3d1087": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "trust-ind-offsite-b-copy-1",
+      "schemaVersion": "trust-independence-proof.v1",
+      "status": "PASS"
+    },
+    "7f0da9d007c159b58e2ad3a68161dc338a884e0e106b373cc230ca50cecc8fa9": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "independence-offsite-a-copy-1",
+      "schemaVersion": "cas-independence-proof.v1",
+      "status": "PASS"
+    },
+    "8829964635d89ee896571dabc6f980a8a2abf0b58c625dc6118bfcdf6e53d999": {
+      "anchorAvailable": "YES",
+      "artifactCriticality": "FIXTURE_DIAGNOSTIC",
+      "artifactPurpose": "contract-fixture",
+      "artifactRef": {
+        "artifactSchema": "kasir-sendiri.signing-key-custody-catalog",
+        "contentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schemaVersion": "xg25-catalog-v1"
+      },
+      "availabilityUnitState": "AVAILABLE",
+      "bytesAvailable": "2",
+      "compositeBlockers": [],
+      "copiesVerified": "3",
+      "copyStates": [
+        {
+          "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "copyId": "copy-1",
+          "copyState": "AVAILABLE_COPY",
+          "custodyBindingRefs": [],
+          "independenceEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-a-copy-1",
+              "schemaName": "cas-independence-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "7f0da9d007c159b58e2ad3a68161dc338a884e0e106b373cc230ca50cecc8fa9"
+            }
+          ],
+          "lagSequenceGap": {
+            "present": false
+          },
+          "lastVerifiedAtUtcMicros": "1900",
+          "mediaEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-media-evidence.v1:media-offsite-a-copy-1",
+              "schemaName": "cas-media-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "a9e08691995e660bf359d3013d90dbff1dcf842fe4067e436a81878d76bd2c27"
+            }
+          ],
+          "mediaState": "OFFSITE",
+          "publishEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-a-copy-1",
+              "schemaName": "cas-publish-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "e75a9f844e9c12373f91cc6149821e759629f75012c0d7bca21a70402d8d6fb5"
+            }
+          ],
+          "replicaDomainId": "offsite-a",
+          "staleMarker": "NONE",
+          "verificationEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
+              "schemaName": "cas-verification-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
+            }
+          ]
+        },
+        {
+          "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "copyId": "copy-2",
+          "copyState": "AVAILABLE_COPY",
+          "custodyBindingRefs": [],
+          "independenceEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-a-copy-2",
+              "schemaName": "cas-independence-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "0275f247de60d478f4dbf94b6730657689df4aee03a6e9c34d9320c101568b06"
+            }
+          ],
+          "lagSequenceGap": {
+            "present": false
+          },
+          "lastVerifiedAtUtcMicros": "1900",
+          "mediaEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-media-evidence.v1:media-offsite-a-copy-2",
+              "schemaName": "cas-media-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "eb46bc5f59cd3dad34e9ff896f405cec1fcfc838ac1eea3796ef946de5ac8aa6"
+            }
+          ],
+          "mediaState": "OFFSITE",
+          "publishEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-a-copy-2",
+              "schemaName": "cas-publish-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "b0a925fdd2bfe01ae0477fa43bded3290c465d33daf31456b4d772d07a8d9ad9"
+            }
+          ],
+          "replicaDomainId": "offsite-a",
+          "staleMarker": "NONE",
+          "verificationEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-2",
+              "schemaName": "cas-verification-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "2f7580a8f004ed418d2b464acda8107e5fd701c673facd3cf7f892027b7b48a8"
+            }
+          ]
+        },
+        {
+          "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "copyId": "copy-1",
+          "copyState": "AVAILABLE_COPY",
+          "custodyBindingRefs": [],
+          "independenceEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-b-copy-1",
+              "schemaName": "cas-independence-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "2a41f3129a9eb3b90c4c28c3692c0dedf078e9105b78481161c4170547ddc33f"
+            }
+          ],
+          "lagSequenceGap": {
+            "present": false
+          },
+          "lastVerifiedAtUtcMicros": "1900",
+          "mediaEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-media-evidence.v1:media-offsite-b-copy-1",
+              "schemaName": "cas-media-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "6efc9ca75423018a867c9f26d6db6027b6bbea53bb65d0e8e2c6aa7fff934820"
+            }
+          ],
+          "mediaState": "OFFSITE",
+          "publishEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-b-copy-1",
+              "schemaName": "cas-publish-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "8c259f4a4b404a12e957946728bb4d11f37f9f7c57202e4b358c94a748a3e2eb"
+            }
+          ],
+          "replicaDomainId": "offsite-b",
+          "staleMarker": "NONE",
+          "verificationEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-b-copy-1",
+              "schemaName": "cas-verification-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "1f56f3592aa7f70339cccf8adee998bcf3d388b3ba40e5a3e269cfbed61a7c42"
+            }
+          ]
+        }
+      ],
+      "dataClass": "synthetic",
+      "dependencyCriticality": "FIXTURE_DIAGNOSTIC_ONLY",
+      "dependencyStatusRef": {
+        "objectRef": "fixture:dependency-status.v1:dep-status-001",
+        "schemaName": "dependency-status.v1",
+        "schemaVersion": "1",
+        "sha256": "e2772b3e8c0cdf80761f5888de3dac4033059d8ca13552058bd7ce2bab630252"
+      },
+      "environment": "fixture",
+      "evaluatedAtUtcMicros": "2000",
+      "evidenceRefs": [
+        {
+          "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
+          "schemaName": "cas-verification-evidence.v1",
+          "schemaVersion": "1",
+          "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
+        }
+      ],
+      "familyId": "F-TRC",
+      "quorumOwnerDecisionRef": {
+        "present": false
+      },
+      "requiredQuorum": "2",
+      "schema": "artifact-cas-replication-evidence.v1",
+      "trustInputAvailable": "YES"
+    },
+    "8c259f4a4b404a12e957946728bb4d11f37f9f7c57202e4b358c94a748a3e2eb": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "publish-offsite-b-copy-1",
+      "schemaVersion": "cas-publish-proof.v1",
+      "status": "PASS"
+    },
+    "a9e08691995e660bf359d3013d90dbff1dcf842fe4067e436a81878d76bd2c27": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "media-offsite-a-copy-1",
+      "schemaVersion": "cas-media-evidence.v1",
+      "status": "PASS"
+    },
+    "b0a925fdd2bfe01ae0477fa43bded3290c465d33daf31456b4d772d07a8d9ad9": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "publish-offsite-a-copy-2",
+      "schemaVersion": "cas-publish-proof.v1",
+      "status": "PASS"
+    },
+    "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "verification-offsite-a-copy-1",
+      "schemaVersion": "cas-verification-evidence.v1",
+      "status": "PASS"
+    },
+    "d58b941a2879a607ab99986358f53d9126a4766c1e25ece123d62e3aa1f56b7b": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "trust-ind-offsite-a-copy-1",
+      "schemaVersion": "trust-independence-proof.v1",
+      "status": "PASS"
+    },
+    "d6c25704217e88ea9747f0cc17a0bc45fb1ff128677c5a61050e322aaec46d71": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "trust-ind-offsite-a-copy-2",
+      "schemaVersion": "trust-independence-proof.v1",
+      "status": "PASS"
+    },
+    "e2772b3e8c0cdf80761f5888de3dac4033059d8ca13552058bd7ce2bab630252": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "dep-status-001",
+      "schemaVersion": "dependency-status.v1",
+      "status": "PASS"
+    },
+    "e75a9f844e9c12373f91cc6149821e759629f75012c0d7bca21a70402d8d6fb5": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "publish-offsite-a-copy-1",
+      "schemaVersion": "cas-publish-proof.v1",
+      "status": "PASS"
+    },
+    "eb46bc5f59cd3dad34e9ff896f405cec1fcfc838ac1eea3796ef946de5ac8aa6": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "media-offsite-a-copy-2",
+      "schemaVersion": "cas-media-evidence.v1",
+      "status": "PASS"
+    }
+  },
   "expectedVerdict": "XCSEAM2_REPLICATION_BINDING_VALID",
   "fixtureId": "XCSEAM2-REP-POS-001",
   "maxVerificationAgeMicros": "1000",
-  "scalarDedupeNote": "3 positive copies over 2 distinct replicaDomainId => scalar 2 domain-dedupe, never 3",
-  "schema": "kasir-sendiri.trust-cas-replication-binding-fixture.v2",
-  "trustReportQuorumEntry": {
-    "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "availabilityBoundary": "availability-valid",
-    "copies": [
-      {
-        "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "copyId": "copy-1",
-        "copyState": "AVAILABLE",
-        "independenceClass": "offsite",
-        "independenceProofRef": {
-          "byteSize": 5,
-          "contentId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "kind": "independence-proof",
-          "schemaRef": null
-        },
-        "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "repairState": "not-required",
-        "replicaDomain": "offsite-a",
-        "verification": {
-          "byteCount": 17,
-          "method": "full-hash",
-          "methodVersion": "1",
-          "nativeEvidenceRefs": [],
-          "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "result": "pass",
-          "verifiedAtUtcMicros": 1900
-        }
+  "resolutionScopeNote": "typed refs in binding validation scope resolve byte-exact in evidenceBundle; report-internal trust-domain refs validated by trust-domain report validation out of scope",
+  "schema": "kasir-sendiri.trust-cas-replication-binding-fixture.v3",
+  "trustVerificationReport": {
+    "branchSequence": 1,
+    "catalogChainHead": {
+      "branchSequence": 1,
+      "checkpointCustodyProofRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "checkpoint-custody-proof",
+        "schemaRef": null
       },
+      "environment": "fixture",
+      "externalChainHeadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "externalThroughSequence": 1,
+      "externalTipObjectDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "incarnationId": "inc-1",
+      "installationId": "inst-a",
+      "ledgerId": "catalog-ledger",
+      "ledgerKind": "catalog",
+      "observedAtUtcMicros": 1500,
+      "presentedChainHeadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "presentedThroughSequence": 1,
+      "presentedTipObjectDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "sourceClass": "independent-read",
+      "sourceRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    },
+    "checks": [
       {
-        "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "copyId": "copy-2",
-        "copyState": "AVAILABLE",
-        "independenceClass": "offsite",
-        "independenceProofRef": {
-          "byteSize": 5,
-          "contentId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "kind": "independence-proof",
-          "schemaRef": null
-        },
-        "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "repairState": "not-required",
-        "replicaDomain": "offsite-a",
-        "verification": {
-          "byteCount": 17,
-          "method": "full-hash",
-          "methodVersion": "1",
-          "nativeEvidenceRefs": [],
-          "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "result": "pass",
-          "verifiedAtUtcMicros": 1900
-        }
-      },
-      {
-        "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "copyId": "copy-1",
-        "copyState": "AVAILABLE",
-        "independenceClass": "offsite",
-        "independenceProofRef": {
-          "byteSize": 5,
-          "contentId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "kind": "independence-proof",
-          "schemaRef": null
-        },
-        "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "repairState": "not-required",
-        "replicaDomain": "offsite-b",
-        "verification": {
-          "byteCount": 17,
-          "method": "full-hash",
-          "methodVersion": "1",
-          "nativeEvidenceRefs": [],
-          "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "result": "pass",
-          "verifiedAtUtcMicros": 1900
-        }
+        "applicabilityProof": null,
+        "checkId": "replication-quorum-check",
+        "evidenceRef": null,
+        "failureCode": null,
+        "result": "pass",
+        "severity": "blocking"
       }
     ],
-    "degradedSinceUtcMicros": null,
-    "evaluatedAtUtcMicros": 2100,
-    "maxVerificationAgeMicros": 1000,
-    "policyRef": {
-      "byteSize": 5,
-      "contentId": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-      "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    "completedAtUtcMicros": 2100,
+    "custodyCatalogRef": {
+      "catalogDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "catalogRef": {
+        "byteSize": 3361,
+        "contentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "catalogSequence": 1
     },
-    "quorumState": "AVAILABLE",
-    "repairRequiredByUtcMicros": null,
-    "requiredIndependentCopies": 2,
-    "restoreWindowMinutes": null,
-    "verifiedIndependentCopyCount": 2,
-    "writeOutcomeProofRef": {
-      "byteSize": 5,
-      "contentId": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-      "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-      "kind": "write-outcome",
-      "schemaRef": null
+    "custodyChainHeads": [],
+    "environment": "fixture",
+    "failureReasons": [],
+    "historicalPrefixProofs": [],
+    "incarnationId": "inc-1",
+    "installationId": "inst-a",
+    "lineage": {
+      "branchLineageProofRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "branch-lineage-proof",
+        "schemaRef": null
+      },
+      "branchSequence": 1,
+      "databaseInstanceId": "db-1",
+      "incarnationId": "inc-1",
+      "parentChainHeadDigest": null,
+      "snapshotId": "snap-1",
+      "upstreamSnapshotRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
     },
-    "writeQuorum": 2
+    "negativeDrillRefs": [],
+    "outcome": "pass",
+    "replicationQuorums": [
+      {
+        "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "availabilityBoundary": "availability-valid",
+        "copies": [
+          {
+            "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "copyId": "copy-1",
+            "copyState": "AVAILABLE",
+            "independenceClass": "offsite",
+            "independenceProofRef": {
+              "byteSize": 197,
+              "contentId": "sha256:d58b941a2879a607ab99986358f53d9126a4766c1e25ece123d62e3aa1f56b7b",
+              "digest": "d58b941a2879a607ab99986358f53d9126a4766c1e25ece123d62e3aa1f56b7b",
+              "kind": "independence-proof",
+              "schemaRef": "trust-independence-proof.v1"
+            },
+            "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "repairState": "not-required",
+            "replicaDomain": "offsite-a",
+            "verification": {
+              "byteCount": 17,
+              "method": "full-hash",
+              "methodVersion": "1",
+              "nativeEvidenceRefs": [],
+              "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "result": "pass",
+              "verifiedAtUtcMicros": 1900
+            }
+          },
+          {
+            "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "copyId": "copy-2",
+            "copyState": "AVAILABLE",
+            "independenceClass": "offsite",
+            "independenceProofRef": {
+              "byteSize": 197,
+              "contentId": "sha256:d6c25704217e88ea9747f0cc17a0bc45fb1ff128677c5a61050e322aaec46d71",
+              "digest": "d6c25704217e88ea9747f0cc17a0bc45fb1ff128677c5a61050e322aaec46d71",
+              "kind": "independence-proof",
+              "schemaRef": "trust-independence-proof.v1"
+            },
+            "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "repairState": "not-required",
+            "replicaDomain": "offsite-a",
+            "verification": {
+              "byteCount": 17,
+              "method": "full-hash",
+              "methodVersion": "1",
+              "nativeEvidenceRefs": [],
+              "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "result": "pass",
+              "verifiedAtUtcMicros": 1900
+            }
+          },
+          {
+            "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "copyId": "copy-1",
+            "copyState": "AVAILABLE",
+            "independenceClass": "offsite",
+            "independenceProofRef": {
+              "byteSize": 197,
+              "contentId": "sha256:7d355e78dbb3b19a102cce39a063dcdad17b2994fadaf3c5b81a8d665a3d1087",
+              "digest": "7d355e78dbb3b19a102cce39a063dcdad17b2994fadaf3c5b81a8d665a3d1087",
+              "kind": "independence-proof",
+              "schemaRef": "trust-independence-proof.v1"
+            },
+            "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "repairState": "not-required",
+            "replicaDomain": "offsite-b",
+            "verification": {
+              "byteCount": 17,
+              "method": "full-hash",
+              "methodVersion": "1",
+              "nativeEvidenceRefs": [],
+              "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "result": "pass",
+              "verifiedAtUtcMicros": 1900
+            }
+          }
+        ],
+        "degradedSinceUtcMicros": null,
+        "evaluatedAtUtcMicros": 2100,
+        "maxVerificationAgeMicros": 1000,
+        "policyRef": {
+          "byteSize": 175,
+          "contentId": "sha256:01a3e08961364788fbc1b213558acb33a145037f541e14ea2fa00d84220fe394",
+          "digest": "01a3e08961364788fbc1b213558acb33a145037f541e14ea2fa00d84220fe394"
+        },
+        "quorumState": "AVAILABLE",
+        "repairRequiredByUtcMicros": null,
+        "requiredIndependentCopies": 2,
+        "restoreWindowMinutes": null,
+        "verifiedIndependentCopyCount": 2,
+        "writeOutcomeProofRef": {
+          "byteSize": 195,
+          "contentId": "sha256:42b405d9d434b4144df067de67f2fe3880534af8f812dc5b200a767a80e0dcc4",
+          "digest": "42b405d9d434b4144df067de67f2fe3880534af8f812dc5b200a767a80e0dcc4",
+          "kind": "write-outcome",
+          "schemaRef": "replication-write-outcome-proof.v1"
+        },
+        "writeQuorum": 2
+      }
+    ],
+    "reportDigest": "543dbf2f84eb32d480fb11df0b1e3c02b3881140f4705564984e08c55de7f70a",
+    "reportId": "XCSEAM2-REP-REPORT-001",
+    "scanAttestationRefs": [],
+    "schemaVersion": "kasir-sendiri.signing-trust-verification-report.v2",
+    "secretScan": {
+      "canaryNegativeDrillRef": null,
+      "coverageClosureDigest": null,
+      "negativeControlRef": null,
+      "positiveControlRef": null,
+      "result": "pass",
+      "ruleSetRef": null,
+      "scannedAtUtcMicros": null,
+      "scannedRefs": [],
+      "scanner": null,
+      "scannerImplementationRef": null,
+      "scannerVersion": null
+    },
+    "signature": {
+      "algorithm": "Ed25519",
+      "canonicalPayloadHash": "543dbf2f84eb32d480fb11df0b1e3c02b3881140f4705564984e08c55de7f70a",
+      "domainLabel": "kasir-sendiri-evidence",
+      "keyEpochId": "epoch-1",
+      "protectedMetadataDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "publicKeyFingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+      "signatureBase64": "AA==",
+      "signedAtUtcMicros": 2100,
+      "signerIdentityAssertionDigest": null,
+      "signerLabel": "signer-a",
+      "signingTranscriptRef": null,
+      "trustedFingerprint": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    "startedAtUtcMicros": 2000,
+    "subject": {
+      "artifact": {
+        "branchSequence": 1,
+        "byteSize": 3361,
+        "contentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "contentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "environment": "fixture",
+        "family": "F-TRC",
+        "incarnationId": "inc-1",
+        "installationId": "inst-a",
+        "kind": "signing-key-custody-catalog",
+        "role": "custody-catalog"
+      },
+      "kind": "artifact"
+    },
+    "transcriptChainHead": {
+      "branchSequence": 1,
+      "checkpointCustodyProofRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "checkpoint-custody-proof",
+        "schemaRef": null
+      },
+      "environment": "fixture",
+      "externalChainHeadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "externalThroughSequence": 1,
+      "externalTipObjectDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "incarnationId": "inc-1",
+      "installationId": "inst-a",
+      "ledgerId": "transcript-ledger",
+      "ledgerKind": "transcript",
+      "observedAtUtcMicros": 1500,
+      "presentedChainHeadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "presentedThroughSequence": 1,
+      "presentedTipObjectDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "sourceClass": "independent-read",
+      "sourceRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    },
+    "trustBundleDigest": null,
+    "trustedFingerprintSource": {
+      "fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+      "sourceClass": "owner-captured"
+    },
+    "verificationMode": "full",
+    "verifier": {
+      "actorLabel": "verifier-a",
+      "hostClass": "offline-hardened",
+      "implementationLabel": "fixture-verifier",
+      "implementationVersion": "1",
+      "independenceClass": "separate-operator"
+    }
   }
 }
 ```
@@ -1176,10 +1638,10 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
     "bindingId": "XCSEAM2-REP-POS-002-BINDING",
     "branchSequence": "1",
     "casReplicationEvidenceRef": {
-      "objectRef": "fixture:artifact-cas-replication-evidence.v1:77777777",
+      "objectRef": "fixture:cas-evidence-pos002",
       "schemaName": "artifact-cas-replication-evidence.v1",
       "schemaVersion": "1",
-      "sha256": "7777777777777777777777777777777777777777777777777777777777777777"
+      "sha256": "c0bf9481fe770c4843124d0ad094c32cee88f12bb56f2944e726582baa50f2e8"
     },
     "casReplicationSummary": {
       "anchorAvailable": "YES",
@@ -1237,7 +1699,7 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
           "present": true,
           "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         },
-        "casCopyState": "UNVERIFIED",
+        "casCopyState": "VERIFIED",
         "casPositiveCounted": "NO",
         "casPresence": "PRESENT",
         "copyId": "copy-1",
@@ -1267,9 +1729,9 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
       "writeQuorum": "2"
     },
     "trustVerificationReportRef": {
-      "byteSize": "20193",
-      "contentId": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      "byteSize": "8053",
+      "contentId": "sha256:418adde206488eeebbdbd6770acf18c889f3d66710a2ea92c8b42f66264b0909",
+      "digest": "418adde206488eeebbdbd6770acf18c889f3d66710a2ea92c8b42f66264b0909"
     }
   },
   "casEvidence": {
@@ -1286,7 +1748,7 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
     "compositeBlockers": [
       "NO_VERIFIED_COPY"
     ],
-    "copiesVerified": "0",
+    "copiesVerified": "1",
     "copyStates": [
       {
         "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -1295,10 +1757,10 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
         "custodyBindingRefs": [],
         "independenceEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-independence-proof.v1:cccccccc",
+            "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-a-copy-1",
             "schemaName": "cas-independence-proof.v1",
             "schemaVersion": "1",
-            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            "sha256": "7f0da9d007c159b58e2ad3a68161dc338a884e0e106b373cc230ca50cecc8fa9"
           }
         ],
         "lagSequenceGap": {
@@ -1307,29 +1769,29 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
         "lastVerifiedAtUtcMicros": "1900",
         "mediaEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-media-evidence.v1:eeeeeeee",
+            "objectRef": "fixture:cas-media-evidence.v1:media-offsite-a-copy-1",
             "schemaName": "cas-media-evidence.v1",
             "schemaVersion": "1",
-            "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            "sha256": "a9e08691995e660bf359d3013d90dbff1dcf842fe4067e436a81878d76bd2c27"
           }
         ],
         "mediaState": "OFFSITE",
         "publishEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-publish-proof.v1:dddddddd",
+            "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-a-copy-1",
             "schemaName": "cas-publish-proof.v1",
             "schemaVersion": "1",
-            "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            "sha256": "e75a9f844e9c12373f91cc6149821e759629f75012c0d7bca21a70402d8d6fb5"
           }
         ],
         "replicaDomainId": "offsite-a",
         "staleMarker": "NONE",
         "verificationEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-verification-evidence.v1:bbbbbbbb",
+            "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
             "schemaName": "cas-verification-evidence.v1",
             "schemaVersion": "1",
-            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
           }
         ]
       },
@@ -1340,10 +1802,10 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
         "custodyBindingRefs": [],
         "independenceEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-independence-proof.v1:cccccccc",
+            "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-a-copy-1",
             "schemaName": "cas-independence-proof.v1",
             "schemaVersion": "1",
-            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            "sha256": "7f0da9d007c159b58e2ad3a68161dc338a884e0e106b373cc230ca50cecc8fa9"
           }
         ],
         "lagSequenceGap": {
@@ -1352,66 +1814,94 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
         "lastVerifiedAtUtcMicros": "1900",
         "mediaEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-media-evidence.v1:eeeeeeee",
+            "objectRef": "fixture:cas-media-evidence.v1:media-offsite-a-copy-1",
             "schemaName": "cas-media-evidence.v1",
             "schemaVersion": "1",
-            "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            "sha256": "a9e08691995e660bf359d3013d90dbff1dcf842fe4067e436a81878d76bd2c27"
           }
         ],
         "mediaState": "OFFSITE",
         "publishEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-publish-proof.v1:dddddddd",
+            "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-a-copy-1",
             "schemaName": "cas-publish-proof.v1",
             "schemaVersion": "1",
-            "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            "sha256": "e75a9f844e9c12373f91cc6149821e759629f75012c0d7bca21a70402d8d6fb5"
           }
         ],
         "replicaDomainId": "offsite-b",
         "staleMarker": "NONE",
         "verificationEvidenceRefs": [
           {
-            "objectRef": "fixture:cas-verification-evidence.v1:bbbbbbbb",
+            "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
             "schemaName": "cas-verification-evidence.v1",
             "schemaVersion": "1",
-            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
           }
         ]
       },
       {
         "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "copyId": "copy-1",
-        "copyState": "UNVERIFIED",
+        "copyState": "VERIFIED",
         "custodyBindingRefs": [],
-        "independenceEvidenceRefs": [],
+        "independenceEvidenceRefs": [
+          {
+            "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-c-copy-1",
+            "schemaName": "cas-independence-proof.v1",
+            "schemaVersion": "1",
+            "sha256": "0d7696b4b84cec243f89ae556439eb2ccb21c0cb0cc9c150e64014b9784ec598"
+          }
+        ],
         "lagSequenceGap": {
           "present": false
         },
         "lastVerifiedAtUtcMicros": "1900",
-        "mediaEvidenceRefs": [],
+        "mediaEvidenceRefs": [
+          {
+            "objectRef": "fixture:cas-media-evidence.v1:media-offsite-c-copy-1",
+            "schemaName": "cas-media-evidence.v1",
+            "schemaVersion": "1",
+            "sha256": "3c1601bde56ff3692c27eee5ce743e6246c345fcd18e59f03bebd3a7f6bbc9de"
+          }
+        ],
         "mediaState": "OFFSITE",
-        "publishEvidenceRefs": [],
+        "publishEvidenceRefs": [
+          {
+            "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-c-copy-1",
+            "schemaName": "cas-publish-proof.v1",
+            "schemaVersion": "1",
+            "sha256": "d00e14b1d8afe398395033099d3932a6a964083fe5adc7f306cfb2d5ad0e7d8a"
+          }
+        ],
         "replicaDomainId": "offsite-c",
         "staleMarker": "NONE",
-        "verificationEvidenceRefs": []
+        "verificationEvidenceRefs": [
+          {
+            "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-c-copy-1",
+            "schemaName": "cas-verification-evidence.v1",
+            "schemaVersion": "1",
+            "sha256": "f3e5f56d42761d1fbe4073a9c01c60959a8b3f9129e846550feb210d62243c7b"
+          }
+        ]
       }
     ],
     "dataClass": "synthetic",
     "dependencyCriticality": "FIXTURE_DIAGNOSTIC_ONLY",
     "dependencyStatusRef": {
-      "objectRef": "fixture:dependency-status.v1:99999999",
+      "objectRef": "fixture:dependency-status.v1:dep-status-001",
       "schemaName": "dependency-status.v1",
       "schemaVersion": "1",
-      "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+      "sha256": "e2772b3e8c0cdf80761f5888de3dac4033059d8ca13552058bd7ce2bab630252"
     },
     "environment": "fixture",
     "evaluatedAtUtcMicros": "2000",
     "evidenceRefs": [
       {
-        "objectRef": "fixture:cas-verification-evidence.v1:bbbbbbbb",
+        "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
         "schemaName": "cas-verification-evidence.v1",
         "schemaVersion": "1",
-        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
       }
     ],
     "familyId": "F-TRC",
@@ -1422,146 +1912,800 @@ Machine-byte golden vectors exact. Setiap fixture adalah canonical JSON object `
     "schema": "artifact-cas-replication-evidence.v1",
     "trustInputAvailable": "YES"
   },
+  "evidenceBundle": {
+    "01a3e08961364788fbc1b213558acb33a145037f541e14ea2fa00d84220fe394": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "policy-001",
+      "schemaVersion": "replication-policy.v1",
+      "status": "PASS"
+    },
+    "0275f247de60d478f4dbf94b6730657689df4aee03a6e9c34d9320c101568b06": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "independence-offsite-a-copy-2",
+      "schemaVersion": "cas-independence-proof.v1",
+      "status": "PASS"
+    },
+    "0d7696b4b84cec243f89ae556439eb2ccb21c0cb0cc9c150e64014b9784ec598": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "independence-offsite-c-copy-1",
+      "schemaVersion": "cas-independence-proof.v1",
+      "status": "PASS"
+    },
+    "1f56f3592aa7f70339cccf8adee998bcf3d388b3ba40e5a3e269cfbed61a7c42": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "verification-offsite-b-copy-1",
+      "schemaVersion": "cas-verification-evidence.v1",
+      "status": "PASS"
+    },
+    "2a41f3129a9eb3b90c4c28c3692c0dedf078e9105b78481161c4170547ddc33f": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "independence-offsite-b-copy-1",
+      "schemaVersion": "cas-independence-proof.v1",
+      "status": "PASS"
+    },
+    "2f7580a8f004ed418d2b464acda8107e5fd701c673facd3cf7f892027b7b48a8": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "verification-offsite-a-copy-2",
+      "schemaVersion": "cas-verification-evidence.v1",
+      "status": "PASS"
+    },
+    "3c1601bde56ff3692c27eee5ce743e6246c345fcd18e59f03bebd3a7f6bbc9de": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "media-offsite-c-copy-1",
+      "schemaVersion": "cas-media-evidence.v1",
+      "status": "PASS"
+    },
+    "4285f26fa9274b7213b7bbb50514ed78b1b889f0cf934226c13003ef46910860": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "trust-ind-offsite-c-copy-1",
+      "schemaVersion": "trust-independence-proof.v1",
+      "status": "PASS"
+    },
+    "42b405d9d434b4144df067de67f2fe3880534af8f812dc5b200a767a80e0dcc4": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "write-outcome-001",
+      "schemaVersion": "replication-write-outcome-proof.v1",
+      "status": "PASS"
+    },
+    "6efc9ca75423018a867c9f26d6db6027b6bbea53bb65d0e8e2c6aa7fff934820": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "media-offsite-b-copy-1",
+      "schemaVersion": "cas-media-evidence.v1",
+      "status": "PASS"
+    },
+    "7d355e78dbb3b19a102cce39a063dcdad17b2994fadaf3c5b81a8d665a3d1087": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "trust-ind-offsite-b-copy-1",
+      "schemaVersion": "trust-independence-proof.v1",
+      "status": "PASS"
+    },
+    "7f0da9d007c159b58e2ad3a68161dc338a884e0e106b373cc230ca50cecc8fa9": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "independence-offsite-a-copy-1",
+      "schemaVersion": "cas-independence-proof.v1",
+      "status": "PASS"
+    },
+    "8829964635d89ee896571dabc6f980a8a2abf0b58c625dc6118bfcdf6e53d999": {
+      "anchorAvailable": "YES",
+      "artifactCriticality": "FIXTURE_DIAGNOSTIC",
+      "artifactPurpose": "contract-fixture",
+      "artifactRef": {
+        "artifactSchema": "kasir-sendiri.signing-key-custody-catalog",
+        "contentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schemaVersion": "xg25-catalog-v1"
+      },
+      "availabilityUnitState": "AVAILABLE",
+      "bytesAvailable": "2",
+      "compositeBlockers": [],
+      "copiesVerified": "3",
+      "copyStates": [
+        {
+          "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "copyId": "copy-1",
+          "copyState": "AVAILABLE_COPY",
+          "custodyBindingRefs": [],
+          "independenceEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-a-copy-1",
+              "schemaName": "cas-independence-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "7f0da9d007c159b58e2ad3a68161dc338a884e0e106b373cc230ca50cecc8fa9"
+            }
+          ],
+          "lagSequenceGap": {
+            "present": false
+          },
+          "lastVerifiedAtUtcMicros": "1900",
+          "mediaEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-media-evidence.v1:media-offsite-a-copy-1",
+              "schemaName": "cas-media-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "a9e08691995e660bf359d3013d90dbff1dcf842fe4067e436a81878d76bd2c27"
+            }
+          ],
+          "mediaState": "OFFSITE",
+          "publishEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-a-copy-1",
+              "schemaName": "cas-publish-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "e75a9f844e9c12373f91cc6149821e759629f75012c0d7bca21a70402d8d6fb5"
+            }
+          ],
+          "replicaDomainId": "offsite-a",
+          "staleMarker": "NONE",
+          "verificationEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
+              "schemaName": "cas-verification-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
+            }
+          ]
+        },
+        {
+          "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "copyId": "copy-2",
+          "copyState": "AVAILABLE_COPY",
+          "custodyBindingRefs": [],
+          "independenceEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-a-copy-2",
+              "schemaName": "cas-independence-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "0275f247de60d478f4dbf94b6730657689df4aee03a6e9c34d9320c101568b06"
+            }
+          ],
+          "lagSequenceGap": {
+            "present": false
+          },
+          "lastVerifiedAtUtcMicros": "1900",
+          "mediaEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-media-evidence.v1:media-offsite-a-copy-2",
+              "schemaName": "cas-media-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "eb46bc5f59cd3dad34e9ff896f405cec1fcfc838ac1eea3796ef946de5ac8aa6"
+            }
+          ],
+          "mediaState": "OFFSITE",
+          "publishEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-a-copy-2",
+              "schemaName": "cas-publish-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "b0a925fdd2bfe01ae0477fa43bded3290c465d33daf31456b4d772d07a8d9ad9"
+            }
+          ],
+          "replicaDomainId": "offsite-a",
+          "staleMarker": "NONE",
+          "verificationEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-2",
+              "schemaName": "cas-verification-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "2f7580a8f004ed418d2b464acda8107e5fd701c673facd3cf7f892027b7b48a8"
+            }
+          ]
+        },
+        {
+          "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "copyId": "copy-1",
+          "copyState": "AVAILABLE_COPY",
+          "custodyBindingRefs": [],
+          "independenceEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-b-copy-1",
+              "schemaName": "cas-independence-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "2a41f3129a9eb3b90c4c28c3692c0dedf078e9105b78481161c4170547ddc33f"
+            }
+          ],
+          "lagSequenceGap": {
+            "present": false
+          },
+          "lastVerifiedAtUtcMicros": "1900",
+          "mediaEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-media-evidence.v1:media-offsite-b-copy-1",
+              "schemaName": "cas-media-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "6efc9ca75423018a867c9f26d6db6027b6bbea53bb65d0e8e2c6aa7fff934820"
+            }
+          ],
+          "mediaState": "OFFSITE",
+          "publishEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-b-copy-1",
+              "schemaName": "cas-publish-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "8c259f4a4b404a12e957946728bb4d11f37f9f7c57202e4b358c94a748a3e2eb"
+            }
+          ],
+          "replicaDomainId": "offsite-b",
+          "staleMarker": "NONE",
+          "verificationEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-b-copy-1",
+              "schemaName": "cas-verification-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "1f56f3592aa7f70339cccf8adee998bcf3d388b3ba40e5a3e269cfbed61a7c42"
+            }
+          ]
+        }
+      ],
+      "dataClass": "synthetic",
+      "dependencyCriticality": "FIXTURE_DIAGNOSTIC_ONLY",
+      "dependencyStatusRef": {
+        "objectRef": "fixture:dependency-status.v1:dep-status-001",
+        "schemaName": "dependency-status.v1",
+        "schemaVersion": "1",
+        "sha256": "e2772b3e8c0cdf80761f5888de3dac4033059d8ca13552058bd7ce2bab630252"
+      },
+      "environment": "fixture",
+      "evaluatedAtUtcMicros": "2000",
+      "evidenceRefs": [
+        {
+          "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
+          "schemaName": "cas-verification-evidence.v1",
+          "schemaVersion": "1",
+          "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
+        }
+      ],
+      "familyId": "F-TRC",
+      "quorumOwnerDecisionRef": {
+        "present": false
+      },
+      "requiredQuorum": "2",
+      "schema": "artifact-cas-replication-evidence.v1",
+      "trustInputAvailable": "YES"
+    },
+    "8c259f4a4b404a12e957946728bb4d11f37f9f7c57202e4b358c94a748a3e2eb": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "publish-offsite-b-copy-1",
+      "schemaVersion": "cas-publish-proof.v1",
+      "status": "PASS"
+    },
+    "a9e08691995e660bf359d3013d90dbff1dcf842fe4067e436a81878d76bd2c27": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "media-offsite-a-copy-1",
+      "schemaVersion": "cas-media-evidence.v1",
+      "status": "PASS"
+    },
+    "b0a925fdd2bfe01ae0477fa43bded3290c465d33daf31456b4d772d07a8d9ad9": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "publish-offsite-a-copy-2",
+      "schemaVersion": "cas-publish-proof.v1",
+      "status": "PASS"
+    },
+    "c0bf9481fe770c4843124d0ad094c32cee88f12bb56f2944e726582baa50f2e8": {
+      "anchorAvailable": "YES",
+      "artifactCriticality": "FIXTURE_DIAGNOSTIC",
+      "artifactPurpose": "contract-fixture",
+      "artifactRef": {
+        "artifactSchema": "kasir-sendiri.signing-key-custody-catalog",
+        "contentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "schemaVersion": "xg25-catalog-v1"
+      },
+      "availabilityUnitState": "UNAVAILABLE",
+      "bytesAvailable": "0",
+      "compositeBlockers": [
+        "NO_VERIFIED_COPY"
+      ],
+      "copiesVerified": "1",
+      "copyStates": [
+        {
+          "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "copyId": "copy-1",
+          "copyState": "VERIFYING",
+          "custodyBindingRefs": [],
+          "independenceEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-a-copy-1",
+              "schemaName": "cas-independence-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "7f0da9d007c159b58e2ad3a68161dc338a884e0e106b373cc230ca50cecc8fa9"
+            }
+          ],
+          "lagSequenceGap": {
+            "present": false
+          },
+          "lastVerifiedAtUtcMicros": "1900",
+          "mediaEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-media-evidence.v1:media-offsite-a-copy-1",
+              "schemaName": "cas-media-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "a9e08691995e660bf359d3013d90dbff1dcf842fe4067e436a81878d76bd2c27"
+            }
+          ],
+          "mediaState": "OFFSITE",
+          "publishEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-a-copy-1",
+              "schemaName": "cas-publish-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "e75a9f844e9c12373f91cc6149821e759629f75012c0d7bca21a70402d8d6fb5"
+            }
+          ],
+          "replicaDomainId": "offsite-a",
+          "staleMarker": "NONE",
+          "verificationEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
+              "schemaName": "cas-verification-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
+            }
+          ]
+        },
+        {
+          "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "copyId": "copy-1",
+          "copyState": "UNAVAILABLE_COPY",
+          "custodyBindingRefs": [],
+          "independenceEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-a-copy-1",
+              "schemaName": "cas-independence-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "7f0da9d007c159b58e2ad3a68161dc338a884e0e106b373cc230ca50cecc8fa9"
+            }
+          ],
+          "lagSequenceGap": {
+            "present": false
+          },
+          "lastVerifiedAtUtcMicros": "1900",
+          "mediaEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-media-evidence.v1:media-offsite-a-copy-1",
+              "schemaName": "cas-media-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "a9e08691995e660bf359d3013d90dbff1dcf842fe4067e436a81878d76bd2c27"
+            }
+          ],
+          "mediaState": "OFFSITE",
+          "publishEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-a-copy-1",
+              "schemaName": "cas-publish-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "e75a9f844e9c12373f91cc6149821e759629f75012c0d7bca21a70402d8d6fb5"
+            }
+          ],
+          "replicaDomainId": "offsite-b",
+          "staleMarker": "NONE",
+          "verificationEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
+              "schemaName": "cas-verification-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
+            }
+          ]
+        },
+        {
+          "contentSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "copyId": "copy-1",
+          "copyState": "VERIFIED",
+          "custodyBindingRefs": [],
+          "independenceEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-independence-proof.v1:independence-offsite-c-copy-1",
+              "schemaName": "cas-independence-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "0d7696b4b84cec243f89ae556439eb2ccb21c0cb0cc9c150e64014b9784ec598"
+            }
+          ],
+          "lagSequenceGap": {
+            "present": false
+          },
+          "lastVerifiedAtUtcMicros": "1900",
+          "mediaEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-media-evidence.v1:media-offsite-c-copy-1",
+              "schemaName": "cas-media-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "3c1601bde56ff3692c27eee5ce743e6246c345fcd18e59f03bebd3a7f6bbc9de"
+            }
+          ],
+          "mediaState": "OFFSITE",
+          "publishEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-publish-proof.v1:publish-offsite-c-copy-1",
+              "schemaName": "cas-publish-proof.v1",
+              "schemaVersion": "1",
+              "sha256": "d00e14b1d8afe398395033099d3932a6a964083fe5adc7f306cfb2d5ad0e7d8a"
+            }
+          ],
+          "replicaDomainId": "offsite-c",
+          "staleMarker": "NONE",
+          "verificationEvidenceRefs": [
+            {
+              "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-c-copy-1",
+              "schemaName": "cas-verification-evidence.v1",
+              "schemaVersion": "1",
+              "sha256": "f3e5f56d42761d1fbe4073a9c01c60959a8b3f9129e846550feb210d62243c7b"
+            }
+          ]
+        }
+      ],
+      "dataClass": "synthetic",
+      "dependencyCriticality": "FIXTURE_DIAGNOSTIC_ONLY",
+      "dependencyStatusRef": {
+        "objectRef": "fixture:dependency-status.v1:dep-status-001",
+        "schemaName": "dependency-status.v1",
+        "schemaVersion": "1",
+        "sha256": "e2772b3e8c0cdf80761f5888de3dac4033059d8ca13552058bd7ce2bab630252"
+      },
+      "environment": "fixture",
+      "evaluatedAtUtcMicros": "2000",
+      "evidenceRefs": [
+        {
+          "objectRef": "fixture:cas-verification-evidence.v1:verification-offsite-a-copy-1",
+          "schemaName": "cas-verification-evidence.v1",
+          "schemaVersion": "1",
+          "sha256": "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643"
+        }
+      ],
+      "familyId": "F-TRC",
+      "quorumOwnerDecisionRef": {
+        "present": false
+      },
+      "requiredQuorum": "2",
+      "schema": "artifact-cas-replication-evidence.v1",
+      "trustInputAvailable": "YES"
+    },
+    "ce33e2d7ade3829e63d91a74402528303b7c147e4130f1d1da41471dbad0c643": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "verification-offsite-a-copy-1",
+      "schemaVersion": "cas-verification-evidence.v1",
+      "status": "PASS"
+    },
+    "d00e14b1d8afe398395033099d3932a6a964083fe5adc7f306cfb2d5ad0e7d8a": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "publish-offsite-c-copy-1",
+      "schemaVersion": "cas-publish-proof.v1",
+      "status": "PASS"
+    },
+    "d58b941a2879a607ab99986358f53d9126a4766c1e25ece123d62e3aa1f56b7b": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "trust-ind-offsite-a-copy-1",
+      "schemaVersion": "trust-independence-proof.v1",
+      "status": "PASS"
+    },
+    "d6c25704217e88ea9747f0cc17a0bc45fb1ff128677c5a61050e322aaec46d71": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "trust-ind-offsite-a-copy-2",
+      "schemaVersion": "trust-independence-proof.v1",
+      "status": "PASS"
+    },
+    "e2772b3e8c0cdf80761f5888de3dac4033059d8ca13552058bd7ce2bab630252": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "dep-status-001",
+      "schemaVersion": "dependency-status.v1",
+      "status": "PASS"
+    },
+    "e75a9f844e9c12373f91cc6149821e759629f75012c0d7bca21a70402d8d6fb5": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "publish-offsite-a-copy-1",
+      "schemaVersion": "cas-publish-proof.v1",
+      "status": "PASS"
+    },
+    "eb46bc5f59cd3dad34e9ff896f405cec1fcfc838ac1eea3796ef946de5ac8aa6": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "media-offsite-a-copy-2",
+      "schemaVersion": "cas-media-evidence.v1",
+      "status": "PASS"
+    },
+    "f3e5f56d42761d1fbe4073a9c01c60959a8b3f9129e846550feb210d62243c7b": {
+      "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "objectId": "verification-offsite-c-copy-1",
+      "schemaVersion": "cas-verification-evidence.v1",
+      "status": "PASS"
+    }
+  },
   "expectedVerdict": "XCSEAM2_REPLICATION_BINDING_VALID",
   "fixtureId": "XCSEAM2-REP-POS-002",
   "maxVerificationAgeMicros": "1000",
-  "scalarDedupeNote": "zero positive copies; mixed non-positive states recorded as-is",
-  "schema": "kasir-sendiri.trust-cas-replication-binding-fixture.v2",
-  "trustReportQuorumEntry": {
-    "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "availabilityBoundary": "unavailable",
-    "copies": [
-      {
-        "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "copyId": "copy-1",
-        "copyState": "VERIFYING",
-        "independenceClass": "offsite",
-        "independenceProofRef": {
-          "byteSize": 5,
-          "contentId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "kind": "independence-proof",
-          "schemaRef": null
-        },
-        "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "repairState": "not-required",
-        "replicaDomain": "offsite-a",
-        "verification": {
-          "byteCount": 17,
-          "method": "full-hash",
-          "methodVersion": "1",
-          "nativeEvidenceRefs": [],
-          "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "result": "fail",
-          "verifiedAtUtcMicros": 1900
-        }
+  "resolutionScopeNote": "typed refs in binding validation scope resolve byte-exact in evidenceBundle; report-internal trust-domain refs validated by trust-domain report validation out of scope",
+  "schema": "kasir-sendiri.trust-cas-replication-binding-fixture.v3",
+  "trustVerificationReport": {
+    "branchSequence": 1,
+    "catalogChainHead": {
+      "branchSequence": 1,
+      "checkpointCustodyProofRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "checkpoint-custody-proof",
+        "schemaRef": null
       },
+      "environment": "fixture",
+      "externalChainHeadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "externalThroughSequence": 1,
+      "externalTipObjectDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "incarnationId": "inc-1",
+      "installationId": "inst-a",
+      "ledgerId": "catalog-ledger",
+      "ledgerKind": "catalog",
+      "observedAtUtcMicros": 1500,
+      "presentedChainHeadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "presentedThroughSequence": 1,
+      "presentedTipObjectDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "sourceClass": "independent-read",
+      "sourceRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    },
+    "checks": [
       {
-        "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "copyId": "copy-1",
-        "copyState": "UNAVAILABLE",
-        "independenceClass": "offsite",
-        "independenceProofRef": {
-          "byteSize": 5,
-          "contentId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "kind": "independence-proof",
-          "schemaRef": null
-        },
-        "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "repairState": "not-required",
-        "replicaDomain": "offsite-b",
-        "verification": {
-          "byteCount": 17,
-          "method": "full-hash",
-          "methodVersion": "1",
-          "nativeEvidenceRefs": [],
-          "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "result": "fail",
-          "verifiedAtUtcMicros": 1900
-        }
-      },
-      {
-        "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "copyId": "copy-1",
-        "copyState": "UNVERIFIED",
-        "independenceClass": "offsite",
-        "independenceProofRef": {
-          "byteSize": 5,
-          "contentId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "kind": "independence-proof",
-          "schemaRef": null
-        },
-        "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-        "repairState": "not-required",
-        "replicaDomain": "offsite-c",
-        "verification": {
-          "byteCount": 17,
-          "method": "full-hash",
-          "methodVersion": "1",
-          "nativeEvidenceRefs": [],
-          "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "result": "fail",
-          "verifiedAtUtcMicros": 1900
-        }
+        "applicabilityProof": null,
+        "checkId": "replication-quorum-check",
+        "evidenceRef": null,
+        "failureCode": null,
+        "result": "pass",
+        "severity": "blocking"
       }
     ],
-    "degradedSinceUtcMicros": null,
-    "evaluatedAtUtcMicros": 2100,
-    "maxVerificationAgeMicros": 1000,
-    "policyRef": {
-      "byteSize": 5,
-      "contentId": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-      "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    "completedAtUtcMicros": 2100,
+    "custodyCatalogRef": {
+      "catalogDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "catalogRef": {
+        "byteSize": 3361,
+        "contentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "catalogSequence": 1
     },
-    "quorumState": "UNAVAILABLE",
-    "repairRequiredByUtcMicros": null,
-    "requiredIndependentCopies": 2,
-    "restoreWindowMinutes": null,
-    "verifiedIndependentCopyCount": 0,
-    "writeOutcomeProofRef": {
-      "byteSize": 5,
-      "contentId": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-      "digest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-      "kind": "write-outcome",
-      "schemaRef": null
+    "custodyChainHeads": [],
+    "environment": "fixture",
+    "failureReasons": [],
+    "historicalPrefixProofs": [],
+    "incarnationId": "inc-1",
+    "installationId": "inst-a",
+    "lineage": {
+      "branchLineageProofRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "branch-lineage-proof",
+        "schemaRef": null
+      },
+      "branchSequence": 1,
+      "databaseInstanceId": "db-1",
+      "incarnationId": "inc-1",
+      "parentChainHeadDigest": null,
+      "snapshotId": "snap-1",
+      "upstreamSnapshotRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
     },
-    "writeQuorum": 2
+    "negativeDrillRefs": [],
+    "outcome": "pass",
+    "replicationQuorums": [
+      {
+        "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "availabilityBoundary": "unavailable",
+        "copies": [
+          {
+            "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "copyId": "copy-1",
+            "copyState": "VERIFYING",
+            "independenceClass": "offsite",
+            "independenceProofRef": {
+              "byteSize": 197,
+              "contentId": "sha256:d58b941a2879a607ab99986358f53d9126a4766c1e25ece123d62e3aa1f56b7b",
+              "digest": "d58b941a2879a607ab99986358f53d9126a4766c1e25ece123d62e3aa1f56b7b",
+              "kind": "independence-proof",
+              "schemaRef": "trust-independence-proof.v1"
+            },
+            "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "repairState": "not-required",
+            "replicaDomain": "offsite-a",
+            "verification": {
+              "byteCount": 17,
+              "method": "full-hash",
+              "methodVersion": "1",
+              "nativeEvidenceRefs": [],
+              "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "result": "fail",
+              "verifiedAtUtcMicros": 1900
+            }
+          },
+          {
+            "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "copyId": "copy-1",
+            "copyState": "UNAVAILABLE",
+            "independenceClass": "offsite",
+            "independenceProofRef": {
+              "byteSize": 197,
+              "contentId": "sha256:d58b941a2879a607ab99986358f53d9126a4766c1e25ece123d62e3aa1f56b7b",
+              "digest": "d58b941a2879a607ab99986358f53d9126a4766c1e25ece123d62e3aa1f56b7b",
+              "kind": "independence-proof",
+              "schemaRef": "trust-independence-proof.v1"
+            },
+            "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "repairState": "not-required",
+            "replicaDomain": "offsite-b",
+            "verification": {
+              "byteCount": 17,
+              "method": "full-hash",
+              "methodVersion": "1",
+              "nativeEvidenceRefs": [],
+              "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "result": "fail",
+              "verifiedAtUtcMicros": 1900
+            }
+          },
+          {
+            "artifactContentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "copyId": "copy-1",
+            "copyState": "UNVERIFIED",
+            "independenceClass": "offsite",
+            "independenceProofRef": {
+              "byteSize": 197,
+              "contentId": "sha256:4285f26fa9274b7213b7bbb50514ed78b1b889f0cf934226c13003ef46910860",
+              "digest": "4285f26fa9274b7213b7bbb50514ed78b1b889f0cf934226c13003ef46910860",
+              "kind": "independence-proof",
+              "schemaRef": "trust-independence-proof.v1"
+            },
+            "lastWriteOutcomeDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "repairState": "not-required",
+            "replicaDomain": "offsite-c",
+            "verification": {
+              "byteCount": 17,
+              "method": "full-hash",
+              "methodVersion": "1",
+              "nativeEvidenceRefs": [],
+              "recomputedContentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "result": "fail",
+              "verifiedAtUtcMicros": 1900
+            }
+          }
+        ],
+        "degradedSinceUtcMicros": null,
+        "evaluatedAtUtcMicros": 2100,
+        "maxVerificationAgeMicros": 1000,
+        "policyRef": {
+          "byteSize": 175,
+          "contentId": "sha256:01a3e08961364788fbc1b213558acb33a145037f541e14ea2fa00d84220fe394",
+          "digest": "01a3e08961364788fbc1b213558acb33a145037f541e14ea2fa00d84220fe394"
+        },
+        "quorumState": "UNAVAILABLE",
+        "repairRequiredByUtcMicros": null,
+        "requiredIndependentCopies": 2,
+        "restoreWindowMinutes": null,
+        "verifiedIndependentCopyCount": 0,
+        "writeOutcomeProofRef": {
+          "byteSize": 195,
+          "contentId": "sha256:42b405d9d434b4144df067de67f2fe3880534af8f812dc5b200a767a80e0dcc4",
+          "digest": "42b405d9d434b4144df067de67f2fe3880534af8f812dc5b200a767a80e0dcc4",
+          "kind": "write-outcome",
+          "schemaRef": "replication-write-outcome-proof.v1"
+        },
+        "writeQuorum": 2
+      }
+    ],
+    "reportDigest": "418adde206488eeebbdbd6770acf18c889f3d66710a2ea92c8b42f66264b0909",
+    "reportId": "XCSEAM2-REP-REPORT-001",
+    "scanAttestationRefs": [],
+    "schemaVersion": "kasir-sendiri.signing-trust-verification-report.v2",
+    "secretScan": {
+      "canaryNegativeDrillRef": null,
+      "coverageClosureDigest": null,
+      "negativeControlRef": null,
+      "positiveControlRef": null,
+      "result": "pass",
+      "ruleSetRef": null,
+      "scannedAtUtcMicros": null,
+      "scannedRefs": [],
+      "scanner": null,
+      "scannerImplementationRef": null,
+      "scannerVersion": null
+    },
+    "signature": {
+      "algorithm": "Ed25519",
+      "canonicalPayloadHash": "418adde206488eeebbdbd6770acf18c889f3d66710a2ea92c8b42f66264b0909",
+      "domainLabel": "kasir-sendiri-evidence",
+      "keyEpochId": "epoch-1",
+      "protectedMetadataDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "publicKeyFingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+      "signatureBase64": "AA==",
+      "signedAtUtcMicros": 2100,
+      "signerIdentityAssertionDigest": null,
+      "signerLabel": "signer-a",
+      "signingTranscriptRef": null,
+      "trustedFingerprint": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    "startedAtUtcMicros": 2000,
+    "subject": {
+      "artifact": {
+        "branchSequence": 1,
+        "byteSize": 3361,
+        "contentDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "contentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "environment": "fixture",
+        "family": "F-TRC",
+        "incarnationId": "inc-1",
+        "installationId": "inst-a",
+        "kind": "signing-key-custody-catalog",
+        "role": "custody-catalog"
+      },
+      "kind": "artifact"
+    },
+    "transcriptChainHead": {
+      "branchSequence": 1,
+      "checkpointCustodyProofRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111",
+        "kind": "checkpoint-custody-proof",
+        "schemaRef": null
+      },
+      "environment": "fixture",
+      "externalChainHeadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "externalThroughSequence": 1,
+      "externalTipObjectDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "incarnationId": "inc-1",
+      "installationId": "inst-a",
+      "ledgerId": "transcript-ledger",
+      "ledgerKind": "transcript",
+      "observedAtUtcMicros": 1500,
+      "presentedChainHeadDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "presentedThroughSequence": 1,
+      "presentedTipObjectDigest": "1111111111111111111111111111111111111111111111111111111111111111",
+      "sourceClass": "independent-read",
+      "sourceRef": {
+        "byteSize": 5,
+        "contentId": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    },
+    "trustBundleDigest": null,
+    "trustedFingerprintSource": {
+      "fingerprint": "1111111111111111111111111111111111111111111111111111111111111111",
+      "sourceClass": "owner-captured"
+    },
+    "verificationMode": "full",
+    "verifier": {
+      "actorLabel": "verifier-a",
+      "hostClass": "offline-hardened",
+      "implementationLabel": "fixture-verifier",
+      "implementationVersion": "1",
+      "independenceClass": "separate-operator"
+    }
   }
 }
 ```
 
-Canonical fixture digests atas bytes re-canonicalized: POS-001 `cf277936e6fac0edda86c575b427db25ebcdc5f74ecb4d1fec08e3be48693287` (11557 bytes), POS-002 `82f8e2774ea00bd0b8a939c39317d7c2e8674ae7c5d2544617c499caa9b8afa6` (10771 bytes). Fixture v2 memuat full `kasir-sendiri.trust-cas-replication-binding.v1` schema-valid binding object + full `artifact-cas-replication-evidence.v1` schema-valid underlying evidence + full trust `replicationQuorums[]` report entry grammar-faithful — byte sizes/identity relation/ref resolution lengkap. Positive outcome token exact adalah `XCSEAM2_REPLICATION_BINDING_VALID` — satu-satunya positive token dalam closed vocabulary; `VALID_STRUCTURE` bukan token sah dan tidak boleh dipakai validator.
-
-Mutation semantics exact (round-5 disambiguated): path grammar `a.b.c` dengan array selector `[key=value]` atau `[key=value,key2=value2]`; selector harus match **exactly one** element — zero atau multi match membuat mutation itself invalid (bukan expected verdict). Ops tertutup:
-- `setField`: set exact value pada path existing; tidak membuat field baru; type value harus JSON-native yang sesuai grammar target (trust-native integers vs seam decimal strings exact per owning contract).
-- `removeArrayElement`: menghapus exactly-one matching element; no-match/multi-match invalid. Selector selalu embedded dalam path (`path[key=value]`); separate match field tidak ada — satu form exact.
-- `appendArrayElement` dengan value `"DUPLICATE_OF:<domain>:<copyId>"`: deep-copy element yang dinamai persis (menghasilkan duplicate pair exact untuk NEG-009).
-Sweep test round-5 self-check: mini-validator lane ini mereproduce **15/15 negative mutations + 2/2 positive fixtures** exact dari canonical bytes sebelum commit (validator independen wajib reproduce ulang).
-
-- `synthesizeUnionPairs`: deterministic generator — menambah pairs `synth-%03d` ascending dari startIndex pada kedua evidence streams identically dengan states yang dinyatakan dan rows `NON_POSITIVE` terkait, hingga union cardinality exact `count`; reproducible byte-exact tanpa pilihan. Mutations diterapkan berurutan atas base fixture bytes logical object; validator menjalankan full validation atas hasil dan harus memperoleh `expectedVerdict` exact. Sweep test wajib: setiap vector pass/fail reproduce dari canonical bytes, bukan prose construction.
-
-Negative mutation machine rows exact:
+Negative machine mutations (15 vectors, expected verdicts konsisten dengan precedence exact di atas; NEG-001/005/006/010/011/013/014 dikoreksi round-6 — NEG-005/013 sekarang expected `XCSEAM2_UNDERLYING_EVIDENCE_INVALID` karena stored aggregate inconsistent dengan deterministic recompute; NEG-010 `XCSEAM2_BINDING_SCHEMA_INVALID` per shape rule; NEG-001 mutation pada summary contentId sesuai definisi contract section 3.6):
 
 ```json
 [
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "CAS digest diverges from correspondence/identity relation",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "summary artifact content id diverges from artifact identity digest",
     "expectedVerdict": "XCSEAM2_ARTIFACT_IDENTITY_MISMATCH",
     "mutations": [
       {
         "op": "setField",
-        "path": "binding.artifactIdentity.casStorageObjectDigest",
-        "value": "0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"
+        "path": "binding.casReplicationSummary.artifactContentId",
+        "value": "sha256:0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d"
       }
     ],
     "vectorId": "XCSEAM2-REP-NEG-001"
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "quorum scalar 2 vs 1",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "summary scalar diverges from underlying report quorum",
     "expectedVerdict": "XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH",
     "mutations": [
       {
@@ -1574,7 +2718,8 @@ Negative mutation machine rows exact:
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "count scalar vs recomputed 2",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "summary count scalar diverges from underlying report quorum",
     "expectedVerdict": "XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH",
     "mutations": [
       {
@@ -1587,20 +2732,22 @@ Negative mutation machine rows exact:
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
     "exactReason": "union row missing",
     "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
     "mutations": [
       {
         "op": "removeArrayElement",
-        "path": "binding.copyCorrespondence[copyId=copy-1,replicaDomainId=offsite-b]"
+        "path": "binding.copyCorrespondence[replicaDomainId=offsite-b,copyId=copy-1]"
       }
     ],
     "vectorId": "XCSEAM2-REP-NEG-004"
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "forked copy row positive fabricated",
-    "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "forked hard contradiction; stored aggregate inconsistent with deterministic recompute",
+    "expectedVerdict": "XCSEAM2_UNDERLYING_EVIDENCE_INVALID",
     "mutations": [
       {
         "op": "setField",
@@ -1612,9 +2759,20 @@ Negative mutation machine rows exact:
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "FAIL_CLOSED input claimed available by trust side",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "consistent FAIL_CLOSED input (fork hard contradiction, positive domains recompute 2); trust side claims AVAILABLE",
     "expectedVerdict": "XCSEAM2_REPLICATION_STATE_NOT_CLAIMABLE",
     "mutations": [
+      {
+        "op": "setField",
+        "path": "casEvidence.copyStates[replicaDomainId=offsite-a,copyId=copy-1].staleMarker",
+        "value": "FORKED"
+      },
+      {
+        "op": "setField",
+        "path": "casEvidence.bytesAvailable",
+        "value": "2"
+      },
       {
         "op": "setField",
         "path": "casEvidence.availabilityUnitState",
@@ -1622,20 +2780,40 @@ Negative mutation machine rows exact:
       },
       {
         "op": "setField",
+        "path": "casEvidence.compositeBlockers",
+        "value": [
+          "COPY_STALE_OR_FORKED"
+        ]
+      },
+      {
+        "op": "setField",
+        "path": "binding.casReplicationSummary.bytesAvailable",
+        "value": "2"
+      },
+      {
+        "op": "setField",
         "path": "binding.casReplicationSummary.availabilityUnitState",
         "value": "FAIL_CLOSED"
+      },
+      {
+        "op": "setField",
+        "path": "binding.casReplicationSummary.compositeBlockers",
+        "value": [
+          "COPY_STALE_OR_FORKED"
+        ]
       }
     ],
     "vectorId": "XCSEAM2-REP-NEG-006"
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "one-sided union row",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "one-sided union row; strict union=intersection violated",
     "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
     "mutations": [
       {
         "op": "removeArrayElement",
-        "path": "trustReportQuorumEntry.copies[copyId=copy-2,replicaDomain=offsite-a]"
+        "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].copies[replicaDomain=offsite-a,copyId=copy-2]"
       },
       {
         "op": "setField",
@@ -1662,12 +2840,13 @@ Negative mutation machine rows exact:
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
     "exactReason": "positive asymmetry both-present",
     "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
     "mutations": [
       {
         "op": "setField",
-        "path": "trustReportQuorumEntry.copies[replicaDomain=offsite-a,copyId=copy-1].copyState",
+        "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].copies[replicaDomain=offsite-a,copyId=copy-1].copyState",
         "value": "VERIFYING"
       }
     ],
@@ -1675,7 +2854,8 @@ Negative mutation machine rows exact:
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "duplicate pair in underlying CAS copy list",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "duplicate (replicaDomainId,copyId) pair in underlying CAS evidence",
     "expectedVerdict": "XCSEAM2_UNDERLYING_EVIDENCE_INVALID",
     "mutations": [
       {
@@ -1688,8 +2868,9 @@ Negative mutation machine rows exact:
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "row state diverges from underlying evidence recompute",
-    "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "row both-positive flags with state pair other than (AVAILABLE_COPY,AVAILABLE)",
+    "expectedVerdict": "XCSEAM2_BINDING_SCHEMA_INVALID",
     "mutations": [
       {
         "op": "setField",
@@ -1701,14 +2882,10 @@ Negative mutation machine rows exact:
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "scalar 3 copy-count fraud vs domain-dedupe 2",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "summary scalar fraud: 3 copy-count vs domain-dedupe 2; diverges from underlying evidence",
     "expectedVerdict": "XCSEAM2_REPLICATION_QUORUM_SEMANTICS_MISMATCH",
     "mutations": [
-      {
-        "op": "setField",
-        "path": "casEvidence.bytesAvailable",
-        "value": "3"
-      },
       {
         "op": "setField",
         "path": "binding.casReplicationSummary.bytesAvailable",
@@ -1719,12 +2896,13 @@ Negative mutation machine rows exact:
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
     "exactReason": "trust positive fabricated against fail result",
     "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
     "mutations": [
       {
         "op": "setField",
-        "path": "trustReportQuorumEntry.copies[replicaDomain=offsite-a,copyId=copy-1].verification.result",
+        "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].copies[replicaDomain=offsite-a,copyId=copy-1].verification.result",
         "value": "fail"
       }
     ],
@@ -1732,8 +2910,9 @@ Negative mutation machine rows exact:
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "UNKNOWN stale not countable",
-    "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "UNKNOWN stale not countable; stored aggregate inconsistent with recompute",
+    "expectedVerdict": "XCSEAM2_UNDERLYING_EVIDENCE_INVALID",
     "mutations": [
       {
         "op": "setField",
@@ -1745,29 +2924,33 @@ Negative mutation machine rows exact:
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
-    "exactReason": "union 257 > 256",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
+    "exactReason": "final union cardinality 257 > 256",
     "expectedVerdict": "XCSEAM2_REPLICATION_CARDINALITY_EXCEEDED",
     "mutations": [
       {
         "casCopyState": "UNVERIFIED",
-        "correspondenceClass": "NON_POSITIVE",
+        "correspondenceClass": "ONE_SIDED",
         "count": "257",
         "naming": "synth-%03d",
         "op": "synthesizeUnionPairs",
+        "placement": "cas-only",
         "startIndex": 1,
-        "trustCopyState": "UNVERIFIED"
+        "trustCopyState": "UNVERIFIED",
+        "trustPresence": "ABSENT"
       }
     ],
     "vectorId": "XCSEAM2-REP-NEG-014"
   },
   {
     "baseFixture": "XCSEAM2-REP-POS-001",
+    "digestNormalization": "after all field ops exact order: (1) recompute trustVerificationReport.reportDigest = sha256hex(canonicalObjectBytes(stripForRootDigest(report))) and set signature.canonicalPayloadHash equal; (2) set binding.trustVerificationReportRef = {contentId:'sha256:'+digest,digest,byteSize decimal of stripped canonical byte length}; (3) set binding.casReplicationEvidenceRef.sha256 = sha256 canonical mutated casEvidence; evidenceBundle keys unchanged (bundle stores POS base leaf objects; resolution of leaf refs unaffected since leaf contents unchanged)",
     "exactReason": "freshness 2100-900=1200 > 1000 fabricated positive",
     "expectedVerdict": "XCSEAM2_REPLICATION_COPY_MISMATCH",
     "mutations": [
       {
         "op": "setField",
-        "path": "trustReportQuorumEntry.copies[replicaDomain=offsite-a,copyId=copy-1].verification.verifiedAtUtcMicros",
+        "path": "trustVerificationReport.replicationQuorums[artifactContentId=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].copies[replicaDomain=offsite-a,copyId=copy-1].verification.verifiedAtUtcMicros",
         "value": 900
       }
     ],
@@ -1776,27 +2959,25 @@ Negative mutation machine rows exact:
 ]
 ```
 
-| vector | canonical mutation digest | expected verdict exact |
+| vector | canonical mutation digest | bytes |
 |---|---|---|
-| `XCSEAM2-REP-NEG-001` | `4182be22c551a42d3210665966333ddb87d19621cf201fc3dad5a439fcd8a735` (363 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-002` | `ad5e49191fabc02eebdfba7b894dbbaf8e6e4d78421ef3e82a09097a6fe54493` (283 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-003` | `e96406b0e73e64216f99e1fdce1576c824191874e078e3df7dde3ddbec7778a1` (294 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-004` | `6f84d72684cd3f42225a5864aa270a83c69c721c3d743432d4a0e1afaf77e7b8` (277 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-005` | `65399f2c1e447a92457f583600c09b1b73a851e64a4506032880046edc3c8399` (310 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-006` | `a198affebd31ac55074caf8e2536c0a8aaed1830235f30773aa0d79367a91f0b` (394 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-007` | `de27af0376dc5fd794b3438f3f3cef5da332ee9d809b5df413b10105c878b20f` (797 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-008` | `56eaa5a215c8d7afa86c6dd1ec33ad928fe7af46b75185db9a9ccc9e33349afe` (312 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-009` | `1406923cc1833620526643a748d0ad3cfb2b0dc82743a815b0ade27a19846e0a` (299 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-010` | `af7bbac16e11e9f879d682294bb6c0d6c62ee394c651e993a6873d7c669651c7` (335 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-011` | `e13d2b77777de2197ca5d154e4b110ab71cf704460b9593327beb7256074c3e2` (361 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-012` | `e94b33f1105d9ae90f82b5d3bc1f9c7d019f45ec037fd8a9ab2d85bc65ef8b2e` (331 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-013` | `80efa69a94ed65fcce1d622e9479a4dce4667d57090faa4f019d7a0563d4ec2d` (303 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-014` | `5e417023cd0a46de016fe7b2d18fe34fcb57d4d73ac086802d52a3f6c9942b44` (353 bytes) | embedded in mutation object |
-| `XCSEAM2-REP-NEG-015` | `cf5080fd92c1f600859accb23ba82304067a1ed3e2b5a75115708c20563f6efd` (346 bytes) | embedded in mutation object |
+| `XCSEAM2-REP-NEG-001` | `d5b2a2d71268a371051a141ae68bbd78718395667d2a492f624e8fba90237a1d` | 951 |
+| `XCSEAM2-REP-NEG-002` | `157a053971018128c313aed50230ae3b099e433cfc4bcfd75d23eecd86b920d6` | 888 |
+| `XCSEAM2-REP-NEG-003` | `23e89fcab5d8ad74dfbb867ea5e73b81270f2699c500e69bb4fcce301502446e` | 897 |
+| `XCSEAM2-REP-NEG-004` | `75f44a34870d2013f8d4e7ebaf92d9aec1ab576d885b1004a9df1a5281c2de48` | 849 |
+| `XCSEAM2-REP-NEG-005` | `9d9d6361bb53bee5827c010524a0aa77e36239a1c460e3cf01fac29b92eeded2` | 934 |
+| `XCSEAM2-REP-NEG-006` | `b5aaf8ef064dc7880130238aceb0b03dcd8a9825a31ad534fb27e57e34908d69` | 1498 |
+| `XCSEAM2-REP-NEG-007` | `965167d9002e58947832da568288f589504108d0de2e68e4dff57dd6923d1675` | 1516 |
+| `XCSEAM2-REP-NEG-008` | `420290697750b246896511989ce866d5fbe10f7b82619c5846bff16a1eecac53` | 995 |
+| `XCSEAM2-REP-NEG-009` | `44c9cf05610c5fa6e834bab9c7d6063792eb748c582a0a85f2180f01ef8324d0` | 895 |
+| `XCSEAM2-REP-NEG-010` | `515a33cf411499034f9a338e97f61ef1a79bc5bac40c9fb3f1f7e7e02f34a5da` | 928 |
+| `XCSEAM2-REP-NEG-011` | `ac12b0bc7ed12b06b55dccf9c4760a5440eda26113e1212cce2574b5803b37ca` | 911 |
+| `XCSEAM2-REP-NEG-012` | `576c4fdca5cf9be583c7e9ebc8abd0c5a7840ea7faa5e75ec7a17f54c42604df` | 1014 |
+| `XCSEAM2-REP-NEG-013` | `d666f05213d9bdd15c325d72495c644ad8d8953c5f57b15c1d27c984cb9e6f1d` | 923 |
+| `XCSEAM2-REP-NEG-014` | `b1e1942a2757777d0a38375f4854225af6e378d97fc4a833ca4f264b30001b8f` | 988 |
+| `XCSEAM2-REP-NEG-015` | `6e6d0db86c866c530ba888ac1d4ace47b73db3bb27a0502f2d257c0b55732c38` | 1029 |
 
-
-
-
+Sweep round-6 self-check: mini-validator lane ini dengan precedence exact + full ref resolution + digest normalization mereproduce **15/15 negative mutations + 2/2 positive fixtures exact** dari canonical bytes ( extraction: parse fenced json, re-canonicalize, compare digest, apply mutations, first-match validate ). Validator independen wajib reproduce ulang tanpa memakai oracle prose ini.
 
 ### 3.4 Destruction binding schema strict
 

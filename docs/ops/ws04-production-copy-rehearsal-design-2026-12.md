@@ -1599,3 +1599,20 @@ Dokumen ini tidak menutup dan tidak boleh dipakai untuk menutup:
 Lane ini docs-only. Verification implementation baseline tetap wajib menurut `AGENTS.md`, tetapi hasilnya hanya membuktikan repo/test baseline pada worktree ini; ia bukan bukti WS-04 executable, bukan rehearsal evidence, dan bukan production readiness.
 
 Output verification exact dicatat pada review contract R1 setelah command dijalankan.
+
+
+## Addendum A — WS-04 self-contained canonical representation TYPE UNIVERSE (machine authority round-15)
+
+Section ini adalah satu-satunya authority byte-exact canonical representation untuk seluruh type yang dipakai WS-04 — SELF-CONTAINED sehingga verifiable tanpa menunggu upstream byte-exactness resolution (probe independen menemukan upstream canonical suite sendiri masih critical-blocker; referensi ke upstream suite hanya informational untuk case yang sudah byte-exact terverifikasi, bukan authority). Type universe total exact:
+
+1. **integer** — representation exact SATU pilihan: JSON number decimal canonical — digit sequence tanpa leading zeros (nol tunggal `0`), tanpa fractional/exponent, tanpa negative zero, range integer64 signed; encoding lain (decimal string quoted, typed wrapper object) invalid machine.
+2. **timestamp** — grammar exact: `YYYY-MM-DDTHH:MM:SSZ` fixed-width RFC3339 UTC — 4-digit year, zero-padded month/day/hour/minute/second, literal `T` dan `Z` uppercase, TANPA fractional seconds, TANPA offset non-Z; semua bentuk lain invalid machine.
+3. **digest operand per posisi exact** — dua posisi berbeda: (a) signature payload positions memakai RAW 32-BYTE digest bytes apa adanya; (b) canonical JSON value positions memakai lowercase-hex string 64 chars exact; tidak ada posisi ketiga.
+4. **enum** — JSON string exact salah satu member closed enum, case-sensitive byte-equal; nilai lain invalid.
+5. **string** — JSON string UTF-8 canonical: minimal escaping exact (hanya `"`, `\`, dan control chars U+0000–U+001F sebagai `\uXXXX` lowercase hex), tanpa escape opsional.
+6. **array** — JSON array ordered canonical, elements encoding per type universe ini, tanpa whitespace.
+7. **object** — JSON object canonical: keys sorted byte-wise ascending UTF-8 exact, no duplicate keys, no whitespace, values per type universe.
+8. **structured instance key** — canonical JSON array of string components pada ordering schema exact `(hostCanonicalForm, ...)`, setiap komponen string canonical per rule 5.
+9. **boolean/null** — literal `true`/`false`/`null` exact.
+
+Framing layer `ws04-canonical-tuple-encoding-v1` exact: preimage = domain separator ASCII + per-field u32be length prefix + canonical JSON serialization per type universe ini — length dihitung atas bytes serialisasi canonical JSON value. Semua encoding/digest dalam kontrak ini memakai type universe ini; tidak ada authority representasi lain.

@@ -255,7 +255,8 @@ ownerOrProgramApprovalRef
 participants {
   ledgerProducerIdentity, ledgerHarnessIdentity, ledgerWitnessIdentity,
   actorIdentities[],
-  captureProducerIdentity, reconciliationVerifierIdentity, scanVerifierIdentity
+  captureProducerIdentity, scanProducerIdentity,
+  reconciliationVerifierIdentity, scanVerifierIdentity
 }
 separationOfDuties {
   pairwiseDistinctnessMatrixRef,
@@ -268,20 +269,29 @@ separationOfDuties {
 }
 substrateIdentities {
   ledgerInstrumentation {
-    implementationFingerprintDigest, instanceIdentity, hostOrServiceRef, lineageProofRefs[]
+    implementationFingerprintDigest, fingerprintResolutionRef,
+    instanceIdentity, hostOrServiceRef, osProcessOrServiceId,
+    instanceObservationEvidenceRefs[], lineageProofRefs[]
   }
   captureInstrumentation {
-    implementationFingerprintDigest, instanceIdentity, hostOrServiceRef, lineageProofRefs[]
+    implementationFingerprintDigest, fingerprintResolutionRef,
+    instanceIdentity, hostOrServiceRef, osProcessOrServiceId,
+    instanceObservationEvidenceRefs[], lineageProofRefs[]
   }
   scanInstrumentation {
-    implementationFingerprintDigest, instanceIdentity, hostOrServiceRef, lineageProofRefs[]
+    implementationFingerprintDigest, fingerprintResolutionRef,
+    instanceIdentity, hostOrServiceRef, osProcessOrServiceId,
+    instanceObservationEvidenceRefs[], lineageProofRefs[]
   }
 }
 substrateSeparation {
   implementationDistinctnessResult,
   instanceDistinctnessResult,
   lineageIndependenceResult,
-  separationProofRefs[],
+  separationProofRefs[],         // machine-readable recompute evidence: process-tree
+                                 // snapshot, service inventory capture, fingerprint
+                                 // recomputation proof
+  verifierRecomputeResult,
   exceptionRef?,                 // owner-frozen versioned pre-run; satu-satunya path sah
                                  // untuk shared implementation fingerprint, dengan exact
                                  // pair enumeration + independent verification method ref
@@ -348,14 +358,15 @@ Ledger fail-closed semantics: unknown `writeClass`, entry tanpa canonical digest
 
 Ledger independence/coverage invariant exact:
 
-1. **Identity resolution:** setiap identity pada `participants` wajib resolve ke run actor/witness/custody registry entry atau owner-frozen identity; unresolvable/unknown identity invalid (`identityResolutionResult` wajib pass). `independentCapture.captureProducerIdentity` == `participants.captureProducerIdentity`; `reconciliation.verifierIdentity` == `participants.reconciliationVerifierIdentity`; `unknownWriteScan.scanVerifierIdentity` == `participants.scanVerifierIdentity`; setiap `entries[].actorRef`/`harnessRef` resolve ke `participants.actorIdentities[]`/`ledgerHarnessIdentity`.
-2. **Separation-of-duties machine-checkable:** ledger-side identities (`ledgerProducerIdentity`, `ledgerHarnessIdentity`, `ledgerWitnessIdentity`, semua `actorIdentities[]`) wajib pairwise distinct dari independent-side identities (`captureProducerIdentity`, `reconciliationVerifierIdentity`, `scanVerifierIdentity`), dan ketiga independent-side identities wajib pairwise distinct satu sama lain; `pairwiseDistinctnessMatrixRef` menunjuk matrix per-pair machine-readable dan `ledgerVsIndependentDistinctResult`/`independentPairwiseDistinctResult` wajib pass. Overlap apa pun hanya sah bila `exceptionRef` menunjuk owner-frozen versioned pre-run exception yang enumerate exact pairs yang dikecualikan; tanpa exception itu overlap membuat ledger invalid.
+1. **Identity resolution:** setiap identity pada `participants` wajib resolve ke run actor/witness/custody registry entry atau owner-frozen identity; unresolvable/unknown identity invalid (`identityResolutionResult` wajib pass). `independentCapture.captureProducerIdentity` == `participants.captureProducerIdentity`; `unknownWriteScan.scanProducerIdentity` == `participants.scanProducerIdentity`; `reconciliation.verifierIdentity` == `participants.reconciliationVerifierIdentity`; `unknownWriteScan.scanVerifierIdentity` == `participants.scanVerifierIdentity`; setiap `entries[].actorRef`/`harnessRef` resolve ke `participants.actorIdentities[]`/`ledgerHarnessIdentity`.
+2. **Separation-of-duties machine-checkable:** ledger-side identities (`ledgerProducerIdentity`, `ledgerHarnessIdentity`, `ledgerWitnessIdentity`, semua `actorIdentities[]`) wajib pairwise distinct dari independent-side identities (`captureProducerIdentity`, `scanProducerIdentity`, `reconciliationVerifierIdentity`, `scanVerifierIdentity`), dan keempat independent-side identities wajib pairwise distinct satu sama lain; `pairwiseDistinctnessMatrixRef` menunjuk matrix per-pair machine-readable dan `ledgerVsIndependentDistinctResult`/`independentPairwiseDistinctResult` wajib pass. Overlap apa pun hanya sah bila `exceptionRef` menunjuk owner-frozen versioned pre-run exception yang enumerate exact pairs yang dikecualikan; tanpa exception itu overlap membuat ledger invalid.
 3. **Capture scope equality exact:** `independentCapture.scope.copyId` == ledger `copyId`; `scope.trackId` == ledger `trackId`; `scope.windowStartUtc` == `mutationWindow.startUtc`; `scope.windowEndUtc` == `mutationWindow.endUtc`; `mutationSurfaceDigestRef` wajib digest atas seluruh mutation surface controlled clone (semua table/classification surface yang dapat ditulis, bukan hanya tabel yang benar-benar ditulis), sama-copy dan consistent dengan target inventory digest; `coversFullMutationWindowResult`/`coversFullMutationSurfaceResult`/`coverageEqualityResult` wajib pass; `drainLinkageProofRef`/`sfinalLinkageProofRef` mengikat capture sampai drain/quiesce complete dan `S_final` capture.
 4. **Scan scope equality exact:** `unknownWriteScan.scope.copyId`/`trackId` sama dengan ledger; `scanWindowStartUtc` <= `mutationWindow.startUtc`; `scanWindowEndUtc` >= timestamp `S_final` capture (mencakup seluruh mutation window, drain interval, sampai `S_final`); `scanSurfaceDigestRef` == `independentCapture.scope.mutationSurfaceDigestRef` (full same-copy surface); `coversMutationWindowResult`/`coversMutationSurfaceResult`/`includesDrainIntervalResult`/`sfinalCaptureCoverageResult`/`coverageEqualityResult` wajib pass.
 5. **Continuous/no-gap proof minimum:** `independentCapture.continuity.noGapResult` dan `unknownWriteScan.continuity.noGapResult` wajib pass dengan continuity proof refs machine-readable; gap apa pun dalam capture/scan selama window invalid walau count/digest reconciliation equal. Capture/scan yang hanya mencakup subwindow atau subscope adalah invalid sekalipun internally consistent.
 6. **Reconciliation relational joins exact:** `reconciliation.expectedCount` == `entryTotals.entryCount`; `reconciliation.actualCount` == `independentCapture.capturedWriteCount`; `reconciliation.ledgerCanonicalDigest` == `entryTotals.canonicalEntrySetDigest`; `reconciliation.capturedCanonicalDigest` == `independentCapture.capturedCanonicalDigest` — semua digest equality under shared canonical digest profile menurut §5.1A.1-A0. Verifier wajib recompute join equality ini dari source fields artifact; reported `countEqualityResult`/`digestEqualityResult` tidak pernah menggantikan recomputability third-party.
 7. **Substrate-level independence machine-checkable:** (a) `instanceIdentity` capture/scan/ledger instrumentation wajib pairwise distinct secara absolute — instance sharing invalid tanpa pengecualian apa pun, termasuk owner exception; (b) `implementationFingerprintDigest` yang sama lintas ketiga instrumentation invalid kecuali `substrateSeparation.exceptionRef` menunjuk owner-frozen versioned pre-run exception yang enumerate exact pair dan independent verification method ref; shared-library atau shared-binary tanpa exception itu invalid walau identity labels berbeda; (c) capture/scan instrumentation tidak boleh menjadi child/controlled lineage dari ledger harness process/service tree — dibuktikan `lineageProofRefs[]` machine-readable (process tree/service inventory evidence) dan `lineageIndependenceResult` wajib pass; (d) `implementationDistinctnessResult`/`instanceDistinctnessResult` wajib pass kecuali implementation overlap yang dikecualikan valid; (e) identity-label distinctness pada item 2 tidak pernah cukup tanpa substrate proof ini — attack satu instrumentation dengan dua identity labels wajib tertolak machine.
-8. **Negative validator expectations tambahan:** validator wajib menolak ledger bila (a) identity overlap tanpa exceptionRef valid; (b) identity tidak resolve; (c) capture/scan scope copy/track/window/surface mismatch; (d) scan window berakhir sebelum drain/`S_final`; (e) continuity gap; (f) `captureMethodClass=equivalent-amended` tanpa `captureMethodAmendmentRef` versioned pre-run, atau amendment ref non-null untuk method non-equivalent; (g) capture/scan/ledger diproduksi instrumentation yang sama tanpa separation proof sah — termasuk same-instance lintas role apa pun, same implementation fingerprint tanpa substrate exception valid, lineage turunan harness, atau dua identity labels pada instrumentation yang sama; (h) reconciliation count/digest fields tidak byte-equal dengan `entryTotals`/`independentCapture` source fields menurut relational joins item 6; (i) substrate identity fields absent/incomplete atau separation proof refs tidak machine-readable.
+8. **Substrate resolution + recompute binding machine-decidable:** (a) setiap `implementationFingerprintDigest` wajib resolve lewat `fingerprintResolutionRef` ke registered build/package artifact entry (name/version/digest) pada run artifact inventory atau owner-frozen build registry — unresolvable fingerprint invalid; (b) setiap `instanceIdentity` wajib resolve ke machine/service inventory entry yang memuat `hostOrServiceRef` + `osProcessOrServiceId` dengan `instanceObservationEvidenceRefs[]` machine-readable (process/service capture pada window observasi); (c) substrate equality machine-decidable exact: dua instrumentation dianggap same-instance bila `(hostOrServiceRef, osProcessOrServiceId)` byte-equal pada observation window yang sama — validator wajib menolak dua instance labels berbeda yang resolve ke pair sama, sehingga attack same-instrumentation-dua-machine-labels tertutup bukan oleh kepercayaan label melainkan oleh evidence resolution; (d) `separationProofRefs[]` wajib cukup untuk verifier recompute: process-tree snapshot, service inventory capture, dan fingerprint recomputation proof; `verifierRecomputeResult` wajib pass — reported distinctness/lineage results tidak self-attesting dan tidak menggantikan recomputability third-party.
+9. **Negative validator expectations tambahan:** validator wajib menolak ledger bila (a) identity overlap tanpa exceptionRef valid; (b) identity tidak resolve; (c) capture/scan scope copy/track/window/surface mismatch; (d) scan window berakhir sebelum drain/`S_final`; (e) continuity gap; (f) `captureMethodClass=equivalent-amended` tanpa `captureMethodAmendmentRef` versioned pre-run, atau amendment ref non-null untuk method non-equivalent; (g) capture/scan/ledger diproduksi instrumentation yang sama tanpa separation proof sah — termasuk same-instance lintas role apa pun, same implementation fingerprint tanpa substrate exception valid, lineage turunan harness, atau dua identity labels pada instrumentation yang sama; (h) reconciliation count/digest fields tidak byte-equal dengan `entryTotals`/`independentCapture` source fields menurut relational joins item 6; (i) substrate identity fields absent/incomplete, separation proof refs tidak machine-readable, fingerprint/instance resolution gagal, dua instance labels resolve ke `(hostOrServiceRef, osProcessOrServiceId)` sama, atau verifier recompute absent/fail; (j) `scanProducerIdentity` tidak masuk participants/resolution/separation matrix atau overlap tanpa exception sah.
 
 `ws04-pure-nowrite-proof.v1` logical minimum:
 

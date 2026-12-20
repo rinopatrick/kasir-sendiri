@@ -71,3 +71,10 @@ dikerjakan. Tanyakan owner di sesi berikutnya.
 ### Verify
 
 `verify-ws01-repair.log` — cek RC=0 dan pass count sebelum integrasi.
+
+## Update 2026-12-20 (sesi 3, akhir) — gate WS-02 + slice validator
+
+1. **Amendment XG-01 tercatat** di owner-packet: scope WS-01 diperluas ke artifact contract + repair tooling (ratifikasi retroaktif scan/plan yang sudah terintegrasi), freeze WS-02 dibuka. CATATAN: field digest mesin XG-01/XG-02 masih `________` — hitung dengan tool di sesi berikutnya.
+2. **WS-02 belum boleh coding** — XG-03 butuh evidence streaming validator implemented+tested; XG-04 belum dijawab owner. Keduanya precondition keras.
+3. **Slice berikutnya yang harus dikerjakan pertama**: implementasi `src/db/exact-money-movement-cost-corrections.ts` — streaming validator artifact movement_cost_owner_corrections per kontrak `docs/reviews/ws01-streaming-contract-r1-2026-12.md` section 2-3. Design sudah fully digested dalam percakapan ini: canonical byte verification via custom parser (duplicate key + sort-order detection saat parse, byte-equality re-emission untuk sisanya), envelope binding mengikuti pola `validateExactMoneyExecutionArtifacts`, semantic validation memakai `evaluateMovementBaselineColumn` bersama, ingestion batch 512 via sink interface (sink SQLite konkret = territory WS-02). SATU PERCOBAAN implementasi terpotong karena context — file dihapus bersih, tidak ada sisa rusak. Tulis file dengan write tool (bukan heredoc — heredoc shell truncate di ukuran besar).
+4. Urutan setelah validator: golden vectors test → XG-03 evidence pack → tanya owner XG-04 → baru WS-02 lane 18 (multi-sesi, 17 hard constraints).

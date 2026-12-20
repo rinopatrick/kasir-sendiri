@@ -1165,7 +1165,7 @@ Reproduction harus dilakukan dari committed bytes, bukan copy manual:
 2. Extract strict tepat satu byte range antara opening fence `python-em7p-sup-validator` dan closing fence berikutnya. Hasil extraction harus byte-equal validator di section 16.1 dan tidak boleh fallback ke working tree.
 3. Jalankan extracted validator dari repository root. Validator sendiri membaca kelima artifacts memakai `git cat-file blob HEAD:<artifact-path>`.
 4. Output stdout harus tepat satu canonical JSON line `em7plus-validation-transcript.v1`; exit code wajib `0`.
-5. Output bytes dibandingkan byte-exact terhadap isi fence transcript pada section 16.3. Bila extractor memakai normalisasi newline/fuzzy matching, reproduction invalid.
+5. Buang tepat satu terminal transport line-ending dari stdout (`CRLF` pada Windows atau `LF` pada POSIX); payload canonical JSON yang tersisa tidak mempunyai trailing newline. Payload itu dibandingkan byte-exact terhadap isi fence transcript pada section 16.3. Bila ada lebih dari satu line-ending, line-ending di tengah payload, atau extractor memakai normalisasi/fuzzy matching lain, reproduction invalid.
 
 ### 16.3 Validation transcript committed
 

@@ -306,6 +306,7 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - Lane yang dibuka owner: [x] WS-01  [x] WS-02  [ ] WS-03b/c  [ ] WS-03d  [ ] WS-03e
 - Batas scope exact: `Lane ws01-scale-cost-evidence-fix per lane-prompts/post-migration/11-scale-cost-evidence-r2.md. Implementation exact moving-average cost sesuai spesifikasi authoritative docs/ops/ws01-scale-cost-fix-design-2026-12.md dan kontrak baseline byte-exact docs/ops/em6-streaming-redesign-2026-12.md. Perubahan kode terbatas pada write-path cost di src/posting.ts dan modul costing/movement-cost beserta test terkait. DILARANG: perubahan UI, auth/session, backup, modul di luar costing, fitur baru, refactor umum, dan lane lain apapun. Implementation serial — lane ini sendirian sampai npm run verify dan migration rehearsal selesai; WS-02 dan lane lain tetap frozen dan hanya dibuka lewat keputusan tertulis terpisah setelah WS-01 selesai. Tanggal mulai 2026-12-20; tanggal akhir mengikuti closure lane + review.`
 - Amendment scope 2026-12-20 (keputusan owner Patrick didiktekan langsung, disalin verbatim oleh agent sebagai juru ketik): (1) scope WS-01 diperluas ke seluruh desain authoritative docs/ops/ws01-scale-cost-fix-design-2026-12.md termasuk owner-correction artifact contract, streaming validator, repair scan/plan tooling, dan test/golden vectors terkait — repair scan/plan core + CLI + rehearsal evidence sudah terintegrasi di ff32ebb; (2) freeze dibuka untuk lane WS-02 (post-migration-18-em6-streaming-fix per lane-prompts/post-migration/18-em6-streaming-fix.md, desain amendemen r3 docs/ops/em6-streaming-redesign-2026-12.md) — dengan catatan sequencing exact: dispatch/coding WS-02 tetap menunggu XG-03 dan XG-04 sah sesuai packet; implementation serial berlaku.
+- Scribe note 2026-12-20: XG-01/XG-02/XG-03/XG-04 section-level closure sudah diisi DECIDED/ACCEPT/A oleh juru ketik, tetapi field digest canonical v2 (chosenOptionDigestSha256, compositeAnswersDigestSha256, structuredAnswers rows, register row status) belum dihitung untuk SEMUA gate — hutang klerikal seragam lintas-gate yang harus diselesaikan sebelum gate downstream (XG-05+) memerlukan closure-valid evidence. Substance keputusan owner tidak ambiguous.
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `NOT_APPLICABLE`
 - ownerDisposition: `ACCEPT`
@@ -407,13 +408,12 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - decisionClosureVersion: `xg-decision-closure-v2`
-- technicalVerdict: `________`
-- ownerDisposition: `________`
+- technicalVerdict: `NEEDS-CHANGES lalu resolved — verdict independen ops/ws01-scale-cost-fix-2026-12/xg03-review-verdict.md menemukan 5 blocker; seluruh blocker ditutup dan didokumentasikan di ops/ws01-scale-cost-fix-2026-12/xg03-review-resolution.md; verify penuh hijau 1984 pass 0 fail`
 - structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
 - numericMeasurements: `[]`
-- decisionStatus: `UNDECIDED`
-- chosenOptionId: `________`
+- decisionStatus: `DECIDED`
+- chosenOptionId: `A`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`

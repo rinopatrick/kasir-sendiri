@@ -272,6 +272,7 @@ function readAndParseArtifact(reference: { readonly path: string; readonly sha25
     fail('artifact_hash_mismatch', 'artifact byte hash does not match its reference hash');
   }
   const text = bytes.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(bytes)) fail('artifact_malformed_json', 'artifact is not valid UTF-8');
   if (text.charCodeAt(0) === 0xfeff) fail('artifact_not_canonical_json', 'artifact must be UTF-8 without BOM');
   const state: JsonParserState = { text, pos: 0 };
   const value = parseCanonicalJsonValue(state);
@@ -338,7 +339,7 @@ function validateEnvelopeAndShape(parsed: ParsedArtifact, input: ExactMoneyMovem
     fail('artifact_binding_mismatch', 'artifact is not bound to this installation/schema/app/backup exactly');
   }
   const window = root.executionWindow as Record<string, unknown> | undefined;
-  if (window === undefined || typeof window !== 'object') fail('artifact_binding_mismatch', 'executionWindow missing');
+  if (window === undefined || window === null || typeof window !== 'object' || Array.isArray(window)) fail('artifact_binding_mismatch', 'executionWindow missing');
   for (const key of Object.keys(window)) if (!WINDOW_FIELDS.has(key)) fail('artifact_unknown_field', `unknown executionWindow field: ${key}`);
   if (window.id !== input.executionWindow.id || window.startedAt !== input.executionWindow.startedAt || window.endsAt !== input.executionWindow.endsAt) {
     fail('artifact_binding_mismatch', 'executionWindow does not match the approved window exactly');
@@ -347,12 +348,16 @@ function validateEnvelopeAndShape(parsed: ParsedArtifact, input: ExactMoneyMovem
   const endMs = Date.parse(input.executionWindow.endsAt);
   const createdMs = Date.parse(root.createdAt as string);
   const drillMs = Date.parse(input.drillVerifiedAt);
-  if (!Number.isFinite(createdMs)) fail('artifact_binding_mismatch', 'createdAt is not a valid timestamp');
+  const RFC3339 = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$/;
+  if (typeof root.createdAt !== 'string' || !RFC3339.test(root.createdAt) || !Number.isFinite(createdMs)) {
+    fail('artifact_binding_mismatch', 'createdAt is not a valid RFC3339 timestamp');
+  }
+  if (!Number.isFinite(drillMs)) fail('artifact_binding_mismatch', 'drillVerifiedAt is not a valid timestamp');
   if (createdMs < startMs || createdMs > endMs) fail('artifact_binding_mismatch', 'createdAt is outside the execution window');
-  if (Number.isFinite(drillMs) && createdMs < drillMs) fail('artifact_binding_mismatch', 'artifact was not sealed after the restore drill');
+  if (createdMs < drillMs) fail('artifact_binding_mismatch', 'artifact was not sealed after the restore drill');
   if (createdMs > Date.now()) fail('artifact_binding_mismatch', 'artifact was sealed in the future');
   const body = root.body as Record<string, unknown> | undefined;
-  if (body === undefined || typeof body !== 'object' || Array.isArray(body)) fail('correction_shape_invalid', 'body missing or not an object');
+  if (body === undefined || body === null || typeof body !== 'object' || Array.isArray(body)) fail('correction_shape_invalid', 'body missing or not an object');
   for (const key of Object.keys(body)) if (!BODY_FIELDS.has(key)) fail('artifact_unknown_field', `unknown body field: ${key}`);
   if (!nonEmpty(body.ownerDecisionRef) || !nonEmpty(body.decidedAt)) fail('correction_shape_invalid', 'body.ownerDecisionRef/decidedAt must be non-empty');
   if (!Array.isArray(body.corrections) || body.corrections.length === 0) fail('corrections_missing_or_empty', 'corrections must be a non-empty array');
@@ -444,7 +449,7 @@ function validateCorrectionSemantics(
   db: DatabaseSync,
   correction: Record<string, unknown>,
   sequence: number,
-  allCorrections: readonly Record<string, unknown>[],
+  pairCostFor: (movementId: string) => string | null,
 ): void {
   const movementId = correction.movementId as string;
   const row = readMovementRow(db, movementId);
@@ -455,14 +460,32 @@ function validateCorrectionSemantics(
   if (classified.costClass !== 'scale_or_conflict_repair_candidate' || !classified.repairEligible) {
     fail('movement_not_cost_repair_candidate', `target movement is not an eligible repair candidate (${classified.costClass}; ${classified.ineligibilityReason ?? 'no reason'})`, { correctionSequence: sequence, movementId });
   }
-  // inheritance reversal: source harus ada dan bertipe system-derived eligible.
+  // inheritance reversal: chain resolution iteratif dengan cycle guard — terminal
+  // source wajib system-derived eligible (sale/adjust negatif atau transfer);
+  // bundle_out, purchase, positive adjust, dan manual-input-cost facts ditolak,
+  // termasuk bila bersembunyi di balik reversal-of-reversal.
   if (row.type === 'reversal') {
-    if (row.reversalOf === null) fail('movement_not_cost_repair_candidate', 'reversal without valid reversal_of source', { correctionSequence: sequence, movementId });
-    const source = readMovementRow(db, row.reversalOf!.toString(10));
-    if (source === null) fail('movement_not_cost_repair_candidate', 'reversal source movement missing', { correctionSequence: sequence, movementId });
-    const sourceClassified = classifyMovementRowEvidence(source);
-    if (isInputCostFactType(source.type, sourceClassified.effectiveQtyUnits) || !isSystemDerivedShape(source.type, sourceClassified.effectiveQtyUnits)) {
-      fail('movement_not_cost_repair_candidate', 'reversal of manual-input-cost or non-derived movement', { correctionSequence: sequence, movementId });
+    const visited = new Set<bigint>();
+    let current: MovementRowEvidence = row;
+    for (;;) {
+      if (visited.size >= 64) fail('movement_not_cost_repair_candidate', 'reversal chain too deep or cyclic', { correctionSequence: sequence, movementId });
+      if (visited.has(current.id)) fail('movement_not_cost_repair_candidate', 'reversal chain is cyclic', { correctionSequence: sequence, movementId });
+      visited.add(current.id);
+      if (current.reversalOf === null) fail('movement_not_cost_repair_candidate', 'reversal without valid reversal_of source', { correctionSequence: sequence, movementId });
+      const source = readMovementRow(db, current.reversalOf.toString(10));
+      if (source === null) fail('movement_not_cost_repair_candidate', 'reversal source movement missing', { correctionSequence: sequence, movementId });
+      if (source.type !== 'reversal') {
+        const terminal = classifyMovementRowEvidence(source);
+        if (
+          source.type === 'bundle_out'
+          || isInputCostFactType(source.type, terminal.effectiveQtyUnits)
+          || !isSystemDerivedShape(source.type, terminal.effectiveQtyUnits)
+        ) {
+          fail('movement_not_cost_repair_candidate', `reversal terminal source is not an eligible derived cost movement (type=${source.type})`, { correctionSequence: sequence, movementId });
+        }
+        break;
+      }
+      current = source;
     }
   }
   // pairing transfer: counterpart deterministic pada (item_id, ref_id) dengan
@@ -492,8 +515,8 @@ function validateCorrectionSemantics(
         }
       } else if (counterpartBaseline.outcome === 'rejected') {
         // counterpart juga dirty: wajib ada correction pair dalam artifact yang sama dengan cost sama.
-        const pairCorrection = allCorrections.find((candidate) => (candidate as Record<string, unknown>).movementId === BigInt(counterpart.id as bigint).toString(10)) as Record<string, unknown> | undefined;
-        if (pairCorrection === undefined || pairCorrection.unitCostMinor !== correction.unitCostMinor) {
+        const pairCost = pairCostFor(BigInt(counterpart.id as bigint).toString(10));
+        if (pairCost === null || pairCost !== correction.unitCostMinor) {
           fail('movement_not_cost_repair_candidate', 'dirty transfer pair lacks an equal-cost correction in the same artifact', { correctionSequence: sequence, movementId });
         }
       }
@@ -552,7 +575,26 @@ export function validateExactMoneyMovementCostOwnerCorrections(
   };
   try {
     const position = sink.prepareIngestion(session);
+    // Kontrak 4.4/4.5: state terminal tidak bisa dilanjutkan; resume wajib
+    // membuktikan prefix chain committed identik dengan checkpoint stored.
+    if (position.state === 'validation_failed' || position.state === 'failed' || position.state === 'validated') {
+      fail('ingestion_state_conflict', `workspace ingestion state '${position.state}' cannot be resumed`);
+    }
     const committedThrough = position.lastCommittedCorrectionSequence ?? -1;
+    if (committedThrough >= 0) {
+      if (committedThrough >= corrections.length) {
+        fail('ingestion_checkpoint_mismatch', 'committed sequence exceeds artifact correction count');
+      }
+      // chainParts tidak diekspos dari envelope pass; hitung ulang prefix dari rows.
+      const prefixParts: string[] = [];
+      for (let index = 0; index <= committedThrough; index += 1) {
+        prefixParts.push(createHash('sha256').update(canonicalEmit(corrections[index]), 'utf8').digest('hex'));
+      }
+      const prefixChain = createHash('sha256').update(prefixParts.join(''), 'utf8').digest('hex');
+      if (prefixChain !== position.correctionChainHash) {
+        fail('ingestion_checkpoint_mismatch', 'committed prefix chain does not match the workspace checkpoint');
+      }
+    }
     let ingested = position.correctionsIngested;
     let batchSequence = 0;
     let pending: ExactMoneyMovementCostOwnerCorrection[] = [];
@@ -572,9 +614,19 @@ export function validateExactMoneyMovementCostOwnerCorrections(
       pendingFirst = -1;
       batchSequence += 1;
     };
+    // Index pair dibangun lazy sekali jalan O(N) saat transfer pertama — memory
+    // bounded oleh artifact byte cap konstan (1 MiB), bukan production scan rows.
+    let pairIndex: Map<string, string> | null = null;
+    const pairCostFor = (movementId: string): string | null => {
+      if (pairIndex === null) {
+        pairIndex = new Map();
+        for (const candidate of corrections) pairIndex.set(candidate.movementId as string, candidate.unitCostMinor as string);
+      }
+      return pairIndex.get(movementId) ?? null;
+    };
     corrections.forEach((row, sequence) => {
       if (sequence <= committedThrough) return; // resume: sudah committed — shape/order/chain sudah terbukti di envelope pass
-      validateCorrectionSemantics(db, row, sequence, corrections);
+      validateCorrectionSemantics(db, row, sequence, pairCostFor);
       assertActiveOwner(db, row.approvedBy as string, sequence, row.movementId as string);
       if (pendingFirst === -1) pendingFirst = sequence;
       pending.push({

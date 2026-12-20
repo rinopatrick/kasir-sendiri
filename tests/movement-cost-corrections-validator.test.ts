@@ -384,3 +384,92 @@ test('batching 512: artifact besar di-ingest dalam batch terbatas', () => {
   assert.equal(workspace.summaries[0]?.correctionCount, 600);
   db.close();
 });
+
+test('B1: null body/executionWindow gagal typed, bukan TypeError mentah', () => {
+  const db = openDb();
+  const base = baseInput();
+  for (const mutate of [
+    (root: Record<string, unknown>) => { root.executionWindow = null; },
+    (root: Record<string, unknown>) => { root.body = null; },
+  ]) {
+    const artifact = goldenArtifact(db, base, { mutate });
+    const reference = writeArtifactFile(artifact);
+    try {
+      surveyExactMoneyMovementCostOwnerCorrectionsArtifact(surveyInput(reference, base));
+      assert.fail('harus gagal');
+    } catch (error) {
+      assert.ok(error instanceof ExactMoneyMovementCostOwnerCorrectionValidationError, `harus typed validation error, bukan ${String(error)}`);
+    }
+  }
+  db.close();
+});
+
+test('B4: invalid UTF-8 bytes ditolak meski lolos decode lossy', () => {
+  const db = openDb();
+  const base = baseInput();
+  const valid = canonicalEmit(goldenArtifact(db, base));
+  // sisipkan byte 0xFF mentah di dalam sebuah string value
+  const textBytes = Buffer.from(valid, 'utf8');
+  const marker = Buffer.from('"reason"', 'utf8');
+  const markerPos = textBytes.indexOf(marker);
+  assert.ok(markerPos > 0);
+  const corrupt = Buffer.concat([textBytes.subarray(0, markerPos + 20), Buffer.from([0xff]), textBytes.subarray(markerPos + 21)]);
+  const dir = mkdtempSync(join(tmpdir(), 'mcoc-utf8-'));
+  const filePath = join(dir, 'corrupt.json');
+  writeFileSync(filePath, corrupt);
+  const reference = { path: filePath, sha256: createHash('sha256').update(corrupt).digest('hex') };
+  expectFailure(() => surveyExactMoneyMovementCostOwnerCorrectionsArtifact(surveyInput(reference, base)), 'artifact_malformed_json');
+  db.close();
+});
+
+test('B3: reversal dari bundle_out atau manual-input chain ditolak', () => {
+  const db = openDb();
+  const base = baseInput();
+  // chain: purchase bersih → sale dirty → reversal dirty dari sale (valid) — kontrol positif ada di golden path.
+  // kasus 1: reversal yang reversal_of-nya menunjuk purchase (manual input) harus ditolak.
+  const purchaseId = Number((db.prepare("SELECT id FROM movements WHERE idempotency_key='p-clean'").get() as { id: number }).id);
+  db.prepare(`INSERT INTO movements(type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key, unit_cost, reversal_of, qty_scaled, unit_cost_minor, created_at)
+    VALUES ('reversal', 1, -10, 1, NULL, NULL, 'dev', 'rev-of-purchase', 7999.999999999999, ?, -10000000, NULL, '2025-01-06T00:00:00.000Z')`).run(purchaseId);
+  const revPurchaseId = String((db.prepare("SELECT id FROM movements WHERE idempotency_key='rev-of-purchase'").get() as { id: number }).id);
+  const artifact = goldenArtifact(db, base, {
+    corrections: [{ movementId: revPurchaseId, itemId: '1', unitCostMinor: '800000', reconstructionMethod: 'moving_average_replay', reconstructionEvidenceHash: 'a'.repeat(64), reason: 'x', approvedBy: 'owner-1' }],
+  });
+  const reference = writeArtifactFile(artifact);
+  const input = surveyInput(reference, base);
+  const survey = surveyExactMoneyMovementCostOwnerCorrectionsArtifact(input);
+  expectFailure(() => validateExactMoneyMovementCostOwnerCorrections(db, { ...input, survey, workspace: makeWorkspace().port }), 'movement_not_cost_repair_candidate');
+  // kasus 2: reversal-of-reversal — terminal source purchase, harus ditolak lewat chain resolution
+  db.prepare(`INSERT INTO movements(type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key, unit_cost, reversal_of, qty_scaled, unit_cost_minor, created_at)
+    VALUES ('reversal', 1, 10, NULL, 1, NULL, 'dev', 'rev-mid', 7999.999999999999, ?, 10000000, NULL, '2025-01-07T00:00:00.000Z')`).run(Number(revPurchaseId));
+  const revMidId = Number((db.prepare("SELECT id FROM movements WHERE idempotency_key='rev-mid'").get() as { id: number }).id);
+  db.prepare(`INSERT INTO movements(type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key, unit_cost, reversal_of, qty_scaled, unit_cost_minor, created_at)
+    VALUES ('reversal', 1, -10, 1, NULL, NULL, 'dev', 'rev-outer', 7999.999999999999, ?, -10000000, NULL, '2025-01-08T00:00:00.000Z')`).run(revMidId);
+  const revOuterId = String((db.prepare("SELECT id FROM movements WHERE idempotency_key='rev-outer'").get() as { id: number }).id);
+  const artifact2 = goldenArtifact(db, base, {
+    corrections: [{ movementId: revOuterId, itemId: '1', unitCostMinor: '800000', reconstructionMethod: 'moving_average_replay', reconstructionEvidenceHash: 'a'.repeat(64), reason: 'x', approvedBy: 'owner-1' }],
+  });
+  const input2 = surveyInput(writeArtifactFile(artifact2), base);
+  const survey2 = surveyExactMoneyMovementCostOwnerCorrectionsArtifact(input2);
+  expectFailure(() => validateExactMoneyMovementCostOwnerCorrections(db, { ...input2, survey: survey2, workspace: makeWorkspace().port }), 'movement_not_cost_repair_candidate');
+  db.close();
+});
+
+test('B2: workspace state conflict dan checkpoint chain divergen gagal closed', () => {
+  const db = openDb();
+  const base = baseInput();
+  const reference = writeArtifactFile(goldenArtifact(db, base));
+  const input = surveyInput(reference, base);
+  const survey = surveyExactMoneyMovementCostOwnerCorrectionsArtifact(input);
+  // workspace yang mengaku sudah punya committed rows dengan chain berbeda harus ditolak
+  const workspace = makeWorkspace();
+  const evilPrepare = workspace.port.ingestion.prepareIngestion;
+  workspace.port.ingestion.prepareIngestion = (session) => {
+    evilPrepare(session);
+    return { state: 'ingesting' as const, correctionsIngested: 1, lastCommittedCorrectionSequence: 0, correctionChainHash: 'f'.repeat(64) };
+  };
+  expectFailure(
+    () => validateExactMoneyMovementCostOwnerCorrections(db, { ...input, survey, workspace: workspace.port }),
+    'ingestion_checkpoint_mismatch',
+  );
+  db.close();
+});

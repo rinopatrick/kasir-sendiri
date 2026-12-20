@@ -376,6 +376,12 @@ Machine authority untuk schema inventory artifact, publication plan, schema vers
 
 Konsekuensi normatif: replaced source tables tidak menjadi active objects besar pada derived target; rows ditransformasi ke registered shadow tables selama prepare. Index linear dibangun pada shadow tables sebelum seal dengan final logical index names. Publication transaction hanya metadata-only rename/trigger/view/marker/report/journal steps. Runtime complete sqlite_schema inventory tetap evidence measured wajib; design inventory migration-controlled tidak pernah menggantikannya.
 
+### 5.7 Workspace/fencing/resume dan EM6 staging lifecycle — authority EM7P-SUP-07A
+
+Machine authority untuk workspace identity, input/execution binding hash, fence token, resume rules, cross-stage handoff, EM6 staging/lineage lifecycle, consumer matrix, cleanup evidence schema, dan drop-timing constraints adalah `docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md` (`em7p-sup07a-em6-staging-lineage-lifecycle.v1`). Section ini hanya ringkasan non-authoritative.
+
+Workspace adalah per-stage sidecar, bukan runtime overlay dan bukan cross-stage authority. Resume valid hanya untuk fence token identical plus artifact-bound checkpoint. Cross-stage handoff hanya sealed target artifact refs plus chain evidence manifest digest. Tidak ada automatic drop EM6 staging/lineage objects.
+
 ## 6. Stage-specific redesign contract
 
 ### 6.1 EM7 streaming rebuild contract
@@ -456,7 +462,7 @@ Full validation/rebuild tidak boleh berada di final transaction. Final write-loc
 - Schema replacement mengikuti publication plan `EM7P-SUP-04`: object construction dan verification linear terjadi pre-seal; final publication minimized dan metadata-only sesuai crash matrix.
 - `PRAGMA foreign_keys=OFF` hanya boleh berada dalam scoped migration-only rebuild window yang dinyatakan, bukan lisensi melewati verification. Final gate wajib `PRAGMA foreign_key_check` zero plus invariant domain.
 - Stock/projection rebuild mengikuti decision `EM7P-SUP-04`: `movement_stock_exact` adalah satu-satunya exact stock authority; `movement_stock` REAL hanya compatibility projection non-authoritative untuk schema 902–904 dan absent pada final schema 905.
-- EM6 staging/lineage/evidence objects tidak boleh didrop sebelum downstream consumer inventory final. Bila copy-forward/federated/audit masih membutuhkan staging atau archive descriptor, retirement harus mempertahankan/export binding yang sah.
+- EM6 staging/lineage/evidence objects mengikuti lifecycle/drop-timing `EM7P-SUP-07A`: tidak boleh didrop sebelum downstream consumer inventory final, archive export binding, cleanup evidence sealed, dan owner retention/privacy decisions; bila copy-forward/federated/audit masih membutuhkan staging atau archive descriptor, retirement harus mempertahankan/export binding yang sah.
 - `owner_read_retirement_approval`, `no_supported_consumer_evidence`, `audit_export_archive`, `migration_report_archive`, dan `strict_static_guard_evidence` tetap wajib. Export artifact rows tetap digest commitment, bukan rows embedded.
 - Final commit hanya marker/report/publication checks yang sudah diukur.
 

@@ -25,6 +25,12 @@ BASELINES={
  'EM7P-SUP-03':'9c3a2936e2ea564cb03a0b429c4ac610172f088ee14b1a2f8ac64dc7794a8629',
  'EM7P-SUP-04':'859d31aafc7669397cea6ad958176ede99c1c89c03209e2f9190682160966d6f',
  'EM7P-SUP-07A':'ab3976b0364d3dd4dd9cd6ec4751c66b6f64160d1424b80e991a7410a7e9bc60'}
+SCHEMA_LOCKS={
+ 'EM7P-SUP-01':'8de706468506b55f71b60ac6cd5dd23145c54d9c73e2c9c94cdb3e9355fde956',
+ 'EM7P-SUP-02':'7759838dd0dc125d378588b9caebceb829cc585d5c312c4711f987ce765b10d8',
+ 'EM7P-SUP-03':'579161f3873e202ee4ef4b1f2e7535f4bb0c35e88515ec5c9b4d65d21cd7d08d',
+ 'EM7P-SUP-04':'f54e23212ebcb1beed811ad6fe8f69a917ca5bb07d42ecec830e5d12582a58de',
+ 'EM7P-SUP-07A':'b19c5af18d45fdc150ff72497fe345c1db98ffbd44adb21210483da4187edde2'}
 TOP=['authorityClass','canonicalization','closureAdapter','closureDisposition','contract','designAmendment','goldenVectors','implementationAuthorization','machinePayloadDigestSha256','machineSchema','negativeExpectations','ownerDependenciesRecordedNotClosed','ownerRowsNotClosed','productionGo','r1HoleAdjudications','r1HolesAddressedInDesignCandidate','registryIntegration','rowId','schemaVersion','xgRowsNotDecided']
 FENCE=chr(96)*3
 
@@ -70,40 +76,71 @@ def canon(x):
 def digest_payload(o):
  q=dict(o);q.pop('machinePayloadDigestSha256',None)
  return hashlib.sha256(b'em7plus/amendment-payload/v2\0'+canon(q).encode()).hexdigest()
-class DuplicateKeyInput(Exception):pass
-class NumberOutOfDomain(Exception):pass
-def no_dups(pairs):
- d={}
- for k,v in pairs:
-  if k in d:raise DuplicateKeyInput()
-  d[k]=v
- return d
+def digest_machine_schema(ms):
+ return hashlib.sha256(b'em7plus/machine-schema-lock/v1\0'+canon(ms).encode()).hexdigest()
+class ObjPairs:
+ def __init__(self,pairs):self.pairs=pairs
+class NumToken:
+ def __init__(self,text,kind):self.text=text;self.kind=kind
 def strict_json_bytes(b):
  if b.startswith(bytes([0xef,0xbb,0xbf])):raise ValueError('utf8-bom')
  try:s=b.decode('utf-8','strict')
  except Exception:raise ValueError('malformed-utf8')
  if not s.strip():raise ValueError('json-lexical-invalid')
- def pint(x):
-  if x=='-0':raise NumberOutOfDomain()
-  return int(x)
- def pfloat(x):raise NumberOutOfDomain()
- def pconst(x):raise NumberOutOfDomain()
- try:o=json.loads(s,object_pairs_hook=no_dups,parse_int=pint,parse_float=pfloat,parse_constant=pconst)
- except DuplicateKeyInput:raise ValueError('duplicate-key')
- except NumberOutOfDomain:raise ValueError('number-out-of-domain')
+ def objpairs(pairs):return ObjPairs(pairs)
+ def pint(x):return NumToken(x,'int')
+ def pfloat(x):return NumToken(x,'float')
+ def pconst(x):return NumToken(x,'constant')
+ try:o=json.loads(s,object_pairs_hook=objpairs,parse_int=pint,parse_float=pfloat,parse_constant=pconst)
  except json.JSONDecodeError as e:
   if 'Extra data' in str(e):raise ValueError('trailing-bytes')
   raise ValueError('json-lexical-invalid')
- def walk(x):
-  if isinstance(x,float) or (isinstance(x,int) and not isinstance(x,bool) and not -(2**53-1)<=x<=2**53-1):raise ValueError('number-out-of-domain')
-  if isinstance(x,str) and not valid_scalar(x):raise ValueError('malformed-unicode')
-  if isinstance(x,list):
-   for v in x:walk(v)
-  if isinstance(x,dict):
-   for k,v in x.items():
-    if not valid_scalar(k,True):raise ValueError('key-out-of-domain')
-    walk(v)
- walk(o);return o
+ def dupscan(x):
+  if isinstance(x,ObjPairs):
+   seen=set()
+   for k,v in x.pairs:
+    if k in seen:return True
+    seen.add(k)
+    if dupscan(v):return True
+  elif isinstance(x,list):
+   for v in x:
+    if dupscan(v):return True
+  return False
+ if dupscan(o):raise ValueError('duplicate-key')
+ def keyscan(x):
+  if isinstance(x,ObjPairs):
+   for k,v in x.pairs:
+    if not valid_scalar(k,True):return True
+    if keyscan(v):return True
+  elif isinstance(x,list):
+   for v in x:
+    if keyscan(v):return True
+  return False
+ if keyscan(o):raise ValueError('key-out-of-domain')
+ def malformedscan(x):
+  if isinstance(x,str) and not valid_scalar(x):return True
+  if isinstance(x,ObjPairs):return any(malformedscan(v) for k,v in x.pairs)
+  if isinstance(x,list):return any(malformedscan(v) for v in x)
+  return False
+ if malformedscan(o):raise ValueError('malformed-unicode')
+ def numbad(x):
+  if not isinstance(x,NumToken):return False
+  if x.kind!='int' or x.text=='-0':return True
+  try:n=int(x.text)
+  except Exception:return True
+  return not -(2**53-1)<=n<=2**53-1
+ def numscan(x):
+  if numbad(x):return True
+  if isinstance(x,ObjPairs):return any(numscan(v) for k,v in x.pairs)
+  if isinstance(x,list):return any(numscan(v) for v in x)
+  return False
+ if numscan(o):raise ValueError('number-out-of-domain')
+ def conv(x):
+  if isinstance(x,ObjPairs):return {k:conv(v) for k,v in x.pairs}
+  if isinstance(x,list):return [conv(v) for v in x]
+  if isinstance(x,NumToken):return int(x.text)
+  return x
+ return conv(o)
 def digest_or_reason(o):
  if not isinstance(o,dict):raise ValueError('digest-root-not-object')
  return digest_payload(o)
@@ -357,6 +394,9 @@ def core_errors(row,obj,blobsha):
  da=obj['designAmendment']
  if da.get('baselineRedesignGitBlobSha256')!=BASELINES[row] or da.get('baselineBlobContentDigestRule')!='sha256-over-git-blob-content-bytes':return ['baseline-digest-mismatch']
  ms=obj.get('machineSchema',{})
+ try:schemaLock=digest_machine_schema(ms)
+ except Exception:return ['machine-schema-lock-violation']
+ if schemaLock!=SCHEMA_LOCKS[row]:return ['machine-schema-lock-violation']
  if ms.get('schemaVersion')!='em7p-sup-machine-schema.v4' or ms.get('root')!=TOP or ms.get('unknownFields')!='fail-closed':return ['machine-schema-invalid']
  for nm in ('contractShape','envelopeShapes'):
   if nm not in ms:return ['machine-schema-invalid']
@@ -516,8 +556,8 @@ def main():
  subjectRows=sorted(({'artifactRef':x['path'],'artifactDigestSha256':x['blobSha256'],'schemaVersion':SCHEMA_VERSIONS[x['artifactId']]} for x in artifactResults),key=lambda x:x['artifactRef'])
  subjectDigest=hashlib.sha256(b'em7plus/validation-subject/v2\0'+canon(subjectRows).encode()).hexdigest()
  result={
-  'schema':'em7plus-validation-transcript.v4',
-  'validatorVersion':'em7p-sup-strict-validator.v4',
+  'schema':'em7plus-validation-transcript.v5',
+  'validatorVersion':'em7p-sup-strict-validator.v5',
   'canonicalizationVectorResults':{'entries':vectorResults,'passed':vectorPass,'total':len(vectorResults),'specFailures':specFail},
   'artifactResults':artifactResults,
   'internalNegativeResults':{'entries':internal,'passed':internalPass,'total':len(internal)},

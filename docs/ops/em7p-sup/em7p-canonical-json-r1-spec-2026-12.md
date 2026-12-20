@@ -25,6 +25,8 @@ For every finite byte sequence, exactly one disposition is produced by applying 
 9. `digest-root-not-object` reject only for payload-digest verification if the accepted root JSON value is not an object. This does not make arrays invalid JSON input generally; it makes them outside payload-digest domain.
 10. Otherwise the input is accepted exactly once as a JSON value and canonicalized below. Boolean literals are exactly lowercase `true` and `false`; null literal is exactly `null`.
 
+Overlap oracle note: vectors `CV-N10` through `CV-N15` are exact duplicate-key/number-domain overlap probes. They all must reject as `duplicate-key` because rule 5 precedes rule 8. Positive controls `CV-P7`/`CV-P8` prove that repeated values and maximum-safe integers under distinct keys remain accepted.
+
 Insignificant whitespace is only U+0020, U+0009, U+000A, or U+000D occurring outside strings and between JSON lexical tokens. It is ignored for canonical output. It has no semantic significance and never changes array order or object membership.
 
 ## Canonical output byte rules
@@ -123,6 +125,36 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
       "id": "CV-N9-array-root-digest",
       "inputBytes": "[]",
       "rejectReason": "digest-root-not-object"
+    },
+    {
+      "id": "CV-N10-overlap-duplicate-float-second",
+      "inputBytes": "{\"a\":1,\"a\":1.0}",
+      "rejectReason": "duplicate-key"
+    },
+    {
+      "id": "CV-N11-overlap-duplicate-exponent-second",
+      "inputBytes": "{\"a\":1,\"a\":1e2}",
+      "rejectReason": "duplicate-key"
+    },
+    {
+      "id": "CV-N12-overlap-duplicate-negative-zero-second",
+      "inputBytes": "{\"a\":1,\"a\":-0}",
+      "rejectReason": "duplicate-key"
+    },
+    {
+      "id": "CV-N13-overlap-duplicate-float-first",
+      "inputBytes": "{\"a\":1.0,\"a\":1}",
+      "rejectReason": "duplicate-key"
+    },
+    {
+      "id": "CV-N14-overlap-duplicate-valid-integer-control",
+      "inputBytes": "{\"a\":1,\"a\":2}",
+      "rejectReason": "duplicate-key"
+    },
+    {
+      "id": "CV-N15-overlap-duplicate-large-integer-second",
+      "inputBytes": "{\"a\":1,\"a\":9007199254740993}",
+      "rejectReason": "duplicate-key"
     }
   ],
   "positiveVectors": [
@@ -186,6 +218,26 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
         ]
       },
       "payloadDigestSha256": "19e364479387cdb34151c845dadf304222a1f5d0111f7ef28d267a038123fb4c"
+    },
+    {
+      "canonicalBytes": "{\"a\":1,\"b\":1}",
+      "id": "CV-P7-distinct-keys-same-integer",
+      "inputBytes": "{\"a\":1,\"b\":1}",
+      "object": {
+        "a": 1,
+        "b": 1
+      },
+      "payloadDigestSha256": "a64c1743e3061d0b4eb55ec253de076626c9d7fd9656d3866df591474f150b75"
+    },
+    {
+      "canonicalBytes": "{\"a\":9007199254740991,\"b\":9007199254740991}",
+      "id": "CV-P8-distinct-keys-max-safe-integer",
+      "inputBytes": "{\"a\":9007199254740991,\"b\":9007199254740991}",
+      "object": {
+        "a": 9007199254740991,
+        "b": 9007199254740991
+      },
+      "payloadDigestSha256": "9caf4bdd342db942ecebba8db575dde6c9479c9bd60a3914175aad054193d567"
     }
   ],
   "schema": "em7plus-canonicalization-vectors.v2",

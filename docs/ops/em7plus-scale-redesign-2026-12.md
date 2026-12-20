@@ -462,24 +462,21 @@ Full validation/rebuild tidak boleh berada di final transaction. Final write-loc
 - `owner_read_retirement_approval`, `no_supported_consumer_evidence`, `audit_export_archive`, `migration_report_archive`, dan `strict_static_guard_evidence` tetap wajib. Export artifact rows tetap digest commitment, bukan rows embedded.
 - Final commit hanya marker/report/publication checks yang sudah diukur.
 
-### 6.5 Orchestrator/evidence cadence contract
+### 6.5 Orchestrator/evidence cadence contract — authority EM7P-SUP-02
 
-Production orchestrator harus diredesain menjadi chain controller dengan state machine:
+Machine authority untuk versioned CLI orchestrator, cadence schema, measurement binding, scale matrix reduced-order, dan SQLite metrics fallback adalah `docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md` (`em7p-sup02-evidence-cadence.v1`). Section ini hanya ringkasan non-authoritative.
 
-- membedakan `prepare` dan `finalize/commit` per stage;
-- membaca predecessor hash dari durable report/manifest, bukan copy manual yang tidak diverifikasi;
-- menolak artifact root reuse/cross-window/cross-installation;
-- menyimpan chain evidence manifest ordered;
-- tidak menjalankan stage berikutnya bila prior seal/verification incomplete;
-- memiliki idempotent recovery response per stage;
-- mencatat migration mode dan copy-forward/fallback binding.
+Konsekuensi normatif di dokumen ini:
 
-Evidence cadence current lima kali tidak boleh dihapus sepihak. Dua opsi harus dievaluasi measurement dan owner decision:
+- chain controller membedakan `prepare` dan `finalize/commit` per stage;
+- command surface local CLI versioned adalah `exact-money-em7plus-chain` dengan commands `prepare/finalize/status/verify/measure`; tidak ada network API;
+- predecessor/artifact/environment/installation/incarnation binding dibaca dari artifact refs, bukan copy manual;
+- serialized result memakai `em7plus-orchestrator-result.v1` dengan closed exit-code taxonomy dan idempotency key exact;
+- compatibility cadence lima slice tidak dihapus sepihak; consolidated derived-run hanya schema-defined candidate sampai owner memilih;
+- dual-path measurement wajib membandingkan kedua cadence tanpa mengagregasinya menjadi satu fakta;
+- measurement proxy tidak pernah menjadi `MEASURED`; unsupported environment menghasilkan evidence partial/blocked exact, bukan pass.
 
-1. **compatibility cadence:** lima evidence packages tetap, biaya quiet/scan/backup diukur penuh;
-2. **consolidated run evidence:** satu atau lebih evidence package digabung untuk offline derived migration run dengan versioning/algorithm amendment yang owner ratifikasi.
-
-Sampai owner memilih, implementation tidak boleh mengklaim consolidated cadence sah untuk production.
+Sampai owner memilih cadence production, implementation tidak boleh mengklaim consolidated cadence sah untuk production.
 
 ## 7. Interaction dengan copy-forward dan federated baseline
 
@@ -543,26 +540,15 @@ Harness wajib memberi label exact pada setiap run:
 
 Stage-isolated measurement sah untuk menemukan cost/memory EM7–EM10 tanpa menunggu EM6 selesai, tetapi chain acceptance tetap membutuhkan end-to-end evidence.
 
-### 8.2 Scale matrix
+### 8.2 Scale matrix — authority EM7P-SUP-02
 
-Scale minimum: 100k, 250k, 500k, 1M sale documents plus production-copy rehearsal. Untuk setiap scale, jalankan matrix:
+Scale matrix executable reduced-order adalah authority machine `EM7P-SUP-02`. Ringkasannya: acceptance scales 100k/250k/500k/1M sale documents plus production-copy rehearsal; debug smoke 1k bukan acceptance. Matrix prioritas exact, closure depths, repetitions, sampling deterministic seeded boundary-stratified, required cells never-skippable, dan partial environmental evidence semantics berada di artifact itu. Tidak boleh ada cherry-pick cell atau endless combinatorial expansion di luar matrix itu tanpa amendment versioned.
 
-| measurement | mode |
-|---|---|
-| EM7 validate/rebuild/finalize | full fallback shape dan copy-forward hot shape |
-| EM8 validate/rebuild/finalize | both modes |
-| EM9 readiness/activate | both modes |
-| EM10 copy/replace/retire | both modes |
-| evidence generation cadence current | measured explicitly |
-| end-to-end chain EM6–EM10 | bila EM6 implementation candidate tersedia |
-| verifier/backup/package validation | same input outputs |
-| restore/rollback/smoke | production-copy rehearsal minimum |
-
-Fixture shape harus mengikuti adversarial floor `CF-SCALE-PROD-1` sepanjang relevan: ratio rows/sale, closure inflation 1x/±4x/adversarial 8x clusters, lineage depth 0/1/2/5/10/64, mutable churn, audit tail, boundary exact `E0` ±1 microsecond, malformed/postdated rows, unicode/case/deep-path attachment metadata bila masuk scope, zero-row dan 100% rejection adversarial cases.
+Fixture shape tetap mengikuti adversarial floor `CF-SCALE-PROD-1` sepanjang relevan: ratio rows/sale, closure inflation 1x/±4x/adversarial 8x clusters, lineage depth 0/1/2/5/10/64, mutable churn, audit tail, boundary exact `E0` ±1 microsecond, malformed/postdated rows, unicode/case/deep-path attachment metadata bila masuk scope, zero-row dan 100% rejection adversarial cases.
 
 ### 8.3 Metrics wajib
 
-Untuk setiap phase (`preflight`, `input ingest`, `scan`, `validation`, `shadow build`, `archive write`, `archive replay`, `prefinal verification`, `final commit`, `verifier`, `checkpoint`, `evidence export`, `backup`, `restore`, `smoke`) catat:
+Machine field/cardinality exact untuk measurement artifact adalah authority `EM7P-SUP-02`. Sebagai ringkasan non-authoritative, untuk setiap phase (`preflight`, `input ingest`, `scan`, `validation`, `shadow build`, `archive write`, `archive replay`, `prefinal verification`, `final commit`, `verifier`, `checkpoint`, `evidence export`, `backup`, `restore`, `smoke`) catat minimum:
 
 - wall time dan CPU time;
 - rows/sec dan bytes/sec;
@@ -601,7 +587,7 @@ Setiap test menyatakan expected state exact: resume valid, `final_committed`, te
 
 ### 8.5 Environmental failure reporting
 
-Bila satu scale tidak dapat dijalankan, failure report machine-readable wajib memuat:
+Bila satu scale tidak dapat dijalankan, failure report machine-readable mengikuti schema/field exact `EM7P-SUP-02`; ringkasan minimum wajib memuat:
 
 - OS/hardware/RAM/free disk per volume/filesystem;
 - Node/V8/SQLite/driver/zlib versions;

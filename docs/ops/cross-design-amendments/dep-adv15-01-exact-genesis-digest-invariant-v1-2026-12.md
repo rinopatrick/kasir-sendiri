@@ -80,6 +80,8 @@ def one(v,r):
  if r=='hex64':return isinstance(v,str) and bool(HEX.fullmatch(v))
  if r=='decimal':return isinstance(v,str) and bool(DEC.fullmatch(v))
  if r=='decimal-array':return isinstance(v,list) and all(isinstance(x,str) and DEC.fullmatch(x) for x in v) and len(v)==len(set(v))
+ if r=='hex64-array':return isinstance(v,list) and all(isinstance(x,str) and HEX.fullmatch(x) for x in v) and len(v)==len(set(v))
+ if r=='hexbytes':return isinstance(v,str) and len(v)%2==0 and bool(re.fullmatch(r'[0-9a-f]*',v))
  if r=='sdecimal':return isinstance(v,str) and bool(SDEC.fullmatch(v))
  if r=='token':return isinstance(v,str) and bool(TOK.fullmatch(v))
  if r=='bool':return isinstance(v,bool)

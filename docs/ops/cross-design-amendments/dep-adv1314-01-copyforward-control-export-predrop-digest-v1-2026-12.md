@@ -22,7 +22,7 @@ This is the single consolidated design candidate for this dependency in this lan
 | `createdAtUtcMicros` | `decimal` | required; no omission |
 | `sessionId` | `token` | required; no omission |
 | `eventCount` | `decimal` | required; no omission |
-| `preDropEventDigests` | `array-token` | required; no omission |
+| `preDropEventDigests` | `hex64-array` | required; no omission |
 | `combinedControlPlaneDigest` | `hex64` | required; no omission |
 | `controlExportFaithfulness` | `enum:PENDING|FAITHFUL|UNFAITHFUL` | required; no omission |
 
@@ -30,7 +30,7 @@ Arrays typed `refs` are sorted by `(schemaName,schemaVersion,objectRef,sha256)` 
 
 ## 3. Domain contract exact
 
-`copyforward-control-export.v1` is a faithful pre-drop export: every cf_session control-plane event that exists before target drop is streamed in canonical order and assigned one SHA-256 digest over its canonical event bytes. `eventCount` is exact cardinality. `combinedControlPlaneDigest` is SHA-256 over LF-terminated lines: literal `cf-session-control-plane-predrop/v1`, session id, event count, then each pre-drop event digest in order. `copyforward-control-plane-predrop-digest.v1` is the tiny companion committing exactly `(sessionId,eventCount,combinedControlPlaneDigest)`; it is not a substitute for the export. Until both artifacts are produced and validators pass, `controlExportFaithfulness` remains `UNRESOLVED-ADV14` in upstream status language; the enum here is fixture-local and does not mark production evidence faithful.
+`copyforward-control-export.v1` is a faithful pre-drop export: every cf_session control-plane event that exists before target drop is streamed in canonical order and assigned one SHA-256 digest over its canonical event bytes. Canonical order is exactly the pre-drop cf_session control sequence order; `preDropEventDigests` is an order-bearing array and must not be sorted or deduplicated beyond exact event multiplicity. `eventCount` is exact cardinality. `combinedControlPlaneDigest` is SHA-256 over LF-terminated lines: literal `cf-session-control-plane-predrop/v1`, session id, event count, then each pre-drop event digest in order. `copyforward-control-plane-predrop-digest.v1` is the tiny companion committing exactly `(sessionId,eventCount,combinedControlPlaneDigest)`; it is not a substitute for the export. Until both artifacts are produced and validators pass, `controlExportFaithfulness` remains `UNRESOLVED-ADV14` in upstream status language; the enum here is fixture-local and does not mark production evidence faithful.
 
 ## 4. Embedded golden vector machine bytes
 
@@ -74,12 +74,14 @@ def canon(v):
  if isinstance(v,dict):return '{'+','.join(esc(k)+':'+canon(v[k]) for k in sorted(v,key=lambda x:x.encode('utf-16-be')))+'}'
  raise TypeError('numeric forbidden')
 def sha(s):return hashlib.sha256(s.encode()).hexdigest()
-F={'schema': 'const:copyforward-control-export.v1', 'artifactVersion': 'const:1', 'proofId': 'token', 'environment': 'enum:fixture|rehearsal|production', 'algorithmVersion': 'const:cf-session-predrop-streaming-digest-v1', 'inputRefs': 'refs', 'outputDigest': 'hex64', 'producer': 'token', 'consumers': 'array-token', 'createdAtUtcMicros': 'decimal', 'sessionId': 'token', 'eventCount': 'decimal', 'preDropEventDigests': 'array-token', 'combinedControlPlaneDigest': 'hex64', 'controlExportFaithfulness': 'enum:PENDING|FAITHFUL|UNFAITHFUL'}
+F={'schema': 'const:copyforward-control-export.v1', 'artifactVersion': 'const:1', 'proofId': 'token', 'environment': 'enum:fixture|rehearsal|production', 'algorithmVersion': 'const:cf-session-predrop-streaming-digest-v1', 'inputRefs': 'refs', 'outputDigest': 'hex64', 'producer': 'token', 'consumers': 'array-token', 'createdAtUtcMicros': 'decimal', 'sessionId': 'token', 'eventCount': 'decimal', 'preDropEventDigests': 'hex64-array', 'combinedControlPlaneDigest': 'hex64', 'controlExportFaithfulness': 'enum:PENDING|FAITHFUL|UNFAITHFUL'}
 def one(v,r):
  if r.startswith('const:'):return v==r[6:]
  if r=='hex64':return isinstance(v,str) and bool(HEX.fullmatch(v))
  if r=='decimal':return isinstance(v,str) and bool(DEC.fullmatch(v))
  if r=='decimal-array':return isinstance(v,list) and all(isinstance(x,str) and DEC.fullmatch(x) for x in v) and len(v)==len(set(v))
+ if r=='hex64-array':return isinstance(v,list) and all(isinstance(x,str) and HEX.fullmatch(x) for x in v) and len(v)==len(set(v))
+ if r=='hexbytes':return isinstance(v,str) and len(v)%2==0 and bool(re.fullmatch(r'[0-9a-f]*',v))
  if r=='sdecimal':return isinstance(v,str) and bool(SDEC.fullmatch(v))
  if r=='token':return isinstance(v,str) and bool(TOK.fullmatch(v))
  if r=='bool':return isinstance(v,bool)

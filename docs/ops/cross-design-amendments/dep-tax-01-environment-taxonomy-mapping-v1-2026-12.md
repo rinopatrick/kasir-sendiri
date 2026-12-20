@@ -57,6 +57,7 @@ Canonical UTF-8 object bytes (one line; no trailing newline inside object):
 | `ND-TAX-002` | `['copyRole']` | `COPYROLE_OVERLAY_MISMATCH` |
 | `ND-TAX-003` | `['trackId']` | `TRACK_NULLABILITY_MISMATCH` |
 | `ND-TAX-004` | `['artifactPurpose']` | `REHEARSAL_AS_PRODUCTION` |
+| `ND-TAX-005` | `['ownerLegacyEnvironment']` | `OWNER_LEGACY_MAPPING_MISMATCH` |
 
 A validator accepting any mutant, returning a different error for the stated mutant class, or treating prose as schema is invalid.
 
@@ -83,6 +84,8 @@ def one(v,r):
  if r=='hex64':return isinstance(v,str) and bool(HEX.fullmatch(v))
  if r=='decimal':return isinstance(v,str) and bool(DEC.fullmatch(v))
  if r=='decimal-array':return isinstance(v,list) and all(isinstance(x,str) and DEC.fullmatch(x) for x in v) and len(v)==len(set(v))
+ if r=='hex64-array':return isinstance(v,list) and all(isinstance(x,str) and HEX.fullmatch(x) for x in v) and len(v)==len(set(v))
+ if r=='hexbytes':return isinstance(v,str) and len(v)%2==0 and bool(re.fullmatch(r'[0-9a-f]*',v))
  if r=='sdecimal':return isinstance(v,str) and bool(SDEC.fullmatch(v))
  if r=='token':return isinstance(v,str) and bool(TOK.fullmatch(v))
  if r=='bool':return isinstance(v,bool)
@@ -106,9 +109,16 @@ def semantic(o):
  if o['copyRole']=='pristine' and o['mutationOverlay']!='none':return 'COPYROLE_OVERLAY_MISMATCH'
  if o['copyRole']=='controlled-clone' and o['mutationOverlay']!='controlled-diagnostic':return 'COPYROLE_OVERLAY_MISMATCH'
  if o['copyRole']=='controlled-clone' and o['dataClass']!='production-copy':return 'CONTROLLED_CLONE_NOT_PRODUCTION_COPY'
- if o['copyRole']=='pristine' and o['trackClass']!='pure-copy-correctness-scale':return 'PRISTINE_TRACK_MISMATCH'
- if o['copyRole']=='controlled-clone' and o['trackClass']!='controlled-churn-diagnostic':return 'CONTROLLED_TRACK_MISMATCH'
+ if o['trackClass'] is not None:
+  if o['copyRole']=='pristine' and o['trackClass']!='pure-copy-correctness-scale':return 'PRISTINE_TRACK_MISMATCH'
+  if o['copyRole']=='controlled-clone' and o['trackClass']!='controlled-churn-diagnostic':return 'CONTROLLED_TRACK_MISMATCH'
  if o['canonicalEnvironment']=='rehearsal' and o['artifactPurpose']=='production-evidence':return 'REHEARSAL_AS_PRODUCTION'
+ le=o['ownerLegacyEnvironment']
+ if le is not None:
+  if le=='FIXTURE' and o['canonicalEnvironment']!='fixture':return 'OWNER_LEGACY_MAPPING_MISMATCH'
+  if le=='REHEARSAL' and o['canonicalEnvironment']!='rehearsal':return 'OWNER_LEGACY_MAPPING_MISMATCH'
+  if le=='PRODUCTION' and o['canonicalEnvironment']!='production':return 'OWNER_LEGACY_MAPPING_MISMATCH'
+  if le=='PRODUCTION_COPY' and not (o['canonicalEnvironment']=='rehearsal' and o['dataClass']=='production-copy'):return 'OWNER_LEGACY_MAPPING_MISMATCH'
  return 'PASS'
 
 def valid(o):
@@ -130,7 +140,7 @@ def mut(o,path,val):
  if val=='<DROP>':cur.pop(path[-1])
  else:cur[path[-1]]=val
  return x
-N=[('ND-TAX-001', ['canonicalEnvironment'], 'REHEARSAL', 'BAD_FIELD:canonicalEnvironment'), ('ND-TAX-002', ['copyRole'], 'controlled-clone', 'COPYROLE_OVERLAY_MISMATCH'), ('ND-TAX-003', ['trackId'], None, 'TRACK_NULLABILITY_MISMATCH'), ('ND-TAX-004', ['artifactPurpose'], 'production-evidence', 'REHEARSAL_AS_PRODUCTION')]
+N=[('ND-TAX-001', ['canonicalEnvironment'], 'REHEARSAL', 'BAD_FIELD:canonicalEnvironment'), ('ND-TAX-002', ['copyRole'], 'controlled-clone', 'COPYROLE_OVERLAY_MISMATCH'), ('ND-TAX-003', ['trackId'], None, 'TRACK_NULLABILITY_MISMATCH'), ('ND-TAX-004', ['artifactPurpose'], 'production-evidence', 'REHEARSAL_AS_PRODUCTION'), ('ND-TAX-005', ['ownerLegacyEnvironment'], 'PRODUCTION', 'OWNER_LEGACY_MAPPING_MISMATCH')]
 rr=[]
 for i,p,v,e in N:
  got=valid(mut(P,p,v));rr.append({'id':i,'expected':e,'actual':got,'pass':got==e})
@@ -142,7 +152,7 @@ print(json.dumps(out,sort_keys=True,separators=(',',':')))
 Committed transcript JSON:
 
 ```json
-{"allNegativePass":true,"negativeResults":[{"actual":"BAD_FIELD:canonicalEnvironment","expected":"BAD_FIELD:canonicalEnvironment","id":"ND-TAX-001","pass":true},{"actual":"COPYROLE_OVERLAY_MISMATCH","expected":"COPYROLE_OVERLAY_MISMATCH","id":"ND-TAX-002","pass":true},{"actual":"TRACK_NULLABILITY_MISMATCH","expected":"TRACK_NULLABILITY_MISMATCH","id":"ND-TAX-003","pass":true},{"actual":"REHEARSAL_AS_PRODUCTION","expected":"REHEARSAL_AS_PRODUCTION","id":"ND-TAX-004","pass":true}],"positiveLength":611,"positiveSha256":"a27fb1bf46e07ee4ed1ea60581ce4966a520b2a5face35bee01c7a5dff0f1ea0","positiveValid":"PASS","schema":"embedded-validator-transcript.v1","validatorFor":"embedded-positive-object","verdict":"PASS"}
+{"allNegativePass":true,"negativeResults":[{"actual":"BAD_FIELD:canonicalEnvironment","expected":"BAD_FIELD:canonicalEnvironment","id":"ND-TAX-001","pass":true},{"actual":"COPYROLE_OVERLAY_MISMATCH","expected":"COPYROLE_OVERLAY_MISMATCH","id":"ND-TAX-002","pass":true},{"actual":"TRACK_NULLABILITY_MISMATCH","expected":"TRACK_NULLABILITY_MISMATCH","id":"ND-TAX-003","pass":true},{"actual":"REHEARSAL_AS_PRODUCTION","expected":"REHEARSAL_AS_PRODUCTION","id":"ND-TAX-004","pass":true},{"actual":"OWNER_LEGACY_MAPPING_MISMATCH","expected":"OWNER_LEGACY_MAPPING_MISMATCH","id":"ND-TAX-005","pass":true}],"positiveLength":611,"positiveSha256":"a27fb1bf46e07ee4ed1ea60581ce4966a520b2a5face35bee01c7a5dff0f1ea0","positiveValid":"PASS","schema":"embedded-validator-transcript.v1","validatorFor":"embedded-positive-object","verdict":"PASS"}
 ```
 
 ## 7. Registry enrollment mapping exact

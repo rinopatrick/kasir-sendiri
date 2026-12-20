@@ -46,19 +46,24 @@
     {
       "artifactId": "EM7P-SUP-01",
       "expectedFailure": "schema-closure-violation",
-      "id": "R2-P03-SUP01-BARRIER-REMOVED",
+      "id": "R2-P03-SUP01-DUPLICATE-BARRIER-ENTRY",
       "mutationPatch": [
         {
-          "index": 4,
-          "op": "remove-index",
+          "index": 1,
+          "op": "insert",
           "path": [
             "contract",
             "applicationOpenBarrier"
-          ]
+          ],
+          "value": {
+            "key": "schema905LaneVerified",
+            "requiredValue": true
+          }
         }
       ],
       "probeClass": "adversarial-reseal",
       "recomputeDigestAfterMutation": true,
+      "reviewerProbe": "SUP-01 duplicate string/entry in applicationOpenBarrier must fail uniqueness/cardinality closure",
       "sourceProbeId": "reviewer-11"
     },
     {
@@ -173,7 +178,7 @@
             0,
             "shadowName"
           ],
-          "value": 7
+          "value": 42
         }
       ],
       "probeClass": "adversarial-reseal",
@@ -202,9 +207,20 @@
     },
     {
       "artifactId": "EM7P-SUP-07A",
-      "expectedFailure": "state-graph-endpoint-invalid",
+      "expectedFailure": "schema-closure-violation",
       "id": "R2-P11-SUP07A-BAD-ENDPOINT",
       "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            0,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
         {
           "op": "set",
           "path": [
@@ -215,10 +231,319 @@
             1
           ],
           "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            1,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            1,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            2,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            2,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            3,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            3,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            4,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            4,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            5,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            5,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            6,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            6,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            7,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            7,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            8,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            8,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            9,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            9,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            10,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            10,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            11,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            11,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            12,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            12,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            13,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            13,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            14,
+            0
+          ],
+          "value": "NO-SUCH-STATE"
+        },
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            14,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
         }
       ],
       "probeClass": "adversarial-reseal",
       "recomputeDigestAfterMutation": true,
+      "reviewerProbe": "SUP-07A all transition endpoints invalid must fail closed graph endpoint validation",
       "sourceProbeId": "reviewer-11"
     },
     {

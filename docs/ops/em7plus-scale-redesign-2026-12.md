@@ -239,7 +239,7 @@ Source baseline: `src/db/exact-money-em9-cutover.ts`.
 
 `validateExactStorageReadiness` (line ±74) melakukan readiness scans/aggregates atas exact columns. `BEGIN IMMEDIATE` activation dimulai di line ±166 sebelum precondition validation selesai. Ini berarti scan linear dapat berjalan sambil write-lock dipegang. Memory failure lebih kecil daripada EM7/EM10 karena aggregate rows tidak selalu dimaterialkan, tetapi final-lock risk tetap nyata.
 
-Control-plane EM9 tidak butuh chunked row copy, tetapi kontrak harus memindahkan semantic readiness scan ke pre-final validation dan menyisakan token/binding equality plus state/report writes di activation transaction.
+Control-plane EM9 tidak butuh chunked row copy, tetapi kontrak harus memindahkan semantic readiness scan ke pre-final validation dan menyisakan token/binding equality plus state/report writes di migration-final-commit transaction.
 
 ### 4.4 EM10 — retirement paling berbahaya setelah EM7
 
@@ -293,7 +293,7 @@ Kontrak berikut adalah design contract candidates yang harus diratifikasi owner 
 
 ### 5.2 Model fisik shadow-target/blue-green — authority EM7P-SUP-01
 
-Production-scale design-authoritative path adalah **shadow-target/blue-green derived artifact** sesuai machine contract `docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md` (`em7p-sup01-shadow-target-architecture.v1`). Section ini hanya ringkasan non-authoritative; file amendment itu adalah authority tunggal untuk state machine, placement shadow rows, open barrier, compatibility commitments, dan failure rules.
+Production-scale design-authoritative path adalah **shadow-target/blue-green derived artifact** sesuai machine contract `docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md` (`em7p-sup01-shadow-target-architecture.v2`). Section ini hanya ringkasan non-authoritative; file amendment itu adalah authority tunggal untuk state machine, placement shadow rows, open barrier, compatibility commitments, dan failure rules.
 
 Konsekuensi operasional yang tetap normatif di dokumen ini:
 
@@ -309,44 +309,34 @@ Direct in-place production mutation bukan path equivalent. Bila owner ingin memp
 
 ### 5.3 Common workspace/evidence artifacts — authority EM7P-SUP-03
 
-Machine authority untuk artifact/format names, versioned registry matrix, canonical artifact rows, producer/consumer, cardinality/ordering, digest binding, archive equations, invariant equation matrix, dan enrollment mechanics adalah `docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md` (`em7p-sup03-artifact-format-registry.v1`). Section ini hanya ringkasan non-authoritative; tidak ada proposal terpisah di dokumen ini yang boleh dibaca sebagai authority kedua.
+Machine authority untuk artifact/format names, versioned registry matrix, canonical artifact rows, producer/consumer, cardinality/ordering, digest binding, archive equations, invariant equation matrix, dan enrollment mechanics adalah `docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md` (`em7p-sup03-artifact-format-registry.v2`). Section ini hanya ringkasan non-authoritative; tidak ada proposal terpisah di dokumen ini yang boleh dibaca sebagai authority kedua.
 
 Artifact family minimum meliputi input inventory, execution contract, workspace descriptor, stage archive rows/chunks/manifest, chain evidence manifest, evidence cadence, orchestrator result, scale measurement, schema inventory, publication plan, runtime writer inventory, migration-state cleanup evidence, validation transcript, dan canonicalization suite. Matrix enrollment-ready tersebut sengaja tetap `deferred-out-of-scope` sampai registry revision/owner-ratified revalidation aktual; artifact ini tidak mengklaim enrollment sudah terjadi.
 
+Registry integration path machine-enumerable untuk amendment family ini: (1) SUP markdown artifacts adalah dependency documents git-tracked, bukan registry artifact rows canonical JSON; (2) document identity adalah external SHA-256 atas git blob content bytes; embedded payload digest hanya validation self-digest; (3) canonicalization dialect `em7plus-canonical-json-r2` belum registered dan memerlukan explicit registry dialect amendment sebelum artifact-row enrollment apapun; (4) registry lane harus mengklasifikasi semantic movement redesign, memperbarui dependency pin redesign ke final blob digest evaluated commit, mencatat lima path `docs/ops/em7p-sup/` sebagai added dependency paths+digests, menjalankan revalidation executor/transcript, dan tetap menjaga family `em7plus-proposal-formats` `deferred-out-of-scope` sampai owner/ratified upgrade. Tidak ada silent normalization upgrade.
+
 Artifact ini additive terhadap artifact owner/current. Ia tidak menggantikan semantic snapshot, serial lock, drill bundle, export digest, atau migration reports kecuali owner meratifikasi versioning baru.
 
-### 5.4 Common state machine
+### 5.4 Common state machine — withdrawn legacy vocabulary
 
-State exact dapat disesuaikan per slice, tetapi vocabulary minimum harus konsisten:
+`WITHDRAWN-NON-NORMATIVE-BY-EM7P-SUP-R2-TEMPLATEFIX`: vocabulary lowercase legacy yang sebelumnya berada di section ini (`initialized`, `input_inventory_sealed`, `scanning`, `scan_complete`, `shadow_building`, `shadow_build_complete`, `archive_sealed`, `prefinal_validated`, `final_ready`, `final_committed`, `evidence_exported`, `sealed`, `quarantined`, dan varian failure-nya) **withdrawn sebagai authority**. Ia hanya histori editorial dan tidak boleh dibaca active/normative, tidak boleh dipakai implementation contract, dan tidak mempunyai mapping satu-satu yang diklaim karena vocabulary itu mencampur stage-attempt lifecycle, topology lifecycle, publication state, dan evidence lifecycle.
 
-```text
-initialized
-input_inventory_sealed
-scanning
-scan_complete
-validation_failed_evidence_sealed
-shadow_building
-shadow_build_complete
-verification_failed_evidence_sealed
-archive_sealed
-prefinal_validated
-final_ready
-final_committed
-evidence_exported
-sealed
-preflight_failed
-aborted_preseal
-quarantined
-```
+Authority allocation tunggal sekarang:
 
-Rules:
+| topik | authority machine |
+|---|---|
+| topology shadow-target/blue-green, failure/quarantine/discard safety envelope, activation guard | `EM7P-SUP-01` schema `em7p-sup01-shadow-target-architecture.v2` |
+| workspace identity, fencing, resume, stage-attempt lifecycle | `EM7P-SUP-07A` schema `em7p-sup07a-em6-staging-lineage-lifecycle.v2` |
+| EM6 staging/lineage lifecycle, cleanup evidence, drop eligibility technical | `EM7P-SUP-07A` schema yang sama |
+| artifact lifecycle/enrollment/archive digest/trust-chain object shape | `EM7P-SUP-03` schema `em7p-sup03-artifact-format-registry.v2` |
+| schema object publication/crash matrix | `EM7P-SUP-04` schema `em7p-sup04-schema-publication-strategy.v2` |
 
-- crash sebelum `final_committed` => resume dari checkpoint terakhir setelah input/binding/writer-stop continuity diverifikasi ulang;
-- terminal validation/verification failure => evidence diagnostic immutable, tidak ditimpa; retry memerlukan input/data-binding evaluation explicit;
-- crash sesudah `final_committed` tetapi sebelum response => recovery response harus `final_committed`, bukan no-op/failure;
-- workspace corrupt/absent sebelum commit => fail closed; sesudah committed evidence valid => diagnostic saja;
-- inconsistent immutable report/manifest/binding/consumption marker => `quarantined`, tidak auto-repair;
-- partial derived target tidak pernah menjadi operational database.
+Dua istilah yang sebelumnya ambiguous dipisah exact:
+
+1. `migration-final-commit-transaction` adalah write transaction migration-internal yang meminimized final marker/report/publication checks; ia bukan blue/green activation dan bukan owner operational cutover.
+2. `owner-operational-cutover` adalah activation blue/green owner-gated setelah sealed candidate/evidence barrier; ia berada di luar migration write transaction dan diatur `EM7P-SUP-01`.
+
+Sweep rule: setiap occurrence `activation transaction` atau `migration-final-commit transaction` dalam dokumen ini harus dibaca sebagai `migration-final-commit-transaction` hanya bila konteksnya stage-local write transaction; ia tidak pernah berarti `owner-operational-cutover`. Bila suatu statement tidak cocok dengan pemisahan ini, statement itu invalid dan harus diamendemen, bukan ditafsirkan bebas.
 
 ### 5.5 Query/index/memory contract
 
@@ -372,13 +362,13 @@ Ini adalah **design measurement budget**, bukan owner-approved production thresh
 
 ### 5.6 Schema inventory/publication strategy — authority EM7P-SUP-04
 
-Machine authority untuk schema inventory artifact, publication plan, schema version mapping 901–905, shadow object naming/placement, index build timing, publication ordering, crash matrix, exact stock authority, dan runtime writer inventory adalah `docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md` (`em7p-sup04-schema-publication-strategy.v1`). Section ini hanya ringkasan non-authoritative.
+Machine authority untuk schema inventory artifact, publication plan, schema version mapping 901–905, shadow object naming/placement, index build timing, publication ordering, crash matrix, exact stock authority, dan runtime writer inventory adalah `docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md` (`em7p-sup04-schema-publication-strategy.v2`). Section ini hanya ringkasan non-authoritative.
 
 Konsekuensi normatif: replaced source tables tidak menjadi active objects besar pada derived target; rows ditransformasi ke registered shadow tables selama prepare. Index linear dibangun pada shadow tables sebelum seal dengan final logical index names. Publication transaction hanya metadata-only rename/trigger/view/marker/report/journal steps. Runtime complete sqlite_schema inventory tetap evidence measured wajib; design inventory migration-controlled tidak pernah menggantikannya.
 
 ### 5.7 Workspace/fencing/resume dan EM6 staging lifecycle — authority EM7P-SUP-07A
 
-Machine authority untuk workspace identity, input/execution binding hash, fence token, resume rules, cross-stage handoff, EM6 staging/lineage lifecycle, consumer matrix, cleanup evidence schema, dan drop-timing constraints adalah `docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md` (`em7p-sup07a-em6-staging-lineage-lifecycle.v1`). Section ini hanya ringkasan non-authoritative.
+Machine authority untuk workspace identity, input/execution binding hash, fence token, resume rules, cross-stage handoff, EM6 staging/lineage lifecycle, consumer matrix, cleanup evidence schema, dan drop-timing constraints adalah `docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md` (`em7p-sup07a-em6-staging-lineage-lifecycle.v2`). Section ini hanya ringkasan non-authoritative.
 
 Workspace adalah per-stage sidecar, bukan runtime overlay dan bukan cross-stage authority. Resume valid hanya untuk fence token identical plus artifact-bound checkpoint. Cross-stage handoff hanya sealed target artifact refs plus chain evidence manifest digest. Tidak ada automatic drop EM6 staging/lineage objects.
 
@@ -412,7 +402,7 @@ Sebelum scan/rebuild apa pun:
 - Rows final exact ditulis deterministic ke shadow objects/tables migration-only dalam batch transactions kecil.
 - Batch checkpoint mencatat key range, rows, bytes, batch hash, schema/object version, dan resume ordinal.
 - Insert/copy memakai `INSERT ... SELECT` ter-index bila aman, atau batched iterator dengan prepared statement. Ordering logical tidak boleh bergantung physical rowid accident.
-- Index/trigger/final object construction mengikuti publication contract `EM7P-SUP-04`; pekerjaan linear tidak terjadi di final activation transaction dan tidak boleh ada object temporary/unregistered.
+- Index/trigger/final object construction mengikuti publication contract `EM7P-SUP-04`; pekerjaan linear tidak terjadi di migration-final-commit transaction dan tidak boleh ada object temporary/unregistered.
 - Table proof hash dihitung streaming selama write atau verification pass, bukan array hash rows.
 
 #### 6.1.4 Pre-final verification
@@ -451,7 +441,7 @@ Full validation/rebuild tidak boleh berada di final transaction. Final write-loc
 - `validateExactStorageReadiness` dipindah ke pre-final readiness scan outside `BEGIN IMMEDIATE` activation.
 - Readiness scan harus set-based/index-aware; setiap scan masuk access-path matrix.
 - Hasil scan ditulis sebagai readiness token/manifest di workspace atau durable migration-only table.
-- Activation transaction hanya verify token/binding/artifact/predecessor/state lalu menulis activation report/state. Scan linear tidak boleh terjadi di dalam write transaction.
+- EM9 migration-final-commit transaction hanya verify token/binding/artifact/predecessor/state lalu menulis activation report/state stage-local. Scan linear tidak boleh terjadi di dalam write transaction. Transaction ini bukan owner-operational-cutover blue/green.
 - Runtime writer matrix mengikuti artifact/schema exact `EM7P-SUP-04`; inventory generated/verified dari static scan + runtime inventory + migration control-table audit. Unsupported/unknown writer exactness adalah downstream hard gate.
 - Drill/continuity artifact validation tetap fail closed. Activation tetap bukan production GO.
 
@@ -468,7 +458,7 @@ Full validation/rebuild tidak boleh berada di final transaction. Final write-loc
 
 ### 6.5 Orchestrator/evidence cadence contract — authority EM7P-SUP-02
 
-Machine authority untuk versioned CLI orchestrator, cadence schema, measurement binding, scale matrix reduced-order, dan SQLite metrics fallback adalah `docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md` (`em7p-sup02-evidence-cadence.v1`). Section ini hanya ringkasan non-authoritative.
+Machine authority untuk versioned CLI orchestrator, cadence schema, measurement binding, scale matrix reduced-order, dan SQLite metrics fallback adalah `docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md` (`em7p-sup02-evidence-cadence.v2`). Section ini hanya ringkasan non-authoritative.
 
 Konsekuensi normatif di dokumen ini:
 
@@ -580,7 +570,7 @@ Kill/resume wajib diuji pada minimum windows berikut untuk setiap stage yang mel
 11. saat evidence export/package copy;
 12. saat checkpoint/truncate/rename/fsync.
 
-Setiap test menyatakan expected state exact: resume valid, `final_committed`, terminal failure evidence sealed, abort pre-seal, atau quarantine. Tidak boleh hanya assert process tidak crash.
+Setiap test menyatakan expected state exact: resume valid, `FINAL-COMMITTED`, `FAILED-CLOSED` dengan evidence sealed, abort pre-seal, atau `QUARANTINED` sesuai authority `EM7P-SUP-07A`. Tidak boleh hanya assert process tidak crash.
 
 ### 8.5 Environmental failure reporting
 
@@ -620,7 +610,7 @@ Peak diukur selama run, bukan final size saja. Full fallback harus memasukkan ke
 Final-lock model wajib membedakan:
 
 - final stage commit pada derived target;
-- final activation/cutover operational;
+- `owner-operational-cutover` sesuai EM7P-SUP-01;
 - checkpoint/truncate file;
 - protected backup final;
 - writer reopen gate.
@@ -634,7 +624,7 @@ Rollback dibedakan tegas:
 1. **Pre-seal derived target:** discard/quarantine target/workspace dan rebuild dari immutable input. Tidak ada reverse SQL terhadap immutable business facts.
 2. **Post-seal pre-cutover:** target tidak diaktifkan; quarantine/discard mengikuti data-protection policy. Production lama tetap authoritative.
 3. **Post-cutover incident:** restore-only/continuity lane sesuai owner-approved runbook. Tidak ada reverse merge otomatis.
-4. **Direct in-place fallback bila owner memintanya:** hanya boleh maju bila final transaction/backup/restore posture diukur; namun dokumen ini tidak merekomendasikannya sebagai path production-scale default.
+4. **Direct in-place fallback bila owner memintanya:** hanya boleh maju bila final transaction/backup/restore posture diukur; namun direct in-place tidak equivalent sebagai evidence class terhadap shadow-target/blue-green dan tidak boleh memakai evidence/architecture posture artifact EM7P-SUP-01 tanpa amendment terpisah.
 
 Recovery tidak boleh bergantung pada live recompute data input setelah input dimutasi/diganti. Trust anchor adalah immutable report+metadata+sealed archive/evidence manifest. Workspace hanya diagnostic post-commit.
 
@@ -661,7 +651,7 @@ Dokumen ini tidak memutuskan gates berikut. Mereka harus dibawa ke Patrick/owner
 
 Owner gates tambahan yang ditemukan lane ini dan harus diratifikasi sebelum implementation dispatch:
 
-1. apakah shadow-target/blue-green derived artifact menjadi architecture resmi EM7+ — technical design contract candidate ada di EM7P-SUP-01, owner ratification tetap terbuka;
+1. shadow-target/blue-green derived artifact **bukan lagi unresolved design choice di dokumen ini**: design-authoritative contract candidate ada di EM7P-SUP-01. Yang tetap owner gate adalah implementation dispatch, deployment risk, downtime/window, dan production GO — bukan pemilihan ulang design row DESIGN-AUTHORITATIVE;
 2. apakah evidence cadence lima slice dipertahankan atau diganti consolidated versioned contract — schema/cadence candidates dan measurement binding ada di EM7P-SUP-02, owner selection tetap terbuka;
 3. artifact/format names dan registry enrollment — matrix enrollment-ready ada di EM7P-SUP-03, registry revision/owner-ratified revalidation tetap terbuka;
 4. schema inventory/publication strategy untuk shadow objects dan final exact schema — technical publication contract candidate ada di EM7P-SUP-04, owner/deployment-risk ratification tetap terbuka;
@@ -757,22 +747,23 @@ Scope validator strict:
 - membaca artifacts dari committed git blob bytes `HEAD:<path>`, bukan working tree;
 - menolak BOM/CR contamination dan multiple/missing `json-machine` fence;
 - strict JSON parse dengan duplicate keys fail-closed;
-- canonicalization round-trip UTF-8/no-BOM, object keys sorted by UTF-16 code unit, arrays ordered, safe integers only;
-- schema closure/common authority fields/design amendment binding;
-- recompute `machinePayloadDigestSha256` exact;
-- golden vectors positive canonical-byte and digest pass;
+- canonicalization `em7plus-canonical-json-r2`: UTF-8/no-BOM, ASCII object keys sorted, arrays ordered, exact shortest string escaping, safe integers only, no trailing bytes;
+- closed root schema, recursive contract shape/cardinality/nullability, enum-version presence, closure adapter, registry integration model;
+- recompute `machinePayloadDigestSha256` dengan domain separator exact `em7plus/amendment-payload/v2` + NUL;
+- golden vectors positive canonical-byte and digest pass, termasuk escaping/non-ASCII vector;
 - row-specific semantic contract checks;
-- deterministic negative mutations dengan expected failure token exact.
+- negative machine fixtures executable dari `mutationPatch`, dengan expected failure token exact singleton dan positive/negative disjointness;
+- transcript memuat `artifactRefs` v2 candidate, unstable `decisionBinding` exact, dan `subjectDigestSha256` atas subject artifact digests.
 
-Committed artifact inputs yang divalidasi pada initial embedding (digest authority = git blob bytes LF):
+Committed artifact inputs yang divalidasi pada final reproduction (digest authority = git blob bytes LF):
 
 | artifact | git blob sha256 | bytes |
 |---|---:|---:|
-| `docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md` | `c3702657d8ffd581449aac3089de90d66fc1aa866d9a50dbdb928affe0f9ed55` | 7954 |
-| `docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md` | `91bc5c8cd9e96cce7ac71a396910464ec6e21ce0836ebcff8c0876844a43725d` | 17257 |
-| `docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md` | `8272268f0d754ab6e05f0cc24aa8032761d58c8b94d3bafe79e8a3becff0ffa6` | 37571 |
-| `docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md` | `5f469ab64c42d9e3ed5cddf17d92706c98063110ea1c3adf333651bbedc74966` | 42746 |
-| `docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md` | `5602b48e1740d2dacc3552a957652e4f0af8689161a36a082fe74bc96c221d32` | 15272 |
+| `docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md` | `a1461b58c56222c5c2a66f13a33b2f528ce5007d67088084450d0590e1ffcda6` | 24667 |
+| `docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md` | `5779f75f890330b4adbb58c895ac2f16676489ccbc2c06f58bd9d90624c165b5` | 57501 |
+| `docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md` | `fcd02399b13324fb5da45da29151f92cc4249a26a06cce3d6c8c95845d46015c` | 68170 |
+| `docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md` | `deb716b82f28d8369c61b59cb6632f0becc73554e2c1662ba7e8f554a24fe4aa` | 67427 |
+| `docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md` | `9fbc35ffa9e0bf3a2791650ec19cfff14249e1f0fe49d09d0c8cce41d4b331b6` | 38864 |
 
 ### 16.1 Validator executable
 
@@ -793,11 +784,11 @@ ARTIFACTS = [
 ]
 
 ROW_META = {
-    'EM7P-SUP-01': ('em7p-sup01-shadow-target-architecture.v1', ARTIFACTS[0]),
-    'EM7P-SUP-02': ('em7p-sup02-evidence-cadence.v1', ARTIFACTS[1]),
-    'EM7P-SUP-03': ('em7p-sup03-artifact-format-registry.v1', ARTIFACTS[2]),
-    'EM7P-SUP-04': ('em7p-sup04-schema-publication-strategy.v1', ARTIFACTS[3]),
-    'EM7P-SUP-07A': ('em7p-sup07a-em6-staging-lineage-lifecycle.v1', ARTIFACTS[4]),
+    'EM7P-SUP-01': ('em7p-sup01-shadow-target-architecture.v2', ARTIFACTS[0]),
+    'EM7P-SUP-02': ('em7p-sup02-evidence-cadence.v2', ARTIFACTS[1]),
+    'EM7P-SUP-03': ('em7p-sup03-artifact-format-registry.v2', ARTIFACTS[2]),
+    'EM7P-SUP-04': ('em7p-sup04-schema-publication-strategy.v2', ARTIFACTS[3]),
+    'EM7P-SUP-07A': ('em7p-sup07a-em6-staging-lineage-lifecycle.v2', ARTIFACTS[4]),
 }
 
 EXPECTED_NEGATIVES = {
@@ -808,7 +799,7 @@ EXPECTED_NEGATIVES = {
     'EM7P-SUP-07A': ['NEG-DIGEST', 'NEG-ENUM', 'NEG-AUTO-DROP', 'NEG-CROSS-RESUME', 'NEG-OWNER-ROW-OVERCLAIM', 'NEG-WORKSPACE-AUTHORITY'],
 }
 
-TOP_KEYS = {'schemaVersion', 'rowId', 'authorityClass', 'closureDisposition', 'implementationAuthorization', 'productionGo', 'ownerRowsNotClosed', 'xgRowsNotDecided', 'designAmendment', 'r1HolesClosed', 'ownerDependenciesRecordedNotClosed', 'contract', 'canonicalization', 'goldenVectors', 'negativeExpectations', 'machinePayloadDigestSha256'}
+TOP_KEYS = {'schemaVersion', 'rowId', 'authorityClass', 'closureDisposition', 'implementationAuthorization', 'productionGo', 'ownerRowsNotClosed', 'xgRowsNotDecided', 'designAmendment', 'r1HolesAddressedInDesignCandidate', 'ownerDependenciesRecordedNotClosed', 'contract', 'canonicalization', 'goldenVectors', 'negativeExpectations', 'machinePayloadDigestSha256', 'machineSchema', 'closureAdapter', 'registryIntegration'}
 BT = chr(96) * 3
 
 
@@ -877,7 +868,7 @@ def sha256_text(text):
 
 def payload_digest(obj):
     stripped = {k: v for k, v in obj.items() if k != 'machinePayloadDigestSha256'}
-    return sha256_text('em7plus/amendment-payload/v1\0' + canon(stripped))
+    return sha256_text('em7plus/amendment-payload/v2\0' + canon(stripped))
 
 
 def recompute(obj):
@@ -888,6 +879,50 @@ def recompute(obj):
 def add(failures, token):
     if token not in failures:
         failures.append(token)
+
+
+def shape_valid(value, spec):
+    typ = spec.get('type') if isinstance(spec, dict) else None
+    if typ == 'null':
+        return value is None
+    if typ == 'boolean':
+        return isinstance(value, bool)
+    if typ == 'integer':
+        return isinstance(value, int) and not isinstance(value, bool) and -(2**53) + 1 <= value <= 2**53 - 1
+    if typ == 'string':
+        return isinstance(value, str)
+    if typ == 'array':
+        if not isinstance(value, list):
+            return False
+        if len(value) < spec.get('minItems', 0) or len(value) > spec.get('maxItems', len(value)):
+            return False
+        if 'items' not in spec:
+            return len(value) == 0
+        item_spec = spec['items']
+        for item in value:
+            if 'anyOf' in item_spec:
+                if not any(shape_valid(item, alt) for alt in item_spec['anyOf']):
+                    return False
+            elif not shape_valid(item, item_spec):
+                return False
+        return True
+    if typ == 'object':
+        if not isinstance(value, dict):
+            return False
+        keys = sorted(value.keys())
+        if keys != spec.get('keysExactly') or keys != spec.get('requiredExactly'):
+            return False
+        props = spec.get('properties', {})
+        return all(k in props and shape_valid(value[k], props[k]) for k in keys)
+    return False
+
+
+def ascii_keys_valid(value):
+    if isinstance(value, dict):
+        return all(k.isascii() and ascii_keys_valid(v) for k, v in value.items())
+    if isinstance(value, list):
+        return all(ascii_keys_valid(x) for x in value)
+    return True
 
 
 def validate_common(obj, path):
@@ -903,7 +938,7 @@ def validate_common(obj, path):
         add(failures, 'artifact-row-identity-mismatch')
     if obj.get('authorityClass') != 'DESIGN-AUTHORITATIVE':
         add(failures, 'authority-class-violation')
-    if obj.get('closureDisposition') != 'CLOSED-CONTRACT-CANDIDATE-NOT-IMPLEMENTATION-AUTHORIZATION':
+    if obj.get('closureDisposition') != 'CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING' or obj.get('closureDisposition', '').startswith('CLOSED'):
         add(failures, 'closure-disposition-violation')
     if obj.get('implementationAuthorization') is not False or obj.get('productionGo') is not False:
         add(failures, 'implementation-production-overclaim')
@@ -912,16 +947,30 @@ def validate_common(obj, path):
     if obj.get('xgRowsNotDecided') != 'XG-01..XG-28':
         add(failures, 'xg-overclaim')
     da = obj.get('designAmendment', {})
-    if da.get('targetPath') != 'docs/ops/em7plus-scale-redesign-2026-12.md' or da.get('amendmentArtifactPath') != expected_path or da.get('digestAlgorithm') != 'em7plus-amendment-payload-digest-v1' or not isinstance(da.get('baselineRedesignGitBlobSha256'), str) or len(da.get('baselineRedesignGitBlobSha256', '')) != 64:
+    if da.get('targetPath') != 'docs/ops/em7plus-scale-redesign-2026-12.md' or da.get('amendmentArtifactPath') != expected_path or da.get('digestAlgorithm') != 'em7plus-amendment-payload-digest-v2' or not isinstance(da.get('baselineRedesignGitBlobSha256'), str) or len(da.get('baselineRedesignGitBlobSha256', '')) != 64 or 'git blob content bytes' not in da.get('baselineRedesignGitBlobSha256Rule', ''):
         add(failures, 'design-amendment-binding-invalid')
     cz = obj.get('canonicalization', {})
-    if cz.get('profile') != 'em7plus-canonical-json-r1' or cz.get('charset') != 'UTF-8 no BOM' or cz.get('objectKeys') != 'sorted by UTF-16 code unit' or cz.get('duplicateKeys') != 'fail-closed':
+    if cz.get('profile') != 'em7plus-canonical-json-r2' or 'no insignificant whitespace' not in cz.get('whitespace', '') or 'ASCII keys only' not in cz.get('objectKeys', '') or 'shortest escaping exact' not in cz.get('strings', '') or 'negative zero forbidden' not in cz.get('numbers', '') or cz.get('trailingBytes') != 'none after closing root brace':
+        add(failures, 'canonicalization-profile-mismatch')
+    if not ascii_keys_valid(obj):
         add(failures, 'canonicalization-profile-mismatch')
     try:
         if payload_digest(obj) != obj.get('machinePayloadDigestSha256'):
             add(failures, 'machine-payload-digest-mismatch')
     except Exception:
         add(failures, 'canonicalization-roundtrip-failure')
+    ms = obj.get('machineSchema', {})
+    if ms.get('schemaVersion') != 'em7p-sup-machine-schema.v2' or sorted(ms.get('root', {}).get('keysExactly', [])) != sorted(TOP_KEYS) or ms.get('root', {}).get('additionalProperties') != 'fail-closed' or ms.get('unknownFields', '').find('fail-closed') != 0:
+        add(failures, 'schema-closure-violation')
+    elif not shape_valid(obj.get('contract'), ms.get('contractShape', {})):
+        add(failures, 'schema-shape-violation')
+    ca = obj.get('closureAdapter', {})
+    db = ca.get('decisionBindingState', {})
+    if ca.get('adapterSchema') != 'em7p-sup-closure-adapter.v2' or ca.get('environment') != 'fixture' or ca.get('artifactClass') != 'design-authoritative-amendment-document' or db.get('schemaVersion') != 'xg-decision-binding-v1' or db.get('registrySnapshotRef') is not None or db.get('registrySnapshotDigestSha256') is not None or db.get('bindings') != []:
+        add(failures, 'closure-adapter-invalid')
+    ri = obj.get('registryIntegration', {})
+    if ri.get('enrollmentModel') != 'dependency-document-not-registry-artifact-row' or ri.get('artifactVersion') != 'r1-templatefix-2026-12' or 'not registered' not in ri.get('canonicalizationDialectRegistration', '') or len(ri.get('registryRevalidationPath', [])) != 6:
+        add(failures, 'registry-integration-invalid')
     seen_g = []
     for gv in obj.get('goldenVectors', []):
         seen_g.append(gv.get('id'))
@@ -935,7 +984,7 @@ def validate_common(obj, path):
                 add(failures, 'canonicalization-roundtrip-failure')
         except Exception:
             add(failures, 'golden-vector-canonical-mismatch')
-    if len(seen_g) != len(set(seen_g)) or not seen_g:
+    if len(seen_g) != len(set(seen_g)) or not seen_g or 'GV-00-canonical-escaping' not in seen_g:
         add(failures, 'golden-vector-cardinality-violation')
     negs = obj.get('negativeExpectations', [])
     ids = [n.get('id') for n in negs]
@@ -943,8 +992,9 @@ def validate_common(obj, path):
         add(failures, 'negative-expectation-cardinality-ordering-violation')
     if len(ids) != len(set(ids)):
         add(failures, 'negative-expectation-cardinality-ordering-violation')
+    nkeys = {'expectedFailure', 'failureTokenVersion', 'id', 'mutationPatch', 'positiveNegativeDisjointness', 'recomputeDigestAfterMutation', 'validatorOutcome', 'mutation'}
     for n in negs:
-        if set(n.keys()) != {'expectedFailure', 'id', 'mutation'}:
+        if set(n.keys()) != nkeys or n.get('failureTokenVersion') != 'em7p-sup-failure-tokens.v2' or n.get('validatorOutcome') != 'invalid-exact-singleton' or not isinstance(n.get('mutationPatch'), list):
             add(failures, 'schema-closure-violation')
     return failures
 
@@ -956,9 +1006,23 @@ def exact(failures, condition, token):
 
 def semantic_sup01(c, failures):
     exact(failures, c.get('topology', {}).get('shadowRowsPlacement') == 'inside derived target SQLite file only; never in source file', 'shadow-in-source-forbidden')
-    exact(failures, len(c.get('applicationOpenBarrier', [])) == 5 and 'owner operational cutover authorization present' in c.get('applicationOpenBarrier', []), 'partial-target-open-forbidden')
+    expected_barrier = [
+        {'key': 'schema905LaneVerified', 'requiredValue': True},
+        {'key': 'retirementMarker', 'requiredValue': 'retired'},
+        {'key': 'chainEvidenceSealed', 'requiredValue': True},
+        {'key': 'backupRestoreDrill', 'requiredValue': 'pass'},
+        {'key': 'ownerCutoverAuthorization', 'requiredValue': 'present'},
+    ]
+    exact(failures, c.get('applicationOpenBarrier') == expected_barrier, 'partial-target-open-forbidden')
+    guard = c.get('activationGuard', {})
+    exact(failures, guard.get('appliesToTransition') == ['SEALED-CANDIDATE', 'ACTIVATED-BY-OWNER-CUTOVER'] and guard.get('barrierObject') == 'applicationOpenBarrier', 'partial-target-open-forbidden')
     exact(failures, 'direct-in-place is not equivalent evidence' in c.get('compatibilityCommitments', []), 'direct-in-place-not-equivalent')
-    exact(failures, len(c.get('states', [])) == 9 and len(c.get('validTransitionPairs', [])) == 9, 'state-machine-shape-violation')
+    states = c.get('states', [])
+    pairs = c.get('validTransitionPairs', [])
+    exact(failures, len(states) == 10 and len(set(states)) == 10 and 'QUARANTINED' in states and c.get('stateEnumVersion') == 'em7p-sup01-topology-state-enum.v2', 'state-machine-shape-violation')
+    exact(failures, len(pairs) == 14 and all(len(x) == 2 and x[0] in states and x[1] in states for x in pairs), 'state-machine-shape-violation')
+    exact(failures, ['SEALED-CANDIDATE', 'QUARANTINED'] in pairs and ['FAILED-CLOSED', 'QUARANTINED'] in pairs and ['QUARANTINED', 'DISCARDED'] in pairs, 'state-machine-shape-violation')
+    exact(failures, 'post-activation operational incident/rollback is outside this artifact' in c.get('stateMachineScope', ''), 'state-machine-shape-violation')
 
 
 def semantic_sup02(c, failures):
@@ -1030,64 +1094,65 @@ def validate_object(obj, path):
     return validate_common(obj, path) + semantic_validate(obj)
 
 
-def mutate(obj, neg_id):
+def resolve_parent(obj, path):
+    cur = obj
+    for part in path[:-1]:
+        if isinstance(part, int):
+            if not isinstance(cur, list) or part >= len(cur):
+                raise ValueError('mutation path invalid')
+            cur = cur[part]
+        else:
+            if not isinstance(cur, dict) or part not in cur:
+                raise ValueError('mutation path invalid')
+            cur = cur[part]
+    return cur, path[-1]
+
+
+def apply_mutation_patch(obj, patch):
     m = copy.deepcopy(obj)
-    row = m['rowId']
-    if neg_id == 'NEG-DIGEST':
-        m['r1HolesClosed'] = list(m['r1HolesClosed']) + ['NEGATIVE-MUTATION']
-        return m
-    if neg_id == 'NEG-ENUM':
-        if row == 'EM7P-SUP-02':
-            m['contract']['measurementBinding']['measurementStatusEnum'] = ['BAD']
-        elif row == 'EM7P-SUP-03':
-            m['contract']['artifactRows'][0]['normalizationState'] = 'contract-exact-candidate'
-        elif row == 'EM7P-SUP-04':
-            m['contract']['schemaInventoryArtifact']['objectKindEnum'] = ['bad']
-        elif row == 'EM7P-SUP-07A':
-            m['contract']['cleanupEvidenceSchema']['lifecycleStateEnum'] = ['BAD']
-    elif row == 'EM7P-SUP-01' and neg_id == 'NEG-SHADOW-IN-SOURCE':
-        m['contract']['topology']['shadowRowsPlacement'] = 'inside source SQLite file'
-    elif row == 'EM7P-SUP-01' and neg_id == 'NEG-PARTIAL-OPEN':
-        m['contract']['applicationOpenBarrier'] = []
-    elif row == 'EM7P-SUP-01' and neg_id == 'NEG-DIRECT-EQUIVALENCE':
-        m['contract']['compatibilityCommitments'].remove('direct-in-place is not equivalent evidence')
-    elif row == 'EM7P-SUP-02' and neg_id == 'NEG-MIXED-CADENCE':
-        m['contract']['measurementBinding']['mixingRule'] = 'aggregation allowed'
-    elif row == 'EM7P-SUP-02' and neg_id == 'NEG-PROXY-AS-MEASURED':
-        m['contract']['measurementBinding']['proxyMayBePromotedToMeasured'] = True
-    elif row == 'EM7P-SUP-02' and neg_id == 'NEG-SCALE-REQUIRED-CLASS-MISSING':
-        m['contract']['scaleMeasurementPlan']['reducedOrderMatrix'] = [r for r in m['contract']['scaleMeasurementPlan']['reducedOrderMatrix'] if r['scale'] != 1000000]
-    elif row == 'EM7P-SUP-02' and neg_id == 'NEG-OWNER-CADENCE-OVERCLAIM':
-        m['contract']['evidenceCadenceSchema']['productionSelectionState'] = 'owner-selected'
-    elif row == 'EM7P-SUP-03' and neg_id == 'NEG-ENROLLED-CLAIM':
-        m['contract']['registryEnrollment']['enrollmentState'] = 'ENROLLED'
-    elif row == 'EM7P-SUP-03' and neg_id == 'NEG-EMPTY-DIGEST':
-        m['contract']['archiveDigestEquations']['emptyArchiveDigest'] = 'absent or null allowed'
-    elif row == 'EM7P-SUP-03' and neg_id == 'NEG-REFERENCE-ECONOMIC':
-        for x in m['contract']['boundaryInvariantMatrix']:
-            if x['id'] == 'INV-REFERENCE-COPY':
-                x['equation'] = 'reference rows may carry economic effect'
-    elif row == 'EM7P-SUP-03' and neg_id == 'NEG-COMPRESSED-LOGICAL-CONFUSION':
-        m['contract']['archiveDigestEquations']['compressedVsLogicalRule'] = 'compressed digest may substitute logical digest'
-    elif row == 'EM7P-SUP-04' and neg_id == 'NEG-UNREGISTERED-OBJECT':
-        m['contract']['schemaInventoryArtifact']['completenessRule'] = 'unregistered objects allowed'
-    elif row == 'EM7P-SUP-04' and neg_id == 'NEG-INDEX-IN-PUBLICATION':
-        m['contract']['publicationPlan']['publicationTransactionBudgetRule'] = 'linear index build allowed in publication'
-    elif row == 'EM7P-SUP-04' and neg_id == 'NEG-REAL-AS-EXACT':
-        m['contract']['exactStockDecision']['exactConsumerRule'] = 'movement_stock REAL may be exact authority'
-    elif row == 'EM7P-SUP-04' and neg_id == 'NEG-WRITER-UNKNOWN':
-        m['contract']['runtimeWriterInventory']['classificationRule'] = 'unknown writer allowed'
-    elif row == 'EM7P-SUP-07A' and neg_id == 'NEG-AUTO-DROP':
-        m['contract']['stagingLifecycle']['noAutomaticDrop'] = False
-    elif row == 'EM7P-SUP-07A' and neg_id == 'NEG-CROSS-RESUME':
-        m['contract']['workspaceIdentityContract']['resumeRule'] = 'changed input may resume same attemptEpoch'
-    elif row == 'EM7P-SUP-07A' and neg_id == 'NEG-OWNER-ROW-OVERCLAIM':
-        m['contract']['dropTiming']['technicalEligibilityIsNotPermission'] = False
-    elif row == 'EM7P-SUP-07A' and neg_id == 'NEG-WORKSPACE-AUTHORITY':
-        m['contract']['workspaceIdentityContract']['crossStageHandoffRule'] = 'workspace content may authorize next stage'
-    else:
-        raise ValueError('no mutator for ' + neg_id)
-    return recompute(m)
+    for op in patch:
+        kind = op.get('op')
+        path = op.get('path')
+        if not isinstance(path, list) or not path:
+            raise ValueError('mutation path invalid')
+        parent, last = resolve_parent(m, path)
+        if kind == 'set':
+            if isinstance(last, int):
+                if not isinstance(parent, list) or last >= len(parent):
+                    raise ValueError('mutation path invalid')
+                parent[last] = op.get('value')
+            else:
+                if not isinstance(parent, dict):
+                    raise ValueError('mutation path invalid')
+                parent[last] = op.get('value')
+        elif kind == 'append':
+            target = parent[last]
+            if not isinstance(target, list):
+                raise ValueError('mutation append target invalid')
+            target.append(op.get('value'))
+        elif kind == 'replace-value':
+            target = parent[last]
+            if not isinstance(target, list) or op.get('old') not in target:
+                raise ValueError('mutation replace target invalid')
+            target[target.index(op.get('old'))] = op.get('value')
+        elif kind == 'set-in-matching':
+            target = parent[last]
+            if not isinstance(target, list):
+                raise ValueError('mutation match target invalid')
+            matches = [x for x in target if isinstance(x, dict) and all(x.get(k) == v for k, v in op.get('match', {}).items())]
+            if len(matches) != 1:
+                raise ValueError('mutation match cardinality invalid')
+            matches[0][op['key']] = op.get('value')
+        else:
+            raise ValueError('unknown mutation op')
+    return m
+
+
+def mutate(obj, neg):
+    m = apply_mutation_patch(obj, neg.get('mutationPatch', []))
+    if neg.get('recomputeDigestAfterMutation') is True:
+        return recompute(m)
+    return m
 
 
 def extract_machine(blob):
@@ -1108,12 +1173,14 @@ def main():
     results = []
     total_negative = 0
     passed_negative = 0
+    artifact_refs = []
+    subject_rows = []
     for path in ARTIFACTS:
         blob = subprocess.check_output(['git', 'cat-file', 'blob', 'HEAD:' + path])
         blob_sha = hashlib.sha256(blob).hexdigest()
         artifact = {'path': path, 'gitBlobSha256': blob_sha, 'byteSize': len(blob), 'positiveFailures': [], 'positivePass': False, 'negativeResults': []}
         try:
-            if blob.startswith(b'\xef\xbb\xbf') or b'\r' in blob:
+            if blob.startswith(bytes([0xef, 0xbb, 0xbf])) or bytes([13]) in blob:
                 artifact['positiveFailures'].append('artifact-byte-shape-violation')
             obj = extract_machine(blob)
             artifact['rowId'] = obj.get('rowId')
@@ -1122,10 +1189,24 @@ def main():
             pf = validate_object(obj, path)
             artifact['positiveFailures'] = pf
             artifact['positivePass'] = not pf
+            ca = obj.get('closureAdapter', {})
+            ref = {
+                'artifactRef': path,
+                'artifactDigestSha256': blob_sha,
+                'artifactClass': ca.get('artifactClass', 'design-authoritative-amendment-document'),
+                'schemaVersion': obj.get('schemaVersion', ''),
+                'environment': ca.get('environment', 'fixture'),
+                'artifactPurpose': ca.get('artifactPurpose', 'design-contract-validation-evidence'),
+            }
+            artifact_refs.append(ref)
+            subject_rows.append({'artifactRef': path, 'artifactDigestSha256': blob_sha, 'schemaVersion': obj.get('schemaVersion', '')})
             for neg in obj.get('negativeExpectations', []):
                 total_negative += 1
-                mutated = mutate(obj, neg['id'])
-                failures = validate_object(mutated, path)
+                try:
+                    mutated = mutate(obj, neg)
+                    failures = validate_object(mutated, path)
+                except Exception as exc:
+                    failures = ['negative-fixture-execution-failure']
                 ok = failures == [neg['expectedFailure']]
                 passed_negative += 1 if ok else 0
                 artifact['negativeResults'].append({'id': neg['id'], 'expectedFailure': neg['expectedFailure'], 'observedFailures': failures, 'pass': ok})
@@ -1135,14 +1216,31 @@ def main():
         artifact['pass'] = artifact['positivePass'] and all(x['pass'] for x in artifact['negativeResults'])
         results.append(artifact)
     validator_bytes = Path(sys.argv[0]).read_bytes()
+    artifact_refs = sorted(artifact_refs, key=lambda x: (x['artifactRef'], x['artifactDigestSha256']))
+    subject_rows = sorted(subject_rows, key=lambda x: x['artifactRef'])
+    subject_digest = sha256_text('em7plus/validation-subject/v2\0' + canon(subject_rows))
+    passed = all(x['pass'] for x in results)
     out = {
-        'schemaVersion': 'em7plus-validation-transcript.v1',
+        'schemaVersion': 'em7plus-validation-transcript.v2',
         'validatorSha256': hashlib.sha256(validator_bytes).hexdigest(),
+        'command': 'python <strictly-extracted-python-em7p-sup-validator>',
+        'execution': {
+            'exitCodeMeaning': '0 iff pass=true and every positive/negative oracle passes; otherwise 1',
+            'stderrExpectedBytes': 0,
+            'stderrSha256': hashlib.sha256(b'').hexdigest(),
+            'stdoutRule': 'stdout is canonical JSON payload followed by one transport line ending; payload has no trailing LF before transport framing',
+        },
+        'subjectDigestSha256': subject_digest,
+        'subjectDigestRule': 'SHA256(UTF8("em7plus/validation-subject/v2" || 0x00) || canonicalJsonBytes(sorted subject rows artifactRef/artifactDigestSha256/schemaVersion))',
+        'artifactRefs': artifact_refs,
+        'decisionBinding': {'schemaVersion': 'xg-decision-binding-v1', 'registrySnapshotRef': None, 'registrySnapshotDigestSha256': None, 'bindings': []},
+        'independentTechnicalVerdict': 'absent-not-claimed',
+        'machineClosureStatus': 'MACHINE-VALIDATED-INTERNAL-ONLY' if passed else 'MACHINE-INVALID',
         'artifactCount': len(results),
         'artifactsPassed': sum(1 for x in results if x['pass']),
         'negativeExpectationsPassed': passed_negative,
         'negativeExpectationsTotal': total_negative,
-        'pass': all(x['pass'] for x in results),
+        'pass': passed,
         'artifacts': results,
     }
     print(canon(out))
@@ -1151,7 +1249,6 @@ def main():
 
 if __name__ == '__main__':
     sys.exit(main())
-
 ```
 
 ### 16.2 Strict reproduction procedure
@@ -1161,17 +1258,18 @@ Reproduction harus dilakukan dari committed bytes, bukan copy manual:
 1. `git cat-file blob HEAD:docs/ops/em7plus-scale-redesign-2026-12.md` menjadi byte stream LF exact.
 2. Extract strict tepat satu byte range antara opening fence `python-em7p-sup-validator` dan closing fence berikutnya. Hasil extraction harus byte-equal validator di section 16.1 dan tidak boleh fallback ke working tree.
 3. Jalankan extracted validator dari repository root. Validator sendiri membaca kelima artifacts memakai `git cat-file blob HEAD:<artifact-path>`.
-4. Output stdout harus tepat satu canonical JSON line `em7plus-validation-transcript.v1`; exit code wajib `0`.
+4. Output stdout harus tepat satu canonical JSON line `em7plus-validation-transcript.v2`; exit code wajib `0`; stderr wajib kosong.
 5. Buang tepat satu terminal transport line-ending dari stdout (`CRLF` pada Windows atau `LF` pada POSIX); payload canonical JSON yang tersisa tidak mempunyai trailing newline. Payload itu dibandingkan byte-exact terhadap isi fence transcript pada section 16.3. Bila ada lebih dari satu line-ending, line-ending di tengah payload, atau extractor memakai normalisasi/fuzzy matching lain, reproduction invalid.
+6. Digest stdout transport/payload tidak ditanam di dalam output validator karena circular self-reference. Setelah execution final, digest external tersebut dicatat di prose section ini sebagai reproduction evidence.
 
 ### 16.3 Validation transcript committed
 
-Status final sweep: transcript di bawah adalah output actual extracted validator dari committed bytes. Payload canonical JSON tidak mempunyai trailing LF; newline terminal stdout proses adalah transport process, bukan bagian payload.
+Status saat ini: `PENDING-TRANSCRIPT-NOT-EVIDENCE`. Fence di bawah placeholder dan tidak boleh dibaca sebagai validation evidence sampai diganti output actual validator yang dieksekusi dari committed bytes.
 
 ```json-em7p-sup-validation-transcript
-{"artifactCount":5,"artifacts":[{"byteSize":7954,"gitBlobSha256":"c3702657d8ffd581449aac3089de90d66fc1aa866d9a50dbdb928affe0f9ed55","machinePayloadDigestSha256":"343296f2968e8bb99012e1a349b760906403a51915648f26d872102d7986ce3f","negativeResults":[{"expectedFailure":"shadow-in-source-forbidden","id":"NEG-SHADOW-IN-SOURCE","observedFailures":["shadow-in-source-forbidden"],"pass":true},{"expectedFailure":"partial-target-open-forbidden","id":"NEG-PARTIAL-OPEN","observedFailures":["partial-target-open-forbidden"],"pass":true},{"expectedFailure":"direct-in-place-not-equivalent","id":"NEG-DIRECT-EQUIVALENCE","observedFailures":["direct-in-place-not-equivalent"],"pass":true},{"expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true}],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md","positiveFailures":[],"positivePass":true,"rowId":"EM7P-SUP-01","schemaVersion":"em7p-sup01-shadow-target-architecture.v1"},{"byteSize":17257,"gitBlobSha256":"91bc5c8cd9e96cce7ac71a396910464ec6e21ce0836ebcff8c0876844a43725d","machinePayloadDigestSha256":"bf3c807bd5a5858f8c9f15aec7cb2c557ef0f3ff80c55696f2a0fc7304a3784f","negativeResults":[{"expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"expectedFailure":"mixed-cadence-aggregation-forbidden","id":"NEG-MIXED-CADENCE","observedFailures":["mixed-cadence-aggregation-forbidden"],"pass":true},{"expectedFailure":"proxy-not-measured","id":"NEG-PROXY-AS-MEASURED","observedFailures":["proxy-not-measured"],"pass":true},{"expectedFailure":"scale-required-class-missing","id":"NEG-SCALE-REQUIRED-CLASS-MISSING","observedFailures":["scale-required-class-missing"],"pass":true},{"expectedFailure":"owner-cadence-selection-overclaim","id":"NEG-OWNER-CADENCE-OVERCLAIM","observedFailures":["owner-cadence-selection-overclaim"],"pass":true}],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md","positiveFailures":[],"positivePass":true,"rowId":"EM7P-SUP-02","schemaVersion":"em7p-sup02-evidence-cadence.v1"},{"byteSize":37571,"gitBlobSha256":"8272268f0d754ab6e05f0cc24aa8032761d58c8b94d3bafe79e8a3becff0ffa6","machinePayloadDigestSha256":"6cf862b11e22db6ebbfe9445b8a27cbfe9d14b3d1e3afb9881c1089df834a081","negativeResults":[{"expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"expectedFailure":"unverified-registry-enrollment-claim","id":"NEG-ENROLLED-CLAIM","observedFailures":["unverified-registry-enrollment-claim"],"pass":true},{"expectedFailure":"empty-digest-not-absent","id":"NEG-EMPTY-DIGEST","observedFailures":["empty-digest-not-absent"],"pass":true},{"expectedFailure":"reference-copy-economic-effect","id":"NEG-REFERENCE-ECONOMIC","observedFailures":["reference-copy-economic-effect"],"pass":true},{"expectedFailure":"compressed-logical-digest-confusion","id":"NEG-COMPRESSED-LOGICAL-CONFUSION","observedFailures":["compressed-logical-digest-confusion"],"pass":true}],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md","positiveFailures":[],"positivePass":true,"rowId":"EM7P-SUP-03","schemaVersion":"em7p-sup03-artifact-format-registry.v1"},{"byteSize":42746,"gitBlobSha256":"5f469ab64c42d9e3ed5cddf17d92706c98063110ea1c3adf333651bbedc74966","machinePayloadDigestSha256":"43b43d87fcd1f65b6f0ffebf8cea49278e92ec922cb93a6dcf8e0f9d10266367","negativeResults":[{"expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"expectedFailure":"unregistered-schema-object","id":"NEG-UNREGISTERED-OBJECT","observedFailures":["unregistered-schema-object"],"pass":true},{"expectedFailure":"linear-index-build-in-publication","id":"NEG-INDEX-IN-PUBLICATION","observedFailures":["linear-index-build-in-publication"],"pass":true},{"expectedFailure":"compatibility-real-not-exact-authority","id":"NEG-REAL-AS-EXACT","observedFailures":["compatibility-real-not-exact-authority"],"pass":true},{"expectedFailure":"unknown-writer-fail-closed","id":"NEG-WRITER-UNKNOWN","observedFailures":["unknown-writer-fail-closed"],"pass":true}],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md","positiveFailures":[],"positivePass":true,"rowId":"EM7P-SUP-04","schemaVersion":"em7p-sup04-schema-publication-strategy.v1"},{"byteSize":15272,"gitBlobSha256":"5602b48e1740d2dacc3552a957652e4f0af8689161a36a082fe74bc96c221d32","machinePayloadDigestSha256":"72a693558b7ac13fd6e9daf9f4ff64297ca45ca12937919ab67b20a457436bc3","negativeResults":[{"expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"expectedFailure":"automatic-staging-drop-forbidden","id":"NEG-AUTO-DROP","observedFailures":["automatic-staging-drop-forbidden"],"pass":true},{"expectedFailure":"resume-binding-mismatch","id":"NEG-CROSS-RESUME","observedFailures":["resume-binding-mismatch"],"pass":true},{"expectedFailure":"owner-retention-overclaim","id":"NEG-OWNER-ROW-OVERCLAIM","observedFailures":["owner-retention-overclaim"],"pass":true},{"expectedFailure":"workspace-not-cross-stage-authority","id":"NEG-WORKSPACE-AUTHORITY","observedFailures":["workspace-not-cross-stage-authority"],"pass":true}],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md","positiveFailures":[],"positivePass":true,"rowId":"EM7P-SUP-07A","schemaVersion":"em7p-sup07a-em6-staging-lineage-lifecycle.v1"}],"artifactsPassed":5,"negativeExpectationsPassed":28,"negativeExpectationsTotal":28,"pass":true,"schemaVersion":"em7plus-validation-transcript.v1","validatorSha256":"eb5bc14832a53982eb07b35fd490d7546968da34cd8c86493ca74a5861ae9457"}
+PENDING-TRANSSCRIPT-NOT-EVIDENCE
 ```
 
 ### 16.4 Honest closure posture
 
-Pass validator membuktikan machine closure internal kelima design artifacts pada committed bytes. Ia tidak membuktikan implementation correctness, tidak menjalankan migration, tidak mengukur production copy, tidak meratifikasi owner rows, tidak enrollment registry aktual, dan tidak memberi production GO. Rows tetap `CLOSED-CONTRACT-CANDIDATE` pada level design-authoritative, bukan implementation authorization.
+Pass validator hanya membuktikan machine closure internal kelima design artifacts pada committed bytes. Ia tidak membuktikan implementation correctness, tidak menjalankan migration, tidak mengukur production copy, tidak meratifikasi owner rows, tidak enrollment registry aktual, tidak menyediakan independent technical verdict, dan tidak memberi production GO. Selama registry/independent-closure dependencies belum tertutup, rows tetap `PARTIAL-INTEGRATION-PENDING` meskipun machine-internal validation pass; artifact sendiri memakai `CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING` dan tidak memakai vocabulary `CLOSED*`.

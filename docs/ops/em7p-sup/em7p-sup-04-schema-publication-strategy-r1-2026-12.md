@@ -19,16 +19,34 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
 {
   "authorityClass": "DESIGN-AUTHORITATIVE",
   "canonicalization": {
-    "arrays": "ordered and significant",
-    "charset": "UTF-8 no BOM",
-    "duplicateKeys": "fail-closed",
-    "newline": "none in canonical payload",
-    "numbers": "safe integer JSON numbers only; measured decimals are decimal strings",
-    "objectKeys": "sorted by UTF-16 code unit",
-    "profile": "em7plus-canonical-json-r1",
-    "strings": "byte-preserving Unicode, no normalization"
+    "arrays": "ordered and significant; no implicit sorting",
+    "charset": "UTF-8 without BOM; malformed UTF-8 fail-closed",
+    "literals": "true, false, null lowercase exact; null is meaningful only where recursive shape type is null",
+    "mediaType": "application/vnd.em7plus.canonical-json-v2",
+    "newline": "no LF or CR bytes are produced inside canonical JSON payload; digest pre-image has no trailing LF",
+    "numbers": "JSON integers only in range [-(2^53)+1,(2^53)-1], no leading zero, negative zero forbidden; non-integer/measured decimals must be decimal strings; NaN/Infinity invalid",
+    "objectKeys": "ASCII keys only; sorted ascending by UTF-8 bytes (equivalently Unicode scalar order for ASCII); duplicate keys fail-closed at parse",
+    "profile": "em7plus-canonical-json-r2",
+    "strings": "Unicode scalar values encoded literally as UTF-8 except quotation mark, reverse solidus, and U+0000..U+001F; solidus is not escaped; shortest escaping exact: quote/backslash escaped; backspace/tab/LF/formfeed/CR use shorthand escapes; other controls use lowercase \\u00xx; unpaired surrogates invalid",
+    "trailingBytes": "none after closing root brace",
+    "whitespace": "no insignificant whitespace: exactly one canonical byte form using separators comma/colon with no spaces"
   },
-  "closureDisposition": "CLOSED-CONTRACT-CANDIDATE-NOT-IMPLEMENTATION-AUTHORIZATION",
+  "closureAdapter": {
+    "adapterSchema": "em7p-sup-closure-adapter.v2",
+    "artifactClass": "design-authoritative-amendment-document",
+    "artifactPurpose": "design-contract-validation-evidence",
+    "artifactRefScheme": "git-path artifactRef exact amendmentArtifactPath",
+    "artifactRefsV2Construction": "actual artifact digest is external SHA-256 over git blob content bytes of amendmentArtifactPath and must be inserted by validator/transcript; embedding that digest inside the artifact would be circular",
+    "decisionBindingState": {
+      "bindings": [],
+      "registrySnapshotDigestSha256": null,
+      "registrySnapshotRef": null,
+      "schemaVersion": "xg-decision-binding-v1"
+    },
+    "environment": "fixture",
+    "environmentSemantics": "fixture/synthetic design validation only; not runtime evidence, rehearsal evidence, production-copy evidence, or production evidence"
+  },
+  "closureDisposition": "CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING",
   "contract": {
     "crashWindowMatrix": [
       {
@@ -1023,10 +1041,21 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
   "designAmendment": {
     "amendmentArtifactPath": "docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md",
     "baselineRedesignGitBlobSha256": "859d31aafc7669397cea6ad958176ede99c1c89c03209e2f9190682160966d6f",
-    "digestAlgorithm": "em7plus-amendment-payload-digest-v1",
+    "baselineRedesignGitBlobSha256Rule": "SHA-256 lowercase hex over git blob content bytes of targetPath at baseline commit, excluding git object header",
+    "digestAlgorithm": "em7plus-amendment-payload-digest-v2",
     "targetPath": "docs/ops/em7plus-scale-redesign-2026-12.md"
   },
   "goldenVectors": [
+    {
+      "canonicalBytes": "{\"control\":\"\\b\\t\\n\\f\\r\\u0001\",\"quote\":\"\\\"\\\\\",\"unicode\":\"é😀\"}",
+      "id": "GV-00-canonical-escaping",
+      "sha256": "91d0b6bd8bd419754da55c20a27c08bf11cf68300c6f16a15c57341e7e7f0a8c",
+      "value": {
+        "control": "\b\t\n\f\r\u0001",
+        "quote": "\"\\",
+        "unicode": "é😀"
+      }
+    },
     {
       "canonicalBytes": "{\"from\":901,\"marker\":\"em7 exact rebuild published\",\"stage\":\"EM7\",\"to\":902}",
       "id": "GV-01-schema-version",
@@ -1060,37 +1089,703 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "43b43d87fcd1f65b6f0ffebf8cea49278e92ec922cb93a6dcf8e0f9d10266367",
+  "machinePayloadDigestSha256": "06ff2046a3b4bac8ffdc8b367fb7c29bc5919d94d0f0509d1e1966ccbbbc17d0",
+  "machineSchema": {
+    "contractShape": {
+      "additionalProperties": "fail-closed",
+      "keysExactly": [
+        "crashWindowMatrix",
+        "exactStockDecision",
+        "migrationControlledObjectInventory",
+        "publicationPlan",
+        "runtimeWriterInventory",
+        "schemaInventoryArtifact",
+        "schemaPatches",
+        "schemaVersionMap",
+        "shadowObjectContract"
+      ],
+      "properties": {
+        "crashWindowMatrix": {
+          "items": {
+            "additionalProperties": "fail-closed",
+            "keysExactly": [
+              "requiredRecovery",
+              "targetState",
+              "window"
+            ],
+            "properties": {
+              "requiredRecovery": {
+                "type": "string"
+              },
+              "targetState": {
+                "type": "string"
+              },
+              "window": {
+                "type": "string"
+              }
+            },
+            "requiredExactly": [
+              "requiredRecovery",
+              "targetState",
+              "window"
+            ],
+            "type": "object"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "ordered": true,
+          "type": "array"
+        },
+        "exactStockDecision": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "exactConsumerRule",
+            "legacyCompatibilityRule",
+            "movement_stock",
+            "movement_stock_exact"
+          ],
+          "properties": {
+            "exactConsumerRule": {
+              "type": "string"
+            },
+            "legacyCompatibilityRule": {
+              "type": "string"
+            },
+            "movement_stock": {
+              "type": "string"
+            },
+            "movement_stock_exact": {
+              "type": "string"
+            }
+          },
+          "requiredExactly": [
+            "exactConsumerRule",
+            "legacyCompatibilityRule",
+            "movement_stock",
+            "movement_stock_exact"
+          ],
+          "type": "object"
+        },
+        "migrationControlledObjectInventory": {
+          "items": {
+            "anyOf": [
+              {
+                "additionalProperties": "fail-closed",
+                "keysExactly": [
+                  "buildPhase",
+                  "costClass",
+                  "ddlClass",
+                  "objectKind",
+                  "objectName",
+                  "publicationAction",
+                  "shadowName",
+                  "stage"
+                ],
+                "properties": {
+                  "buildPhase": {
+                    "type": "string"
+                  },
+                  "costClass": {
+                    "type": "string"
+                  },
+                  "ddlClass": {
+                    "type": "string"
+                  },
+                  "objectKind": {
+                    "type": "string"
+                  },
+                  "objectName": {
+                    "type": "string"
+                  },
+                  "publicationAction": {
+                    "type": "string"
+                  },
+                  "shadowName": {
+                    "type": "null"
+                  },
+                  "stage": {
+                    "type": "string"
+                  }
+                },
+                "requiredExactly": [
+                  "buildPhase",
+                  "costClass",
+                  "ddlClass",
+                  "objectKind",
+                  "objectName",
+                  "publicationAction",
+                  "shadowName",
+                  "stage"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": "fail-closed",
+                "keysExactly": [
+                  "buildPhase",
+                  "costClass",
+                  "ddlClass",
+                  "objectKind",
+                  "objectName",
+                  "publicationAction",
+                  "shadowName",
+                  "stage"
+                ],
+                "properties": {
+                  "buildPhase": {
+                    "type": "string"
+                  },
+                  "costClass": {
+                    "type": "string"
+                  },
+                  "ddlClass": {
+                    "type": "string"
+                  },
+                  "objectKind": {
+                    "type": "string"
+                  },
+                  "objectName": {
+                    "type": "string"
+                  },
+                  "publicationAction": {
+                    "type": "string"
+                  },
+                  "shadowName": {
+                    "type": "string"
+                  },
+                  "stage": {
+                    "type": "string"
+                  }
+                },
+                "requiredExactly": [
+                  "buildPhase",
+                  "costClass",
+                  "ddlClass",
+                  "objectKind",
+                  "objectName",
+                  "publicationAction",
+                  "shadowName",
+                  "stage"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "maxItems": 77,
+          "minItems": 77,
+          "ordered": true,
+          "type": "array"
+        },
+        "publicationPlan": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "artifactSchema",
+            "atomicityRule",
+            "orderedSteps",
+            "publicationTransactionBudgetRule",
+            "tableRenameOrder"
+          ],
+          "properties": {
+            "artifactSchema": {
+              "type": "string"
+            },
+            "atomicityRule": {
+              "type": "string"
+            },
+            "orderedSteps": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 8,
+              "minItems": 8,
+              "ordered": true,
+              "type": "array"
+            },
+            "publicationTransactionBudgetRule": {
+              "type": "string"
+            },
+            "tableRenameOrder": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "minItems": 10,
+              "ordered": true,
+              "type": "array"
+            }
+          },
+          "requiredExactly": [
+            "artifactSchema",
+            "atomicityRule",
+            "orderedSteps",
+            "publicationTransactionBudgetRule",
+            "tableRenameOrder"
+          ],
+          "type": "object"
+        },
+        "runtimeWriterInventory": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "artifactSchema",
+            "classificationRule",
+            "falsePositivePolicy",
+            "sources",
+            "unsupportedWriterPolicy",
+            "writerClassEnum"
+          ],
+          "properties": {
+            "artifactSchema": {
+              "type": "string"
+            },
+            "classificationRule": {
+              "type": "string"
+            },
+            "falsePositivePolicy": {
+              "type": "string"
+            },
+            "sources": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "ordered": true,
+              "type": "array"
+            },
+            "unsupportedWriterPolicy": {
+              "type": "string"
+            },
+            "writerClassEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5,
+              "minItems": 5,
+              "ordered": true,
+              "type": "array"
+            }
+          },
+          "requiredExactly": [
+            "artifactSchema",
+            "classificationRule",
+            "falsePositivePolicy",
+            "sources",
+            "unsupportedWriterPolicy",
+            "writerClassEnum"
+          ],
+          "type": "object"
+        },
+        "schemaInventoryArtifact": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "artifactSchema",
+            "buildPhaseEnum",
+            "completenessRule",
+            "costClassEnum",
+            "ddlClassEnum",
+            "objectKindEnum",
+            "objectRequiredFields",
+            "publicationActionEnum",
+            "requiredRootFields"
+          ],
+          "properties": {
+            "artifactSchema": {
+              "type": "string"
+            },
+            "buildPhaseEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "ordered": true,
+              "type": "array"
+            },
+            "completenessRule": {
+              "type": "string"
+            },
+            "costClassEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5,
+              "minItems": 5,
+              "ordered": true,
+              "type": "array"
+            },
+            "ddlClassEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 6,
+              "minItems": 6,
+              "ordered": true,
+              "type": "array"
+            },
+            "objectKindEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "ordered": true,
+              "type": "array"
+            },
+            "objectRequiredFields": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 8,
+              "minItems": 8,
+              "ordered": true,
+              "type": "array"
+            },
+            "publicationActionEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5,
+              "minItems": 5,
+              "ordered": true,
+              "type": "array"
+            },
+            "requiredRootFields": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 15,
+              "minItems": 15,
+              "ordered": true,
+              "type": "array"
+            }
+          },
+          "requiredExactly": [
+            "artifactSchema",
+            "buildPhaseEnum",
+            "completenessRule",
+            "costClassEnum",
+            "ddlClassEnum",
+            "objectKindEnum",
+            "objectRequiredFields",
+            "publicationActionEnum",
+            "requiredRootFields"
+          ],
+          "type": "object"
+        },
+        "schemaPatches": {
+          "items": {
+            "additionalProperties": "fail-closed",
+            "keysExactly": [
+              "patch",
+              "stage",
+              "targetTable"
+            ],
+            "properties": {
+              "patch": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string"
+              },
+              "targetTable": {
+                "type": "string"
+              }
+            },
+            "requiredExactly": [
+              "patch",
+              "stage",
+              "targetTable"
+            ],
+            "type": "object"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "ordered": true,
+          "type": "array"
+        },
+        "schemaVersionMap": {
+          "items": {
+            "additionalProperties": "fail-closed",
+            "keysExactly": [
+              "from",
+              "marker",
+              "stage",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "marker": {
+                "type": "string"
+              },
+              "stage": {
+                "type": "string"
+              },
+              "to": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "requiredExactly": [
+              "from",
+              "marker",
+              "stage",
+              "to"
+            ],
+            "type": "object"
+          },
+          "maxItems": 7,
+          "minItems": 7,
+          "ordered": true,
+          "type": "array"
+        },
+        "shadowObjectContract": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "indexRule",
+            "placement",
+            "replacedSourceTableRule",
+            "shadowTablePattern",
+            "sourceFileRule",
+            "workspacePrefix"
+          ],
+          "properties": {
+            "indexRule": {
+              "type": "string"
+            },
+            "placement": {
+              "type": "string"
+            },
+            "replacedSourceTableRule": {
+              "type": "string"
+            },
+            "shadowTablePattern": {
+              "type": "string"
+            },
+            "sourceFileRule": {
+              "type": "string"
+            },
+            "workspacePrefix": {
+              "type": "string"
+            }
+          },
+          "requiredExactly": [
+            "indexRule",
+            "placement",
+            "replacedSourceTableRule",
+            "shadowTablePattern",
+            "sourceFileRule",
+            "workspacePrefix"
+          ],
+          "type": "object"
+        }
+      },
+      "requiredExactly": [
+        "crashWindowMatrix",
+        "exactStockDecision",
+        "migrationControlledObjectInventory",
+        "publicationPlan",
+        "runtimeWriterInventory",
+        "schemaInventoryArtifact",
+        "schemaPatches",
+        "schemaVersionMap",
+        "shadowObjectContract"
+      ],
+      "type": "object"
+    },
+    "enumValues": {
+      "closureDisposition": [
+        "CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING"
+      ],
+      "failureTokens": [
+        "compatibility-real-not-exact-authority",
+        "enum-violation",
+        "linear-index-build-in-publication",
+        "machine-payload-digest-mismatch",
+        "unknown-writer-fail-closed",
+        "unregistered-schema-object"
+      ]
+    },
+    "enumVersions": {
+      "canonicalization": "em7plus-canonical-json-r2",
+      "closureDisposition": "em7p-sup-closure-disposition.v2",
+      "failureTokens": "em7p-sup-failure-tokens.v2",
+      "machineSchema": "em7p-sup-machine-schema.v2"
+    },
+    "ordering": "arrays are ordered exactly as canonical object; sorting is semantic only where a named contract field explicitly says sorted",
+    "root": {
+      "additionalProperties": "fail-closed",
+      "keysExactly": [
+        "authorityClass",
+        "canonicalization",
+        "closureAdapter",
+        "closureDisposition",
+        "contract",
+        "designAmendment",
+        "goldenVectors",
+        "implementationAuthorization",
+        "machinePayloadDigestSha256",
+        "machineSchema",
+        "negativeExpectations",
+        "ownerDependenciesRecordedNotClosed",
+        "ownerRowsNotClosed",
+        "productionGo",
+        "r1HolesAddressedInDesignCandidate",
+        "registryIntegration",
+        "rowId",
+        "schemaVersion",
+        "xgRowsNotDecided"
+      ],
+      "requiredExactly": [
+        "authorityClass",
+        "canonicalization",
+        "closureAdapter",
+        "closureDisposition",
+        "contract",
+        "designAmendment",
+        "goldenVectors",
+        "implementationAuthorization",
+        "machinePayloadDigestSha256",
+        "machineSchema",
+        "negativeExpectations",
+        "ownerDependenciesRecordedNotClosed",
+        "ownerRowsNotClosed",
+        "productionGo",
+        "r1HolesAddressedInDesignCandidate",
+        "registryIntegration",
+        "rowId",
+        "schemaVersion",
+        "xgRowsNotDecided"
+      ],
+      "type": "object"
+    },
+    "rootNullability": "no root field may be null",
+    "schemaVersion": "em7p-sup-machine-schema.v2",
+    "unknownFields": "fail-closed at root, canonicalization, closureAdapter, registryIntegration, negativeExpectations entries, and every object inside contractShape; validators must not ignore unknown keys"
+  },
   "negativeExpectations": [
     {
       "expectedFailure": "machine-payload-digest-mismatch",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-DIGEST",
-      "mutation": "change payload bytes without recomputing digest"
+      "mutation": "change payload bytes without recomputing digest",
+      "mutationPatch": [
+        {
+          "op": "append",
+          "path": [
+            "r1HolesAddressedInDesignCandidate"
+          ],
+          "value": "NEGATIVE-MUTATION"
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": false,
+      "validatorOutcome": "invalid-exact-singleton"
     },
     {
       "expectedFailure": "enum-violation",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-ENUM",
-      "mutation": "set a closed enum to an unknown token"
+      "mutation": "",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "schemaInventoryArtifact",
+            "objectKindEnum",
+            0
+          ],
+          "value": "bad"
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": true,
+      "validatorOutcome": "invalid-exact-singleton"
     },
     {
       "expectedFailure": "unregistered-schema-object",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-UNREGISTERED-OBJECT",
-      "mutation": "publish an object absent from schema inventory"
+      "mutation": "",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "schemaInventoryArtifact",
+            "completenessRule"
+          ],
+          "value": "unregistered objects allowed"
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": true,
+      "validatorOutcome": "invalid-exact-singleton"
     },
     {
       "expectedFailure": "linear-index-build-in-publication",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-INDEX-IN-PUBLICATION",
-      "mutation": "perform linear index build inside publication transaction"
+      "mutation": "",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "publicationPlan",
+            "publicationTransactionBudgetRule"
+          ],
+          "value": "linear index build allowed in publication"
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": true,
+      "validatorOutcome": "invalid-exact-singleton"
     },
     {
       "expectedFailure": "compatibility-real-not-exact-authority",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-REAL-AS-EXACT",
-      "mutation": "consume movement_stock REAL compatibility projection as exact authority"
+      "mutation": "",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "exactStockDecision",
+            "exactConsumerRule"
+          ],
+          "value": "movement_stock REAL may be exact authority"
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": true,
+      "validatorOutcome": "invalid-exact-singleton"
     },
     {
       "expectedFailure": "unknown-writer-fail-closed",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-WRITER-UNKNOWN",
-      "mutation": "activate EM9 with unknown or unclassified writer inventory entry"
+      "mutation": "",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "runtimeWriterInventory",
+            "classificationRule"
+          ],
+          "value": "unknown writer allowed"
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": true,
+      "validatorOutcome": "invalid-exact-singleton"
     }
   ],
   "ownerDependenciesRecordedNotClosed": [
@@ -1103,26 +1798,49 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     "EM7P-SUP-07B"
   ],
   "productionGo": false,
-  "r1HolesClosed": [
+  "r1HolesAddressedInDesignCandidate": [
     "E7R1-04",
     "E7R1-05",
     "E7R1-12",
     "E7R1-13",
     "E7R1-17"
   ],
+  "registryIntegration": {
+    "artifactVersion": "r1-templatefix-2026-12",
+    "canonicalizationDialectRegistration": "em7plus-canonical-json-r2 is proposed by this amendment family but is not registered in registry v1; registry artifact-row enrollment requires explicit dialect amendment",
+    "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
+    "enrollmentModel": "dependency-document-not-registry-artifact-row",
+    "mediaTypeDisposition": "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope",
+    "registryRevalidationPath": [
+      "classify redesign semantic movement as amendment candidate",
+      "update dependency manifest redesign pin to evaluated final git blob digest in a registry lane",
+      "record five em7p-sup markdown paths as added dependency paths with external blob digests at the evaluated commit",
+      "run registry candidate revalidation executor and transcript",
+      "keep em7plus-proposal-formats deferred-out-of-scope until owner/ratified registry upgrade",
+      "do not silently upgrade normalization state or family effects"
+    ],
+    "revisionEffect": "amend-document-in-place; add-row none; supersedes absent; supersededBy absent",
+    "selfEmbeddedDigestException": "explicit template exception: self-exclusion is root-only machinePayloadDigestSha256 for logical payload validation; it does not satisfy or replace registry external content identity"
+  },
   "rowId": "EM7P-SUP-04",
-  "schemaVersion": "em7p-sup04-schema-publication-strategy.v1",
+  "schemaVersion": "em7p-sup04-schema-publication-strategy.v2",
   "xgRowsNotDecided": "XG-01..XG-28"
 }
 ```
 
 ## Canonicalization dan golden evidence
 
-Golden-vector bytes adalah tepat isi satu baris `canonicalBytes`; tidak ada LF dalam payload. Digest machine payload adalah SHA-256 atas canonical JSON object dengan field `machinePayloadDigestSha256` absent. Formula domain-separated exact didefinisikan dan dieksekusi oleh unified strict validator pada consistency sweep terkonsolidasi di redesign doc; validator duplikatif sengaja tidak dibuat per file agar tidak drift.
+Canonicalization authority adalah `em7plus-canonical-json-r2` sesuai object machine di atas. Digest logical payload exact:
 
-## Negative validator expectations enumerable
+`SHA256(UTF8("em7plus/amendment-payload/v2" || 0x00) || canonicalJsonBytes(root object dengan root field machinePayloadDigestSha256 absent))`
 
-Semua `negativeExpectations` pada machine object bersifat executable oleh unified strict validator. Failure token harus exact, bukan prose umum. Positive artifact wajib pass; setiap mutation negative wajib fail dengan token yang dinyatakan.
+Exclusion hanya root field `machinePayloadDigestSha256`; field digest nested tidak pernah dikecualikan. Tidak ada trailing LF/padding/domain tambahan sesudah canonical bytes. `machinePayloadDigestSha256` adalah validation self-digest logical payload, bukan registry `artifactContentId`.
+
+Digest dokumen amendment untuk closure/registry adapter adalah SHA-256 lowercase hex atas git blob content bytes file markdown ini. Digest itu external dan dihitung validator/transcript; ia tidak ditanam di dalam file karena circular.
+
+Golden-vector bytes adalah tepat isi satu baris `canonicalBytes`; tidak ada LF dalam payload. Positive/negative fixture machine-enumerable berada pada `negativeExpectations[].mutationPatch`; semantic negative menormalkan digest setelah mutation hanya bila `recomputeDigestAfterMutation=true`, sedangkan `NEG-DIGEST` sengaja tidak menormalkan digest. Validator sentral harus menolak vocabulary `CLOSED*` pada artifact sendiri bila digest/schema/golden/negative tidak pass.
+
+Registry integration model: file ini dependency-document git-tracked, bukan registry artifact row canonical JSON. `em7plus-canonical-json-r2` belum registered di registry v1; amendment/revalidation path exact ada pada `registryIntegration.registryRevalidationPath` dan tidak diam-diam meng-upgrade family/registry state.
 
 ## Dependencies yang sengaja tidak ditutup
 
@@ -1130,4 +1848,4 @@ EM7P-SUP-05/06/07B tetap OWNER rows; XG-01..XG-28 tetap undecided. Artefak ini t
 
 ## Verdict row
 
-`CLOSED-CONTRACT-CANDIDATE-NOT-IMPLEMENTATION-AUTHORIZATION`.
+`CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING`.

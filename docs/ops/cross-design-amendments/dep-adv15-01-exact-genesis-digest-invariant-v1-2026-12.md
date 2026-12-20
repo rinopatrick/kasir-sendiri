@@ -72,6 +72,7 @@ The following canonical validation bundle is executable input. Its evidence obje
 | `ND-ADV15-007` | `ORACLE_BINDING_MISMATCH` |
 | `ND-ADV15-008` | `BINDING_ARTIFACT_MISMATCH` |
 | `ND-ADV15-009` | `COMPANION_BINDING_MISMATCH` |
+| `RED-ADV15-NESTED-DIGEST-NOT-HEX` | `MIGRATION_INPUT_ARTIFACT_INVALID` |
 
 A validator accepting any fixture, returning a different error for the stated fixture class, treating prose as schema, or passing when required typed evidence is absent/stale is invalid.
 

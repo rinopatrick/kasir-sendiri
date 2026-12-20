@@ -31,6 +31,19 @@ SCHEMA_LOCKS={
  'EM7P-SUP-03':'579161f3873e202ee4ef4b1f2e7535f4bb0c35e88515ec5c9b4d65d21cd7d08d',
  'EM7P-SUP-04':'f54e23212ebcb1beed811ad6fe8f69a917ca5bb07d42ecec830e5d12582a58de',
  'EM7P-SUP-07A':'b19c5af18d45fdc150ff72497fe345c1db98ffbd44adb21210483da4187edde2'}
+CONTRACT_LOCKS={
+ 'EM7P-SUP-01':'280d566f2b907fd54d0fff910d20fb3b5e601f4568a87f0cf6e55af079d6d835',
+ 'EM7P-SUP-02':'b0b341fe2edf584b25fa7633a546716ca12d77b3331122a06cee067382fda43f',
+ 'EM7P-SUP-03':'350a4ff7374e38a67ca664037fc05c4cd316835c9c426ccb94316f3485d11433',
+ 'EM7P-SUP-04':'e10a6cf07f86753382b2f96ea30b97204df1183dd4569460820525ad2898ea07',
+ 'EM7P-SUP-07A':'cf3c640b00c4911d8cb6ef86a5cc43b8d3fe948f086a4f527b5800fbfad74b37'}
+PAYLOAD_LOCKS={
+ 'EM7P-SUP-01':'1c4c0032292ea2daf412aa768dda2fa60a5b27bbabc2717c5eb15d12fc33f74d',
+ 'EM7P-SUP-02':'963d7cbc307bb49ec43e79b38645455954d426afea34b4dd68abae4a632cb8e7',
+ 'EM7P-SUP-03':'2f84654aea7c9d58ae7262e8597620b443aae91ad926fc034aaf3bb4fe85e9af',
+ 'EM7P-SUP-04':'7aed35f89ced2ed119b7a176310c66c379a3c6ae1476b8aa0ff64bdaaaaf8ad2',
+ 'EM7P-SUP-07A':'adc85b3cb01c181ef51c2a7406692e00bad674da9cbb3c63d3d92670d339cacf'}
+MAX_NESTING_DEPTH=256
 TOP=['authorityClass','canonicalization','closureAdapter','closureDisposition','contract','designAmendment','goldenVectors','implementationAuthorization','machinePayloadDigestSha256','machineSchema','negativeExpectations','ownerDependenciesRecordedNotClosed','ownerRowsNotClosed','productionGo','r1HoleAdjudications','r1HolesAddressedInDesignCandidate','registryIntegration','rowId','schemaVersion','xgRowsNotDecided']
 FENCE=chr(96)*3
 
@@ -78,6 +91,8 @@ def digest_payload(o):
  return hashlib.sha256(b'em7plus/amendment-payload/v2\0'+canon(q).encode()).hexdigest()
 def digest_machine_schema(ms):
  return hashlib.sha256(b'em7plus/machine-schema-lock/v1\0'+canon(ms).encode()).hexdigest()
+def digest_contract(contract):
+ return hashlib.sha256(b'em7plus/contract-lock/v1\0'+canon(contract).encode()).hexdigest()
 class ObjPairs:
  def __init__(self,pairs):self.pairs=pairs
 class NumToken:
@@ -87,6 +102,17 @@ def strict_json_bytes(b):
  try:s=b.decode('utf-8','strict')
  except Exception:raise ValueError('malformed-utf8')
  if not s.strip():raise ValueError('json-lexical-invalid')
+ depth=0;maxdepth=0;instring=False;escaped=False
+ for ch in s:
+  if instring:
+   if escaped:escaped=False
+   elif ch=='\\':escaped=True
+   elif ch=='"':instring=False
+  elif ch=='"':instring=True
+  elif ch in '[{':
+   depth+=1;maxdepth=max(maxdepth,depth)
+  elif ch in ']}':depth-=1
+ if maxdepth>MAX_NESTING_DEPTH:raise ValueError('nesting-depth-out-of-domain')
  def objpairs(pairs):return ObjPairs(pairs)
  def pint(x):return NumToken(x,'int')
  def pfloat(x):return NumToken(x,'float')
@@ -136,11 +162,15 @@ def strict_json_bytes(b):
   return False
  if numscan(o):raise ValueError('number-out-of-domain')
  def conv(x):
-  if isinstance(x,ObjPairs):return {k:conv(v) for k,v in x.pairs}
+  if isinstance(x,ObjPairs):return {k:conv(v) for k,v in sorted(x.pairs,key=lambda kv:utf16_key(kv[0]))}
   if isinstance(x,list):return [conv(v) for v in x]
   if isinstance(x,NumToken):return int(x.text)
   return x
  return conv(o)
+def normalize_order(x):
+ if isinstance(x,dict):return {k:normalize_order(x[k]) for k in sorted(x,key=utf16_key)}
+ if isinstance(x,list):return [normalize_order(v) for v in x]
+ return x
 def digest_or_reason(o):
  if not isinstance(o,dict):raise ValueError('digest-root-not-object')
  return digest_payload(o)
@@ -306,6 +336,11 @@ def apply_patches(o,patches):
    arr=tgt[last]
    for item in arr:
     if isinstance(item,dict) and all(item.get(k)==v for k,v in p['match'].items()):item[p['key']]=p['value']
+  elif op=='reorder-keys':
+   d=tgt[last];keys=p['keys']
+   if set(keys)!=set(d):raise ValueError('mutation-reorder-keyset-invalid')
+   vals={k:d[k] for k in keys};d.clear()
+   for k in keys:d[k]=vals[k]
   else:raise ValueError('mutation-op-unknown')
  return o
 
@@ -451,7 +486,8 @@ def core_errors(row,obj,blobsha):
   oc=obj['contract']['orchestratorContract'];cmds={x['name'] for x in oc['commands']}
   if cmds!={'prepare','finalize','status','verify','measure'}:return ['orchestrator-command-invalid']
   exactresults=['success','validation-failed','artifact-binding-failed','workspace-or-resume-invalid','environmental-failure','owner-gate-absent','internal-error']
-  if oc['resultEnum']!=exactresults or list(oc['exitCodeMap'].values())!=exactresults:return ['orchestrator-result-enum-violation']
+  exactmap={'0':'success','2':'validation-failed','3':'artifact-binding-failed','4':'workspace-or-resume-invalid','5':'environmental-failure','6':'owner-gate-absent','7':'internal-error'}
+  if oc['resultEnum']!=exactresults or oc['exitCodeMap']!=exactmap:return ['orchestrator-result-enum-violation']
   if set(oc['resultEnum'])!=set(oc['exitCodeMap'].values()):return ['orchestrator-result-exit-mismatch']
   if len(oc['resultRequiredFields'])!=len(set(oc['resultRequiredFields'])):return ['orchestrator-field-duplicate']
   mb=obj['contract']['measurementBinding']
@@ -481,6 +517,10 @@ def core_errors(row,obj,blobsha):
   if 'forbidden' not in obj['contract']['publicationPlan']['publicationTransactionBudgetRule']:return ['linear-index-build-in-publication']
   if 'contract violation' not in obj['contract']['exactStockDecision']['exactConsumerRule']:return ['compatibility-real-not-exact-authority']
   if 'fail-closed' not in obj['contract']['runtimeWriterInventory']['classificationRule']:return ['unknown-writer-fail-closed']
+ try:contractLock=digest_contract(obj['contract'])
+ except Exception:return ['contract-lock-violation']
+ if contractLock!=CONTRACT_LOCKS[row]:return ['contract-lock-violation']
+ if digest_payload(obj)!=PAYLOAD_LOCKS[row]:return ['payload-lock-violation']
  return []
 
 def mutate_validate(row,base,patch):
@@ -489,7 +529,7 @@ def mutate_validate(row,base,patch):
  return core_errors(row,o,hashlib.sha256(b'').hexdigest())
 
 def execute_fixture(row,base,fx):
- o=json.loads(json.dumps(base));apply_patches(o,fx['mutationPatch'])
+ o=json.loads(json.dumps(base));apply_patches(o,fx['mutationPatch']);o=normalize_order(o)
  if fx.get('recomputeDigestAfterMutation',True):o['machinePayloadDigestSha256']=digest_payload(o)
  return core_errors(row,o,'fixture')
 
@@ -500,7 +540,7 @@ def main():
   for v in spec['positiveVectors']:
    try:
     parsed=strict_json_bytes(v['inputBytes'].encode())
-    ok=parsed==v['object'] and canon(parsed).encode()==v['canonicalBytes'].encode() and digest_or_reason(parsed)==v['payloadDigestSha256']
+    ok=('object' not in v or parsed==v['object']) and canon(parsed).encode()==v['canonicalBytes'].encode() and digest_or_reason(parsed)==v['payloadDigestSha256']
    except Exception:ok=False
    vectorResults.append({'id':v['id'],'expected':'accept','pass':ok})
   for v in spec['negativeVectors']:
@@ -533,15 +573,19 @@ def main():
   artifactResults.append({'artifactId':row,'blobSha256':hashlib.sha256(blob).hexdigest() if blob else None,'failures':failures,'path':path,'pass':not failures})
   if obj:
    for neg in obj.get('negativeExpectations',[]):
-    mo=json.loads(json.dumps(obj));apply_patches(mo,neg['mutationPatch'])
+    mo=json.loads(json.dumps(obj));apply_patches(mo,neg['mutationPatch']);mo=normalize_order(mo)
     if neg.get('recomputeDigestAfterMutation',True):mo['machinePayloadDigestSha256']=digest_payload(mo)
     obs=core_errors(row,mo,'negative')
     ok=obs==[neg['expectedFailure']]
     internal.append({'artifactId':row,'id':neg['id'],'expectedFailure':neg['expectedFailure'],'observedFailures':obs,'pass':ok})
  for fx in fixtures:
   row=fx['artifactId'];obs=['fixture-base-unavailable'] if not bases.get(row) else execute_fixture(row,bases[row],fx)
-  ok=obs==[fx['expectedFailure']]
-  external.append({'artifactId':row,'id':fx['id'],'expectedFailure':fx['expectedFailure'],'observedFailures':obs,'pass':ok})
+  expectedOutcome=fx.get('expectedOutcome','fail-closed')
+  ok=obs==[] if expectedOutcome=='pass' else obs==[fx['expectedFailure']]
+  entry={'artifactId':row,'id':fx['id'],'observedFailures':obs,'pass':ok}
+  if expectedOutcome=='pass':entry['expectedOutcome']='pass'
+  else:entry['expectedFailure']=fx['expectedFailure']
+  external.append(entry)
  rb=(ROOT/REDESIGN).read_bytes();rtfull=rb.decode('utf8');rt=rtfull.split('## 16. Unified strict validator sweep',1)[0]
  sweep={
   'activeLegacyLowercaseStateCount':sum(len(re.findall(r'\b(?:input-bound|derived-target-init|shadow-building|shadow-complete|preseal-validated|sealed-candidate|activated)\b',line)) for line in rt.splitlines() if 'WITHDRAWN' not in line),
@@ -556,8 +600,8 @@ def main():
  subjectRows=sorted(({'artifactRef':x['path'],'artifactDigestSha256':x['blobSha256'],'schemaVersion':SCHEMA_VERSIONS[x['artifactId']]} for x in artifactResults),key=lambda x:x['artifactRef'])
  subjectDigest=hashlib.sha256(b'em7plus/validation-subject/v2\0'+canon(subjectRows).encode()).hexdigest()
  result={
-  'schema':'em7plus-validation-transcript.v5',
-  'validatorVersion':'em7p-sup-strict-validator.v5',
+  'schema':'em7plus-validation-transcript.v6',
+  'validatorVersion':'em7p-sup-strict-validator.v6',
   'canonicalizationVectorResults':{'entries':vectorResults,'passed':vectorPass,'total':len(vectorResults),'specFailures':specFail},
   'artifactResults':artifactResults,
   'internalNegativeResults':{'entries':internal,'passed':internalPass,'total':len(internal)},

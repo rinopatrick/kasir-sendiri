@@ -1,5 +1,5 @@
 {
- "executionRule": "apply mutationPatch, reseal machinePayloadDigestSha256 when recomputeDigestAfterMutation true, validate object generically; pass iff observedFailures exactly equals singleton expectedFailure",
+ "executionRule": "apply mutationPatch, normalize object-member ordering to canonical order before semantic validation, reseal machinePayloadDigestSha256 when recomputeDigestAfterMutation true, validate object generically; negative pass iff observedFailures exactly equals singleton expectedFailure; positive expectedOutcome=pass passes iff observedFailures is empty",
  "fixtureVersion": "r2-round3-remediation",
  "fixtures": [
   {
@@ -1065,6 +1065,140 @@
    "recomputeDigestAfterMutation": true,
    "reviewerProbe": "SUP-R4-02 paired mutation: remove contract.schemaPatches while also removing the corresponding machineSchema keysExactly entry and properties schema; resealed digest must still fail closed",
    "sourceProbeId": "SUP-R4-02"
+  },
+  {
+   "artifactId": "EM7P-SUP-02",
+   "expectedOutcome": "pass",
+   "id": "R5-ORDER-SUP02-EXITCODEMAP-REVERSAL-REPRESENTATION-ONLY",
+   "mutationPatch": [
+    {
+     "keys": [
+      "7",
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "0"
+     ],
+     "op": "reorder-keys",
+     "path": [
+      "contract",
+      "orchestratorContract",
+      "exitCodeMap"
+     ]
+    }
+   ],
+   "oracleDerivation": "semantic validation evaluates canonical-order object representation; object member input order is insignificant under canonical specification",
+   "probeClass": "round5-representation-order-invariance",
+   "recomputeDigestAfterMutation": true,
+   "reviewerProbe": "SUP-R5-01 representation-only reversal: reverse only exitCodeMap member order while preserving every key-value association; canonical digest unchanged and validation must remain PASS",
+   "sourceProbeId": "SUP-R5-01"
+  },
+  {
+   "artifactId": "EM7P-SUP-02",
+   "expectedFailure": "orchestrator-result-enum-violation",
+   "id": "R5-ORDER-SUP02-EXITCODEMAP-VALUE-SWAP-MASKED-BY-ORDER",
+   "mutationPatch": [
+    {
+     "op": "set",
+     "path": [
+      "contract",
+      "orchestratorContract",
+      "exitCodeMap",
+      "0"
+     ],
+     "value": "validation-failed"
+    },
+    {
+     "op": "set",
+     "path": [
+      "contract",
+      "orchestratorContract",
+      "exitCodeMap",
+      "2"
+     ],
+     "value": "success"
+    },
+    {
+     "keys": [
+      "2",
+      "0",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+     ],
+     "op": "reorder-keys",
+     "path": [
+      "contract",
+      "orchestratorContract",
+      "exitCodeMap"
+     ]
+    }
+   ],
+   "oracleDerivation": "exitCodeMap exact key-to-value oracle is independent of member order and locked semantically in validator",
+   "probeClass": "round5-order-masked-semantic-mutation",
+   "recomputeDigestAfterMutation": true,
+   "reviewerProbe": "SUP-R5-01 active bypass: swap exitCodeMap values for keys 0 and 2, then order members as 2,0,3,4,5,6,7 so raw value sequence masquerades as original; must fail closed",
+   "sourceProbeId": "SUP-R5-01"
+  },
+  {
+   "artifactId": "EM7P-SUP-01",
+   "expectedFailure": "contract-lock-violation",
+   "id": "R5-VALUE-SUP01-VALID-GUARD-SWAP-NO-SCHEMA-CHANGE",
+   "mutationPatch": [
+    {
+     "op": "set",
+     "path": [
+      "contract",
+      "stateMachine",
+      "transitions",
+      0,
+      "guard"
+     ],
+     "value": "workspace-fence-acquired"
+    },
+    {
+     "op": "set",
+     "path": [
+      "contract",
+      "stateMachine",
+      "transitions",
+      1,
+      "guard"
+     ],
+     "value": "input-binding-sealed"
+    }
+   ],
+   "oracleDerivation": "whole contract canonical digest is externally locked in validator using SHA256(UTF8(em7plus/contract-lock/v1)||0x00||canonicalJsonBytes(contract))",
+   "probeClass": "round5-valid-value-mutation",
+   "recomputeDigestAfterMutation": true,
+   "reviewerProbe": "SUP-R5-02 valid-value mutation: swap two enum-valid guards without machineSchema mutation; must fail closed",
+   "sourceProbeId": "SUP-R5-02"
+  },
+  {
+   "artifactId": "EM7P-SUP-04",
+   "expectedFailure": "contract-lock-violation",
+   "id": "R5-VALUE-SUP04-SCHEMAPATCH-STAGE-EM8-TO-EM6-NO-SCHEMA-CHANGE",
+   "mutationPatch": [
+    {
+     "op": "set",
+     "path": [
+      "contract",
+      "schemaPatches",
+      3,
+      "stage"
+     ],
+     "value": "EM6"
+    }
+   ],
+   "oracleDerivation": "whole contract canonical digest is externally locked in validator using SHA256(UTF8(em7plus/contract-lock/v1)||0x00||canonicalJsonBytes(contract))",
+   "probeClass": "round5-valid-value-mutation",
+   "recomputeDigestAfterMutation": true,
+   "reviewerProbe": "SUP-R5-02 valid-value mutation: schemaPatches[auth_policy_rules] stage EM8 becomes enum-valid EM6 without machineSchema mutation; must fail closed",
+   "sourceProbeId": "SUP-R5-02"
   }
  ],
  "schema": "em7p-sup-adversarial-fixture-catalog.v2"

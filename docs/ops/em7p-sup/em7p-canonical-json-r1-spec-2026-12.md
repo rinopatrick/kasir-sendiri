@@ -16,16 +16,19 @@ For every finite byte sequence, exactly one disposition is produced by applying 
 
 1. `utf8-bom` reject if the first bytes are EF BB BF.
 2. `malformed-utf8` reject if the bytes are not well-formed UTF-8.
-3. `json-lexical-invalid` reject if the decoded text is empty, whitespace-only, or does not parse as exactly one JSON value under RFC 8259 structural/string grammar as restricted here.
-4. `trailing-bytes` reject if a complete JSON value ends before the final input byte and the trailing byte sequence is not insignificant whitespace; a non-whitespace trailing byte is invalid.
-5. `duplicate-key` reject if any object contains the same key string twice; rejection is fail-first and no later key wins.
-6. `key-out-of-domain` reject if any object key contains a non-ASCII scalar or malformed Unicode.
-7. `malformed-unicode` reject if any string contains an unpaired surrogate or non-scalar value.
-8. `number-out-of-domain` reject for any non-integer number, exponent, decimal point, negative zero, integer outside inclusive range `-(2^53)+1..(2^53)-1`, NaN, or Infinity.
-9. `digest-root-not-object` reject only for payload-digest verification if the accepted root JSON value is not an object. This does not make arrays invalid JSON input generally; it makes them outside payload-digest domain.
-10. Otherwise the input is accepted exactly once as a JSON value and canonicalized below. Boolean literals are exactly lowercase `true` and `false`; null literal is exactly `null`.
+3. `nesting-depth-out-of-domain` reject if maximum nesting depth exceeds 256. Depth is measured on the decoded text before full JSON parse by scanning left to right: inside a quoted string a reverse solidus escapes the following character and no bracket/brace counts; outside strings every `{` or `[` increments current depth and every `}` or `]` decrements current depth. The high-water count is maximum nesting depth. A root scalar has depth 0; an empty root object or array has depth 1. This preflight rule applies before full lexical validation, so excess depth is the exact outcome even when a later token is malformed.
+4. `json-lexical-invalid` reject if the decoded text is empty, whitespace-only, or does not parse as exactly one JSON value under RFC 8259 structural/string grammar as restricted here.
+5. `trailing-bytes` reject if a complete JSON value ends before the final input byte and the trailing byte sequence is not insignificant whitespace; a non-whitespace trailing byte is invalid.
+6. `duplicate-key` reject if any object contains the same key string twice; rejection is fail-first and no later key wins.
+7. `key-out-of-domain` reject if any object key contains a non-ASCII scalar or malformed Unicode.
+8. `malformed-unicode` reject if any string contains an unpaired surrogate or non-scalar value.
+9. `number-out-of-domain` reject for any non-integer number, exponent, decimal point, negative zero, integer outside inclusive range `-(2^53)+1..(2^53)-1`, NaN, or Infinity.
+10. `digest-root-not-object` reject only for payload-digest verification if the accepted root JSON value is not an object. This does not make arrays invalid JSON input generally; it makes them outside payload-digest domain.
+11. Otherwise the input is accepted exactly once as a JSON value and canonicalized below. Boolean literals are exactly lowercase `true` and `false`; null literal is exactly `null`.
 
-Overlap oracle note: vectors `CV-N10` through `CV-N15` are exact duplicate-key/number-domain overlap probes. They all must reject as `duplicate-key` because rule 5 precedes rule 8. Positive controls `CV-P7`/`CV-P8` prove that repeated values and maximum-safe integers under distinct keys remain accepted.
+Depth oracle note: vector `CV-P9-max-nesting-depth-256` is the deepest accepted boundary input; vectors `CV-N16-nesting-depth-257-exceeded` and `CV-N17-reviewer-depth-498` must reject exact `nesting-depth-out-of-domain`. Deep positive vector entries may omit `object` because embedding the object would make this vector document itself exceed the bounded depth; parse acceptance, canonical bytes, and payload digest remain exact oracle.
+
+Overlap oracle note: vectors `CV-N10` through `CV-N15` are exact duplicate-key/number-domain overlap probes. They all must reject as `duplicate-key` because rule 6 precedes rule 9. Positive controls `CV-P7`/`CV-P8` prove that repeated values and maximum-safe integers under distinct keys remain accepted.
 
 Insignificant whitespace is only U+0020, U+0009, U+000A, or U+000D occurring outside strings and between JSON lexical tokens. It is ignored for canonical output. It has no semantic significance and never changes array order or object membership.
 
@@ -155,6 +158,16 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
       "id": "CV-N15-overlap-duplicate-large-integer-second",
       "inputBytes": "{\"a\":1,\"a\":9007199254740993}",
       "rejectReason": "duplicate-key"
+    },
+    {
+      "id": "CV-N16-nesting-depth-257-exceeded",
+      "inputBytes": "{\"a\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+      "rejectReason": "nesting-depth-out-of-domain"
+    },
+    {
+      "id": "CV-N17-reviewer-depth-498",
+      "inputBytes": "{\"a\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+      "rejectReason": "nesting-depth-out-of-domain"
     }
   ],
   "positiveVectors": [
@@ -238,6 +251,12 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
         "b": 9007199254740991
       },
       "payloadDigestSha256": "9caf4bdd342db942ecebba8db575dde6c9479c9bd60a3914175aad054193d567"
+    },
+    {
+      "canonicalBytes": "{\"a\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+      "id": "CV-P9-max-nesting-depth-256",
+      "inputBytes": "{\"a\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+      "payloadDigestSha256": "88843b3610f5261cc61aad4a2c18612512205a048dae7351ff465f31c9116e92"
     }
   ],
   "schema": "em7plus-canonicalization-vectors.v2",

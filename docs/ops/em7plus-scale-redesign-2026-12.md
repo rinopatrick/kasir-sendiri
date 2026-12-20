@@ -370,6 +370,12 @@ Baseline memory posture mengikuti WS-02 sebagai harness input awal:
 
 Ini adalah **design measurement budget**, bukan owner-approved production threshold. Pelanggaran memicu root-cause atau owner amendment sebelum rerun; tidak boleh retroactive justification.
 
+### 5.6 Schema inventory/publication strategy — authority EM7P-SUP-04
+
+Machine authority untuk schema inventory artifact, publication plan, schema version mapping 901–905, shadow object naming/placement, index build timing, publication ordering, crash matrix, exact stock authority, dan runtime writer inventory adalah `docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md` (`em7p-sup04-schema-publication-strategy.v1`). Section ini hanya ringkasan non-authoritative.
+
+Konsekuensi normatif: replaced source tables tidak menjadi active objects besar pada derived target; rows ditransformasi ke registered shadow tables selama prepare. Index linear dibangun pada shadow tables sebelum seal dengan final logical index names. Publication transaction hanya metadata-only rename/trigger/view/marker/report/journal steps. Runtime complete sqlite_schema inventory tetap evidence measured wajib; design inventory migration-controlled tidak pernah menggantikannya.
+
 ## 6. Stage-specific redesign contract
 
 ### 6.1 EM7 streaming rebuild contract
@@ -400,7 +406,7 @@ Sebelum scan/rebuild apa pun:
 - Rows final exact ditulis deterministic ke shadow objects/tables migration-only dalam batch transactions kecil.
 - Batch checkpoint mencatat key range, rows, bytes, batch hash, schema/object version, dan resume ordinal.
 - Insert/copy memakai `INSERT ... SELECT` ter-index bila aman, atau batched iterator dengan prepared statement. Ordering logical tidak boleh bergantung physical rowid accident.
-- Index/trigger/final object construction harus direncanakan agar pekerjaan linear tidak terjadi di final activation transaction. Detail physical naming/renaming harus dibuktikan oleh schema-inventory contract; tidak boleh menyisakan object temporary yang tidak terdaftar.
+- Index/trigger/final object construction mengikuti publication contract `EM7P-SUP-04`; pekerjaan linear tidak terjadi di final activation transaction dan tidak boleh ada object temporary/unregistered.
 - Table proof hash dihitung streaming selama write atau verification pass, bukan array hash rows.
 
 #### 6.1.4 Pre-final verification
@@ -440,16 +446,16 @@ Full validation/rebuild tidak boleh berada di final transaction. Final write-loc
 - Readiness scan harus set-based/index-aware; setiap scan masuk access-path matrix.
 - Hasil scan ditulis sebagai readiness token/manifest di workspace atau durable migration-only table.
 - Activation transaction hanya verify token/binding/artifact/predecessor/state lalu menulis activation report/state. Scan linear tidak boleh terjadi di dalam write transaction.
-- Runtime writer matrix harus generated/verified dari inventory exact, bukan prose/static list yang dapat drift. Unsupported writer exactness adalah downstream hard gate.
+- Runtime writer matrix mengikuti artifact/schema exact `EM7P-SUP-04`; inventory generated/verified dari static scan + runtime inventory + migration control-table audit. Unsupported/unknown writer exactness adalah downstream hard gate.
 - Drill/continuity artifact validation tetap fail closed. Activation tetap bukan production GO.
 
 ### 6.4 EM10 streaming retirement contract
 
 - Tidak ada `snapshot()` rows total. Exact rows disalin streaming/keyset ke shadow/replacement objects checkpointed.
 - Table proof hashes dihitung streaming.
-- Schema replacement harus menggunakan derived artifact posture: object construction dan verification linear terjadi pre-seal; final publication minimized.
+- Schema replacement mengikuti publication plan `EM7P-SUP-04`: object construction dan verification linear terjadi pre-seal; final publication minimized dan metadata-only sesuai crash matrix.
 - `PRAGMA foreign_keys=OFF` hanya boleh berada dalam scoped migration-only rebuild window yang dinyatakan, bukan lisensi melewati verification. Final gate wajib `PRAGMA foreign_key_check` zero plus invariant domain.
-- Stock/projection rebuild memakai exact quantity/authority semantics. Audit implementation wajib membuktikan apakah `qty` REAL hanyalah compatibility read projection; bila exact consumer membacanya sebagai authority, redesign harus menutupnya atau owner harus memutuskan remediation eksplisit.
+- Stock/projection rebuild mengikuti decision `EM7P-SUP-04`: `movement_stock_exact` adalah satu-satunya exact stock authority; `movement_stock` REAL hanya compatibility projection non-authoritative untuk schema 902–904 dan absent pada final schema 905.
 - EM6 staging/lineage/evidence objects tidak boleh didrop sebelum downstream consumer inventory final. Bila copy-forward/federated/audit masih membutuhkan staging atau archive descriptor, retirement harus mempertahankan/export binding yang sah.
 - `owner_read_retirement_approval`, `no_supported_consumer_evidence`, `audit_export_archive`, `migration_report_archive`, dan `strict_static_guard_evidence` tetap wajib. Export artifact rows tetap digest commitment, bukan rows embedded.
 - Final commit hanya marker/report/publication checks yang sudah diukur.

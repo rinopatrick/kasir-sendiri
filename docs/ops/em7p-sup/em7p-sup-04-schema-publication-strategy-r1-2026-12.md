@@ -1,0 +1,1133 @@
+# EM7P-SUP-04 — schema inventory and publication strategy R1
+
+Tanggal: 2026-12
+Status: **design-authoritative docs-only ROUND-2; contract candidate; implementation freeze tetap tertutup; bukan owner approval; bukan independent-review READY-INTEGRATE; bukan implementation-ready; bukan production GO**
+
+Row `EM7P-SUP-04` adalah DESIGN-AUTHORITATIVE. Block `json-machine` adalah satu-satunya machine authority untuk amendment ini; prose adalah ringkasan non-authoritative. Tidak ada addendum-supersede: redesign target diamendemen in-place dan menunjuk file ini sebagai authority tunggal untuk topik row tersebut.
+
+## Closure scope
+
+Amendment ini menutup physical publication/schema-object strategy: schema inventory artifact, schema version map 901–905, shadow object naming/placement, index build timing, publication order, crash windows, exact stock authority, dan writer inventory contract. Runtime complete sqlite_schema inventory tetap evidence measured masa depan, bukan fabricated design rows.
+
+## Normative design amendment
+
+Replaced source tables tidak menjadi active objects besar di derived target; data mereka ditransformasi ke shadow tables selama prepare. Index linear dibangun pada shadow tables memakai final logical index names karena tidak ada collision. Publication transaction hanya rename shadow tables, metadata-only triggers/views, marker/report, dan journal. `movement_stock_exact` adalah satu-satunya exact stock authority.
+
+## Machine contract authoritative
+
+```json-machine
+{
+  "authorityClass": "DESIGN-AUTHORITATIVE",
+  "canonicalization": {
+    "arrays": "ordered and significant",
+    "charset": "UTF-8 no BOM",
+    "duplicateKeys": "fail-closed",
+    "newline": "none in canonical payload",
+    "numbers": "safe integer JSON numbers only; measured decimals are decimal strings",
+    "objectKeys": "sorted by UTF-16 code unit",
+    "profile": "em7plus-canonical-json-r1",
+    "strings": "byte-preserving Unicode, no normalization"
+  },
+  "closureDisposition": "CLOSED-CONTRACT-CANDIDATE-NOT-IMPLEMENTATION-AUTHORIZATION",
+  "contract": {
+    "crashWindowMatrix": [
+      {
+        "requiredRecovery": "resume input binding or discard",
+        "targetState": "discardable unsealed derived target",
+        "window": "beforePrepareJournal"
+      },
+      {
+        "requiredRecovery": "never open; rollback/discard and quarantine evidence",
+        "targetState": "fenced invalid candidate",
+        "window": "afterPrepareJournalBeforeCommit"
+      },
+      {
+        "requiredRecovery": "postverification mandatory; target remains closed until pass",
+        "targetState": "committed but unverified candidate",
+        "window": "afterCommitBeforePostverify"
+      },
+      {
+        "requiredRecovery": "eligible only for owner-gated operational cutover review",
+        "targetState": "sealed candidate",
+        "window": "afterPostverifyPass"
+      },
+      {
+        "requiredRecovery": "preserve/quarantine evidence",
+        "targetState": "cleanup forbidden",
+        "window": "cleanupBeforeRetentionEvidence"
+      }
+    ],
+    "exactStockDecision": {
+      "exactConsumerRule": "exact consumers must read movement_stock_exact or exact movement facts; reading movement_stock as exact authority is contract violation",
+      "legacyCompatibilityRule": "compatibility projection may exist only where registered in schema inventory; it never blocks retirement and is not exact evidence",
+      "movement_stock": "REAL compatibility projection only for schemas 902 through 904; non-authoritative and absent at final schema 905",
+      "movement_stock_exact": "only exact stock authority"
+    },
+    "migrationControlledObjectInventory": [
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "cash_sessions",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em7__cash_sessions__v1",
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "sale_documents",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em7__sale_documents__v1",
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "payment_allocations",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em7__payment_allocations__v1",
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "movements",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em7__movements__v1",
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "customer_credit_global_policy",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em8__customer_credit_global_policy__v1",
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "customer_credit_tier_policies",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em8__customer_credit_tier_policies__v1",
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "customer_credit_policies",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em8__customer_credit_policies__v1",
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "customer_credit_evaluations",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em8__customer_credit_evaluations__v1",
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "items",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em10__items__v1",
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "cash_sessions",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em10__cash_sessions__v1",
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "sale_documents",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em10__sale_documents__v1",
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "payment_allocations",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em10__payment_allocations__v1",
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "movements",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em10__movements__v1",
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-data-dependent-build-in-prepare",
+        "ddlClass": "replaced-final",
+        "objectKind": "table",
+        "objectName": "receivable_reminder_outbox_items",
+        "publicationAction": "rename-shadow-to-final",
+        "shadowName": "em7plus_sh_em10__receivable_reminder_outbox_items__v1",
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_migration_reports",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM6"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_migration_column_reports",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM6"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_migration_rejected_rows",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM6"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_em6_movement_staging",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM6"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_em6_sale_document_staging",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM6"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_em6_payment_allocation_staging",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM6"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_em6_cash_session_staging",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM6"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_em8_policy_threshold_mappings",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_em8_approval_transitions",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_cutover_states",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM9"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_em9_activation_reports",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM9"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_em10_retirement_state",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "control-ddl-or-evidence",
+        "costClass": "metadata-or-evidence-volume-explicit",
+        "ddlClass": "control-or-evidence-final",
+        "objectKind": "table",
+        "objectName": "exact_money_em10_retirement_reports",
+        "publicationAction": "create-or-retain-registered-final-object",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "cash_sessions_one_open_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "sale_documents_customer_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "payment_allocations_sale_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "movements_created_at_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "movements_item_location_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "movements_ref_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "movements_one_reversal_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "customer_credit_evaluations_customer_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "cash_sessions_one_open_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "sale_documents_customer_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "payment_allocations_sale_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "movements_created_at_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "movements_item_location_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "movements_ref_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "movements_one_reversal_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "prepare-shadow",
+        "costClass": "linear-index-build-in-prepare",
+        "ddlClass": "prebuilt-shadow-index",
+        "objectKind": "index",
+        "objectName": "receivable_reminder_outbox_status_idx",
+        "publicationAction": "retain-after-shadow-table-rename",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "movements_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "movements_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "movements_bundle_out_transformation_required",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "sale_documents_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "sale_documents_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "payment_allocations_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "payment_allocations_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "cash_sessions_closed_immutable",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "cash_sessions_closed_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "movements_stock_balance_projection_after_insert",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "customer_credit_evaluations_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "customer_credit_evaluations_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "exact_money_em8_policy_mappings_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "exact_money_em8_policy_mappings_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "exact_money_em8_approval_transitions_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "exact_money_em8_approval_transitions_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM8"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "exact_money_em9_activation_reports_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM9"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "exact_money_em9_activation_reports_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM9"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "movements_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "movements_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "movements_bundle_out_transformation_required",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "sale_documents_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "sale_documents_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "payment_allocations_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "payment_allocations_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "cash_sessions_closed_immutable",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "cash_sessions_closed_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "movements_stock_balance_projection_after_insert",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "exact_money_em10_reports_no_update",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-trigger",
+        "objectKind": "trigger",
+        "objectName": "exact_money_em10_reports_no_delete",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-view",
+        "objectKind": "view",
+        "objectName": "movement_stock",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-view",
+        "objectKind": "view",
+        "objectName": "movement_stock_exact",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM7"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-view",
+        "objectKind": "view",
+        "objectName": "movement_stock_exact",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      },
+      {
+        "buildPhase": "publication",
+        "costClass": "metadata-only",
+        "ddlClass": "metadata-only-final-view",
+        "objectKind": "view",
+        "objectName": "receivable_reminder_open_items",
+        "publicationAction": "create-in-publication-transaction",
+        "shadowName": null,
+        "stage": "EM10"
+      }
+    ],
+    "publicationPlan": {
+      "artifactSchema": "em7plus-publication-plan.v1",
+      "atomicityRule": "SQLite transaction either publishes all renames/markers or rolls back; partial target remains closed/fenced",
+      "orderedSteps": [
+        "fence workspace and writer epoch",
+        "verify preseal validation token and schema inventory digest",
+        "journal publication PREPARE in control evidence",
+        "rename shadow tables to final names in dependency-safe table order",
+        "create metadata-only triggers and views required by final schema",
+        "write schema version/stage marker/report atomically",
+        "journal publication COMMIT",
+        "run postcommit verification before any cleanup or open eligibility"
+      ],
+      "publicationTransactionBudgetRule": "only metadata-only DDL plus marker/report writes; linear row copy, validation scan, and index build are forbidden",
+      "tableRenameOrder": [
+        "items",
+        "cash_sessions",
+        "sale_documents",
+        "payment_allocations",
+        "movements",
+        "receivable_reminder_outbox_items",
+        "customer_credit_global_policy",
+        "customer_credit_tier_policies",
+        "customer_credit_policies",
+        "customer_credit_evaluations"
+      ]
+    },
+    "runtimeWriterInventory": {
+      "artifactSchema": "em7plus-runtime-writer-inventory.v1",
+      "classificationRule": "every writer to migration-controlled object must be classified with evidence ref; unknown or unclassified writer fail-closed before EM9 activation",
+      "falsePositivePolicy": "false positives may be quarantined with evidence but never silently ignored",
+      "sources": [
+        "static SQL write-site scan",
+        "runtime route/service inventory",
+        "migration control-table audit"
+      ],
+      "unsupportedWriterPolicy": "unsupported writer exactness is downstream hard gate; activation absent proof is forbidden",
+      "writerClassEnum": [
+        "exact-authoritative-writer",
+        "compatibility-projection-writer",
+        "migration-only-writer",
+        "read-only-consumer",
+        "unsupported-writer"
+      ]
+    },
+    "schemaInventoryArtifact": {
+      "artifactSchema": "em7plus-schema-inventory.v1",
+      "buildPhaseEnum": [
+        "prepare-shadow",
+        "publication",
+        "control-ddl-or-evidence",
+        "carry-forward"
+      ],
+      "completenessRule": "runtime inventory must enumerate every sqlite_schema object in derived target; design inventory below is migration-controlled subset and never a substitute for runtime complete inventory",
+      "costClassEnum": [
+        "linear-data-dependent-build-in-prepare",
+        "linear-index-build-in-prepare",
+        "metadata-only",
+        "metadata-or-evidence-volume-explicit",
+        "carry-forward-preparation-measured"
+      ],
+      "ddlClassEnum": [
+        "replaced-final",
+        "control-or-evidence-final",
+        "prebuilt-shadow-index",
+        "metadata-only-final-trigger",
+        "metadata-only-final-view",
+        "carry-forward"
+      ],
+      "objectKindEnum": [
+        "table",
+        "index",
+        "trigger",
+        "view"
+      ],
+      "objectRequiredFields": [
+        "stage",
+        "objectName",
+        "objectKind",
+        "ddlClass",
+        "shadowName",
+        "buildPhase",
+        "publicationAction",
+        "costClass"
+      ],
+      "publicationActionEnum": [
+        "rename-shadow-to-final",
+        "retain-after-shadow-table-rename",
+        "create-in-publication-transaction",
+        "create-or-retain-registered-final-object",
+        "carry-forward"
+      ],
+      "requiredRootFields": [
+        "schemaVersion",
+        "inventoryId",
+        "stage",
+        "environment",
+        "installationId",
+        "incarnationId",
+        "branchSequence",
+        "inputArtifactRef",
+        "targetArtifactRef",
+        "schemaVersionBefore",
+        "schemaVersionAfter",
+        "objects",
+        "carryForwardSummary",
+        "schemaPatches",
+        "inventoryDigestSha256"
+      ]
+    },
+    "schemaPatches": [
+      {
+        "patch": "add price_minor nullable checked legacy column",
+        "stage": "EM6",
+        "targetTable": "items"
+      },
+      {
+        "patch": "add opening/expected/counted/difference minor nullable legacy columns",
+        "stage": "EM6",
+        "targetTable": "cash_sessions"
+      },
+      {
+        "patch": "add amount_minor nullable checked legacy column",
+        "stage": "EM6",
+        "targetTable": "receivable_reminder_outbox_items"
+      },
+      {
+        "patch": "add limit_value_minor and limit_value_exact_contract columns",
+        "stage": "EM8",
+        "targetTable": "auth_policy_rules"
+      }
+    ],
+    "schemaVersionMap": [
+      {
+        "from": 25,
+        "marker": "em6 additive exact schema",
+        "stage": "EM6",
+        "to": 901
+      },
+      {
+        "from": 901,
+        "marker": "em7 exact rebuild published",
+        "stage": "EM7",
+        "to": 902
+      },
+      {
+        "from": 902,
+        "marker": "em8 credit/policy rebuild published",
+        "stage": "EM8",
+        "to": 903
+      },
+      {
+        "from": 903,
+        "marker": "em9 control dormant",
+        "stage": "EM9-DDL",
+        "to": 904
+      },
+      {
+        "from": 904,
+        "marker": "em9 active",
+        "stage": "EM9-ACTIVATE",
+        "to": 904
+      },
+      {
+        "from": 904,
+        "marker": "em10 control dormant",
+        "stage": "EM10-DDL",
+        "to": 905
+      },
+      {
+        "from": 905,
+        "marker": "retired",
+        "stage": "EM10-RETIRE",
+        "to": 905
+      }
+    ],
+    "shadowObjectContract": {
+      "indexRule": "large indexes are built during prepare on shadow tables using final logical index names; because replaced source tables are absent, final names do not collide and no large index build is needed in publication",
+      "placement": "derived target SQLite file only",
+      "replacedSourceTableRule": "tables scheduled for replacement are not active objects in derived target; their source data is copied/transformed into shadow tables during prepare, so publication never requires dropping a large active source table inside the target",
+      "shadowTablePattern": "^em7plus_sh_(em7|em8|em10)__[a-z0-9_]+__v1$",
+      "sourceFileRule": "source file never contains shadow objects",
+      "workspacePrefix": "em7plus_ws_<stage>__ objects live only in sidecar workspace, never in target authority"
+    }
+  },
+  "designAmendment": {
+    "amendmentArtifactPath": "docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md",
+    "baselineRedesignGitBlobSha256": "859d31aafc7669397cea6ad958176ede99c1c89c03209e2f9190682160966d6f",
+    "digestAlgorithm": "em7plus-amendment-payload-digest-v1",
+    "targetPath": "docs/ops/em7plus-scale-redesign-2026-12.md"
+  },
+  "goldenVectors": [
+    {
+      "canonicalBytes": "{\"from\":901,\"marker\":\"em7 exact rebuild published\",\"stage\":\"EM7\",\"to\":902}",
+      "id": "GV-01-schema-version",
+      "sha256": "07f91e509c64a5f784d0efce7f2ee88d9ddc76591dd0baa7f85a65879ede2559",
+      "value": {
+        "from": 901,
+        "marker": "em7 exact rebuild published",
+        "stage": "EM7",
+        "to": 902
+      }
+    },
+    {
+      "canonicalBytes": "{\"requiredRecovery\":\"postverification mandatory; target remains closed until pass\",\"targetState\":\"committed but unverified candidate\",\"window\":\"afterCommitBeforePostverify\"}",
+      "id": "GV-02-crash-window",
+      "sha256": "749f44c3598d608115524dce96e55663da477469216160773188b19e26d1665d",
+      "value": {
+        "requiredRecovery": "postverification mandatory; target remains closed until pass",
+        "targetState": "committed but unverified candidate",
+        "window": "afterCommitBeforePostverify"
+      }
+    },
+    {
+      "canonicalBytes": "{\"finalTable\":\"sale_documents\",\"shadowName\":\"em7plus_sh_em7__sale_documents__v1\",\"stage\":\"EM7\"}",
+      "id": "GV-03-shadow-name",
+      "sha256": "f3ec4c0891a69512cbc6e3c7b393f0e87fdaa4d813c549f49d4c8be75852efb1",
+      "value": {
+        "finalTable": "sale_documents",
+        "shadowName": "em7plus_sh_em7__sale_documents__v1",
+        "stage": "EM7"
+      }
+    }
+  ],
+  "implementationAuthorization": false,
+  "machinePayloadDigestSha256": "43b43d87fcd1f65b6f0ffebf8cea49278e92ec922cb93a6dcf8e0f9d10266367",
+  "negativeExpectations": [
+    {
+      "expectedFailure": "machine-payload-digest-mismatch",
+      "id": "NEG-DIGEST",
+      "mutation": "change payload bytes without recomputing digest"
+    },
+    {
+      "expectedFailure": "enum-violation",
+      "id": "NEG-ENUM",
+      "mutation": "set a closed enum to an unknown token"
+    },
+    {
+      "expectedFailure": "unregistered-schema-object",
+      "id": "NEG-UNREGISTERED-OBJECT",
+      "mutation": "publish an object absent from schema inventory"
+    },
+    {
+      "expectedFailure": "linear-index-build-in-publication",
+      "id": "NEG-INDEX-IN-PUBLICATION",
+      "mutation": "perform linear index build inside publication transaction"
+    },
+    {
+      "expectedFailure": "compatibility-real-not-exact-authority",
+      "id": "NEG-REAL-AS-EXACT",
+      "mutation": "consume movement_stock REAL compatibility projection as exact authority"
+    },
+    {
+      "expectedFailure": "unknown-writer-fail-closed",
+      "id": "NEG-WRITER-UNKNOWN",
+      "mutation": "activate EM9 with unknown or unclassified writer inventory entry"
+    }
+  ],
+  "ownerDependenciesRecordedNotClosed": [
+    "runtime complete sqlite_schema inventory remains measured evidence",
+    "owner publication/deployment risk acceptance remains open"
+  ],
+  "ownerRowsNotClosed": [
+    "EM7P-SUP-05",
+    "EM7P-SUP-06",
+    "EM7P-SUP-07B"
+  ],
+  "productionGo": false,
+  "r1HolesClosed": [
+    "E7R1-04",
+    "E7R1-05",
+    "E7R1-12",
+    "E7R1-13",
+    "E7R1-17"
+  ],
+  "rowId": "EM7P-SUP-04",
+  "schemaVersion": "em7p-sup04-schema-publication-strategy.v1",
+  "xgRowsNotDecided": "XG-01..XG-28"
+}
+```
+
+## Canonicalization dan golden evidence
+
+Golden-vector bytes adalah tepat isi satu baris `canonicalBytes`; tidak ada LF dalam payload. Digest machine payload adalah SHA-256 atas canonical JSON object dengan field `machinePayloadDigestSha256` absent. Formula domain-separated exact didefinisikan dan dieksekusi oleh unified strict validator pada consistency sweep terkonsolidasi di redesign doc; validator duplikatif sengaja tidak dibuat per file agar tidak drift.
+
+## Negative validator expectations enumerable
+
+Semua `negativeExpectations` pada machine object bersifat executable oleh unified strict validator. Failure token harus exact, bukan prose umum. Positive artifact wajib pass; setiap mutation negative wajib fail dengan token yang dinyatakan.
+
+## Dependencies yang sengaja tidak ditutup
+
+EM7P-SUP-05/06/07B tetap OWNER rows; XG-01..XG-28 tetap undecided. Artefak ini tidak membuka freeze, tidak memberi implementation dispatch, dan tidak memberi production authorization.
+
+## Verdict row
+
+`CLOSED-CONTRACT-CANDIDATE-NOT-IMPLEMENTATION-AUTHORIZATION`.

@@ -321,7 +321,7 @@ def resolve_contract_ref(obj,ref):
   y=x[p]
   if wild:
    if not isinstance(y,list) or not y:return False
-   return any(rec(z,parts[1:]) for z in y)
+   return all(rec(z,parts[1:]) for z in y)
   return rec(y,parts[1:])
  return rec(obj["contract"],ref.split(".")[1:])
 

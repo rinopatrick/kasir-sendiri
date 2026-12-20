@@ -1,0 +1,15 @@
+draft written: ops/ws01-scale-cost-fix-2026-12/rehearsal-draft-run2.json
+{
+  "planHash": "a905db3fd2430788dae05c8a01ba9e658778507b7dab5badaf0ff0990ece1900",
+  "scanHash": "1734f09f0376d3cad32391a9e8f845a8c27b126a9520a9d7463688502aedbb7b",
+  "correctionCount": 1,
+  "manualRequiredCount": 1,
+  "blockedCount": 0,
+  "corrections": [
+    {
+      "movementId": "3",
+      "unitCostMinor": "1650000",
+      "reconstructionEvidenceHash": "5062b13c660027e4c7997e908034121555fa2338a5ce68c515740b44f30ea1a2"
+    }
+  ]
+}

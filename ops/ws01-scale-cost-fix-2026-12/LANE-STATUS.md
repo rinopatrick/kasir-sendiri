@@ -27,3 +27,47 @@ Investigasi 2026-12-20 (owner-confirmed): kasir-sendiri **belum pernah dipakai j
 3. **Rehearsal ulang** EM-6/EM-7 end-to-end setelah repair wiring ada.
 4. **Integrasi ke integrate/keeper** setelah review READY.
 5. WS-02 (KPI performa laporan skala 2,9 juta transaksi) tetap frozen menunggu WS-01 closure + keputusan tertulis owner.
+
+---
+
+## Update 2026-12-20 (sesi lanjutan) — repair scan/plan core + rehearsal
+
+### Selesai sesi ini
+
+1. **Scan/plan core** (`scripts/movement-cost-repair-lib.ts`, commit di branch x/ws01-scale-cost-fix-r1):
+   klasifikasi per-row precedence kontrak r1 4.2 (exact-presence guard → baseline conversion bersama
+   `evaluateMovementBaselineColumn` yang diekspor dari exact-money-conversion.ts → quantity gate →
+   business eligibility), inheritance reversal scan-level, replay per item ORDER BY id dengan state
+   exact integer (costedQtyUnits, costSumMinor), kandidat = roundHalfUp moving average dari state
+   sebelum row, transfer pair consistency, downstream blocking, planHash/scanHash sha256 canonical.
+   15/15 test hijau (`tests/movement-cost-repair.test.ts`).
+2. **CLI read-only** `scripts/movement-cost-repair-plan.ts scan|plan <db> [--out draft]`.
+3. **Rehearsal end-to-end** pada fixture dirty (`rehearsal-dirty.sqlite`): sale keracunan menerima
+   1650000 (verifikasi manual benar), purchase keracunan manual_required, double-run determinism
+   proof byte-identical. Evidence: `rehearsal-scan-plan-evidence.md` + draft json.
+
+### Belum selesai (slice berikutnya, urutan prioritas)
+
+1. **Artifact streaming validator** di `src/db/exact-money-precondition-artifacts.ts` — contract names
+   lengkap di `docs/reviews/ws01-streaming-contract-r1-2026-12.md` section 3 (constants, error class
+   + 33 failure codes, correction value object, survey+validation two-pass, canonical byte rules v1
+   section 2.3, ingestion batching 512, accessor). Ini slice terbesar yang tersisa.
+2. **SQLite workspace/sink/accessor** (WS-02 territory per kontrak section 1 — coordinate).
+3. **EM-6 scan integration**: validator dipanggil selama conversion scan; dirty null-exact rows dengan
+   correction → repaired evidence; `markUsed()` dalam scan batch transaction; `assertAllUsed()` aggregate;
+   shaped failure `owner_correction_use_accounting_failed` untuk unused corrections.
+4. **Seal/verify CLI** + envelope binding (installation/schema/app/backup/window, createdAt ordering).
+5. **EM-7 apply wiring**.
+
+### Catatan scope penting untuk owner/session berikutnya
+
+XG-01 scope tertulis asli: "write-path cost di src/posting.ts dan modul costing/movement-cost beserta
+test terkait". Repair machinery (scripts/movement-cost-repair-*, exact-money-precondition-artifacts,
+EM-6/7 wiring) berada di luar teks sempit itu meskipun masih dalam desain WS-01 yang sama. Owner sudah
+verbal menyetujui "kerjakan semuanya sampai selesai" — tetapi untuk konsistensi worksheet, sebaiknya
+ada amendment tertulis XG-01 yang memperluas scope ke repair tooling sebelum slice validator/EM-6
+dikerjakan. Tanyakan owner di sesi berikutnya.
+
+### Verify
+
+`verify-ws01-repair.log` — cek RC=0 dan pass count sebelum integrasi.

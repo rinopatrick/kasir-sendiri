@@ -1,0 +1,22 @@
+{
+  "draftKind": "movement_cost_owner_corrections_draft",
+  "note": "DRAFT untuk owner review — bukan artifact sah. Artifact final hanya via seal dalam evidence window EM-6.",
+  "scanHash": "1734f09f0376d3cad32391a9e8f845a8c27b126a9520a9d7463688502aedbb7b",
+  "planHash": "a905db3fd2430788dae05c8a01ba9e658778507b7dab5badaf0ff0990ece1900",
+  "correctionCount": 1,
+  "corrections": [
+    {
+      "movementId": "3",
+      "itemId": "1",
+      "unitCostMinor": "1650000",
+      "reconstructionMethod": "moving_average_replay",
+      "reconstructionEvidenceHash": "5062b13c660027e4c7997e908034121555fa2338a5ce68c515740b44f30ea1a2",
+      "reason": "draft: system-derived cost reconstructed by deterministic moving-average replay",
+      "approvedBy": "draft"
+    }
+  ],
+  "manualRequired": [
+    "4"
+  ],
+  "blocked": []
+}

@@ -76,6 +76,8 @@ The following canonical validation bundle is executable input. Its evidence obje
 | `ND-ADV17-005` | `REQUIRED_INPUT_REF_ABSENT:execution-transcript` |
 | `ND-ADV17-006` | `CLOSED_AST_DIGEST_MISMATCH` |
 | `ND-ADV17-007` | `ENDPOINT_NOT_WHITELISTED` |
+| `RED-ADV17-DUPLICATE-ENDPOINT-ROW` | `WHITELIST_REGISTRY_INVALID` |
+| `RED-ADV17-MALFORMED-EXTRA-ENDPOINT-ROW` | `WHITELIST_REGISTRY_INVALID` |
 
 A validator accepting any fixture, returning a different error for the stated fixture class, treating prose as schema, or passing when required typed evidence is absent/stale is invalid.
 
@@ -247,7 +249,7 @@ def ast_parse(raw):
  if err or not isinstance(x,dict):return None,'AST_BYTES_NONCANONICAL'
  def rec(n):
   if not isinstance(n,dict):return False
-  if n.get('nodeType')=='compare':return set(n)=={'nodeType','field','operator','value'} and isinstance(n['field'],str) and n['operator'] in ('=','!=','<','<=','>','>=') and isinstance(n['value'],str)
+  if n.get('nodeType')=='compare':return set(n)=={'nodeType','field','operator','value'} and isinstance(n['field'],str) and bool(TOK.fullmatch(n['field'])) and n['operator'] in ('=','!=','<','<=','>','>=') and isinstance(n['value'],str)
   if n.get('nodeType') in ('and','or'):return set(n)=={'nodeType','children'} and isinstance(n['children'],list) and len(n['children'])>=1 and all(rec(z) for z in n['children'])
   if n.get('nodeType')=='not':return set(n)=={'nodeType','child'} and rec(n['child'])
   return False
@@ -261,6 +263,7 @@ def doc(data,schema,keys):
  if err or not isinstance(x,dict) or set(x)!=set(keys) or x.get('schema')!=schema or x.get('artifactVersion')!='1' or not embedded_output_ok(x):return None
  return x
 def registry_rows_ok(wl):
+ if not isinstance(wl['endpoints'],list):return False
  ids=[]
  for e in wl['endpoints']:
   if not isinstance(e,dict) or set(e)!={'endpointId','fields'} or not isinstance(e['endpointId'],str) or not TOK.fullmatch(e['endpointId']) or e['endpointId'] in ids:return False
@@ -272,6 +275,7 @@ def registry_rows_ok(wl):
    if not isinstance(f['operators'],list) or not f['operators'] or len(f['operators'])!=len(set(f['operators'])) or any(z not in ('<','<=','>','>=','!=','=') for z in f['operators']):return False
  return True
 def runtime_fixture_rows_ok(fs):
+ if not isinstance(fs,list):return False
  ids=[]
  for r in fs:
   if not isinstance(r,dict) or set(r)!={'testId','mutationClass','endpointId','astCanonicalHex','proofPresent','archiveFallback'}:return False
@@ -280,6 +284,7 @@ def runtime_fixture_rows_ok(fs):
   if r['mutationClass'] not in REQ or not isinstance(r['endpointId'],str) or not TOK.fullmatch(r['endpointId']) or not isinstance(r['astCanonicalHex'],str) or len(r['astCanonicalHex'])%2 or not HEXB.fullmatch(r['astCanonicalHex']) or not isinstance(r['proofPresent'],bool) or not isinstance(r['archiveFallback'],bool):return False
  return True
 def transcript_rows_ok(rows):
+ if not isinstance(rows,list):return False
  ids=[]
  for r in rows:
   if not isinstance(r,dict) or set(r)!={'testId','fixtureDigest','outputDigest'} or not isinstance(r['testId'],str) or not TOK.fullmatch(r['testId']) or r['testId'] in ids:return False
@@ -315,6 +320,7 @@ def semantic(o,evidence):
  fx=doc(fb,'route-constraint-runtime-negative-fixtures.v1',['schema','artifactVersion','fixtures','outputDigest'])
  tr=doc(tb,'route-constraint-negative-execution-transcript.v1',['schema','artifactVersion','endpointId','closedAstDigest','executions','outputDigest'])
  if fx is None or tr is None:return 'EXECUTION_EVIDENCE_INVALID'
+ if not isinstance(tr['endpointId'],str) or not TOK.fullmatch(tr['endpointId']) or not isinstance(tr['closedAstDigest'],str) or not HEX.fullmatch(tr['closedAstDigest']):return 'EXECUTION_EVIDENCE_INVALID'
  if not runtime_fixture_rows_ok(fx['fixtures']):return 'RUNTIME_FIXTURE_INVALID'
  if not transcript_rows_ok(tr['executions']):return 'EXECUTION_TRANSCRIPT_INVALID'
  if tr['endpointId']!=o['endpointId'] or tr['closedAstDigest']!=o['closedAstDigest']:return 'EXECUTION_TRANSCRIPT_BINDING_MISMATCH'

@@ -302,17 +302,17 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 
 **Rekomendasi desain (bukan keputusan owner):** unfreeze sempit, bukan freeze umum.
 
-**Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
-- Lane yang dibuka owner: [ ] WS-01  [ ] WS-02  [ ] WS-03b/c  [ ] WS-03d  [ ] WS-03e
-- Batas scope exact: `________________________________________________`
+**Isian owner:** pilihan `A`; decision ref `XG-01-owner-decision-2026-12-20`; tanggal `2026-12-20`; evidence refs `PENDING machine-computation`; catatan `Keputusan owner Patrick didiktekan langsung dalam percakapan tercatat 2026-12-20, disalin verbatim oleh agent sebagai juru ketik atas perintah owner; owner tetap satu-satunya pemutus. Unfreeze sempit P0 critical path: perbaikan hitungan harga modal (HPP) yang rusak karena floating point. Field digest mesin menyusul — dihitung dengan tool.`.
+- Lane yang dibuka owner: [x] WS-01  [ ] WS-02  [ ] WS-03b/c  [ ] WS-03d  [ ] WS-03e
+- Batas scope exact: `Lane ws01-scale-cost-evidence-fix per lane-prompts/post-migration/11-scale-cost-evidence-r2.md. Implementation exact moving-average cost sesuai spesifikasi authoritative docs/ops/ws01-scale-cost-fix-design-2026-12.md dan kontrak baseline byte-exact docs/ops/em6-streaming-redesign-2026-12.md. Perubahan kode terbatas pada write-path cost di src/posting.ts dan modul costing/movement-cost beserta test terkait. DILARANG: perubahan UI, auth/session, backup, modul di luar costing, fitur baru, refactor umum, dan lane lain apapun. Implementation serial — lane ini sendirian sampai npm run verify dan migration rehearsal selesai; WS-02 dan lane lain tetap frozen dan hanya dibuka lewat keputusan tertulis terpisah setelah WS-01 selesai. Tanggal mulai 2026-12-20; tanggal akhir mengikuti closure lane + review.`
 - decisionClosureVersion: `xg-decision-closure-v2`
-- technicalVerdict: `________`
-- ownerDisposition: `________`
+- technicalVerdict: `NOT_APPLICABLE`
+- ownerDisposition: `ACCEPT`
 - structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
 - numericMeasurements: `[]`
-- decisionStatus: `UNDECIDED`
-- chosenOptionId: `________`
+- decisionStatus: `DECIDED`
+- chosenOptionId: `A`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
@@ -330,7 +330,7 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner menutup disposition XG-01 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-01 secara tertulis. Paraf owner `Patrick (didiktekan, menunggu paraf fisik)`; saksi `BELUM ADA — owner perlu menunjuk saksi`
 
 ---
 

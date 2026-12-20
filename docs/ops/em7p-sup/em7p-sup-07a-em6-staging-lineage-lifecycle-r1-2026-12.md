@@ -28,7 +28,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     "digestPreimage": "SHA256(UTF8(domain-label) || 0x00 || canonical root bytes with root-only machinePayloadDigestSha256 exclusion)",
     "duplicateKeys": "reject-first-error",
     "literals": "true, false, null lowercase exact; null is meaningful only where recursive shape type is null",
-    "mediaType": "application/vnd.em7plus.canonical-json-v1",
+    "mediaType": "application/vnd.kasirsendiri.canonical-json",
     "newline": "no LF or CR bytes are produced inside canonical JSON payload; digest pre-image has no trailing LF",
     "numberDomain": "integer-only-json-safe-range",
     "numbers": "JSON integers only in range [-(2^53)+1,(2^53)-1], no leading zero, negative zero forbidden; non-integer/measured decimals must be decimal strings; NaN/Infinity invalid",
@@ -42,7 +42,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     "whitespace": "no insignificant whitespace: exactly one canonical byte form using separators comma/colon with no spaces"
   },
   "closureAdapter": {
-    "adapterSchema": "em7p-sup-closure-adapter.v3",
+    "adapterSchema": "em7p-sup-closure-adapter.v4",
     "artifactClass": "design-authoritative-amendment-document",
     "artifactPurpose": "design-contract-validation-evidence",
     "artifactRefScheme": "git-path artifactRef exact amendmentArtifactPath",
@@ -403,7 +403,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "b61842648f5549be80dfeff92cee4cb37813ef89aa660f3dd831164e92b15301",
+  "machinePayloadDigestSha256": "adc85b3cb01c181ef51c2a7406692e00bad674da9cbb3c63d3d92670d339cacf",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -432,7 +432,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           "properties": {
             "artifactSchema": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "em7plus-migration-state-cleanup-evidence.v1"
+              ]
             },
             "entryDigestFormula": {
               "minLength": 1,
@@ -456,7 +459,17 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
             "lifecycleStateEnum": {
               "items": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "REQUIRED-INPUT",
+                  "REBUILD-CONSUMED",
+                  "VERIFICATION-PRESERVED",
+                  "CONSUMER-PRESERVED",
+                  "EXPORT-BOUND",
+                  "ELIGIBLE-FOR-DROP",
+                  "DROPPED",
+                  "QUARANTINED"
+                ]
               },
               "maxItems": 8,
               "minItems": 8,
@@ -467,7 +480,14 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
             "objectKindEnum": {
               "items": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "staging-table",
+                  "migration-report-table",
+                  "external-evidence-artifact",
+                  "workspace-file",
+                  "derived-target-file"
+                ]
               },
               "maxItems": 5,
               "minItems": 5,
@@ -680,7 +700,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           "properties": {
             "initialState": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "CREATED"
+              ]
             },
             "stageSuccessStates": {
               "items": {
@@ -696,7 +719,21 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
             "states": {
               "items": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "CREATED",
+                  "INPUT-BOUND",
+                  "WORKSPACE-OPEN",
+                  "PREPARE-RUNNING",
+                  "CHECKPOINTED",
+                  "PRESEAL-VALIDATED",
+                  "FINAL-READY",
+                  "FINAL-COMMITTED",
+                  "EVIDENCE-SEALED",
+                  "FAILED-CLOSED",
+                  "QUARANTINED",
+                  "DISCARDED"
+                ]
               },
               "maxItems": 12,
               "minItems": 12,
@@ -711,7 +748,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
             "terminalStates": {
               "items": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "DISCARDED"
+                ]
               },
               "maxItems": 1,
               "minItems": 1,
@@ -762,7 +802,17 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
             "states": {
               "items": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "REQUIRED-INPUT",
+                  "REBUILD-CONSUMED",
+                  "VERIFICATION-PRESERVED",
+                  "CONSUMER-PRESERVED",
+                  "EXPORT-BOUND",
+                  "ELIGIBLE-FOR-DROP",
+                  "DROPPED",
+                  "QUARANTINED"
+                ]
               },
               "maxItems": 8,
               "minItems": 8,
@@ -822,7 +872,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           "properties": {
             "artifactSchema": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "em7plus-stage-workspace-descriptor.v1"
+              ]
             },
             "chainRunIdRule": {
               "minLength": 1,
@@ -926,7 +979,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "digestAlgorithm": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-amendment-payload-digest-v2"
+            ]
           },
           "digestDomainSeparator": {
             "minLength": 1,
@@ -938,7 +994,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "digestOutput": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "lowercase-hex-sha256-64-chars"
+            ]
           },
           "digestPreimage": {
             "minLength": 1,
@@ -946,7 +1005,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "duplicateKeys": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "reject-first-error"
+            ]
           },
           "literals": {
             "minLength": 1,
@@ -954,7 +1016,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "mediaType": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "application/vnd.kasirsendiri.canonical-json"
+            ]
           },
           "newline": {
             "minLength": 1,
@@ -962,7 +1027,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "numberDomain": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "integer-only-json-safe-range"
+            ]
           },
           "numbers": {
             "minLength": 1,
@@ -974,11 +1042,17 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "profile": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-canonical-json-r1"
+            ]
           },
           "rootDigestExclusion": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "machinePayloadDigestSha256-root-only"
+            ]
           },
           "specificationArtifactRef": {
             "minLength": 1,
@@ -986,7 +1060,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "stringEncoding": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "utf8-literal-nonascii-minimal-control-escapes"
+            ]
           },
           "strings": {
             "minLength": 1,
@@ -994,7 +1071,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "trailingBytes": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "none"
+            ]
           },
           "whitespace": {
             "minLength": 1,
@@ -1018,11 +1098,17 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
         "properties": {
           "adapterSchema": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7p-sup-closure-adapter.v4"
+            ]
           },
           "artifactClass": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "design-authoritative-amendment-document"
+            ]
           },
           "artifactPurpose": {
             "minLength": 1,
@@ -1068,14 +1154,20 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
               },
               "schemaVersion": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "xg-decision-binding-v1"
+                ]
               }
             },
             "type": "object"
           },
           "environment": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "fixture"
+            ]
           },
           "environmentSemantics": {
             "minLength": 1,
@@ -1113,7 +1205,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "digestAlgorithm": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-amendment-payload-digest-v2"
+            ]
           },
           "targetPath": {
             "minLength": 1,
@@ -1686,6 +1781,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
               "additionalProperties": "fail-closed",
               "keysExactly": [
                 "exactFieldRefs",
+                "missingExternalArtifacts",
                 "oracleRefs",
                 "requirement"
               ],
@@ -1695,8 +1791,8 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
                     "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 3,
-                  "minItems": 3,
+                  "maxItems": 12,
+                  "minItems": 1,
                   "ordered": true,
                   "type": "array",
                   "uniqueItems": true
@@ -1706,8 +1802,8 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
                     "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 2,
-                  "minItems": 2,
+                  "maxItems": 12,
+                  "minItems": 1,
                   "ordered": true,
                   "type": "array",
                   "uniqueItems": true
@@ -1715,21 +1811,58 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
                 "requirement": {
                   "minLength": 1,
                   "type": "string"
+                },
+                "missingExternalArtifacts": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "artifactRef",
+                      "reason"
+                    ],
+                    "properties": {
+                      "artifactRef": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "reason": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 12,
+                  "minItems": 0,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "type": "object"
             },
             "evidenceBoundary": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "design-candidate-only"
+              ]
             },
             "holeId": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "E7R1-07",
+                "E7R1-08-sequencing-evidence-portion",
+                "staging-lineage-lifecycle-supplement"
+              ]
             },
             "status": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "DESIGN-SCHEMA-PORTION",
+                "OWNER-BOUND"
+              ]
             }
           },
           "type": "object"
@@ -1757,7 +1890,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
         "properties": {
           "artifactVersion": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "r1-r4-remediation-2026-12"
+            ]
           },
           "canonicalizationDialectRegistration": {
             "minLength": 1,
@@ -1765,15 +1901,24 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "contentIdentityRule": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId"
+            ]
           },
           "enrollmentModel": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "dependency-documents-plus-disjoint-deferred-artifact-rows"
+            ]
           },
           "mediaTypeDisposition": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope"
+            ]
           },
           "registryAmendmentRef": {
             "minLength": 1,
@@ -1796,7 +1941,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           },
           "revisionEffect": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "amend-document-in-place within lane; no registry row effect until explicit registry amendment ratified; supersedes r1-templatefix-2026-12 machine template; supersededBy absent"
+            ]
           },
           "selfEmbeddedDigestException": {
             "minLength": 1,
@@ -1831,7 +1979,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     ],
     "rootNullability": "no root field nullable; null allowed only where recursive shape says type null",
     "schemaLanguage": "em7p-recursive-closed-shape.v1",
-    "schemaVersion": "em7p-sup-machine-schema.v3",
+    "schemaVersion": "em7p-sup-machine-schema.v4",
     "unknownFields": "fail-closed"
   },
   "negativeExpectations": [
@@ -1854,7 +2002,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
       "validatorOutcome": "invalid-exact-singleton"
     },
     {
-      "expectedFailure": "enum-violation",
+      "expectedFailure": "schema-enum-violation:$.cleanupEvidenceSchema.lifecycleStateEnum[*]",
       "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-ENUM",
       "mutation": "mutation executable exact: NEG-ENUM applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
@@ -1970,15 +2118,21 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.workspaceIdentityContract.fenceTokenFields",
+          "contract.workspaceIdentityContract.resumeRule",
+          "contract.stageAttemptStateMachine.validTransitionPairs"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "em6-ws-runtime-fence-evidence",
+            "reason": "workspace/fencing/resume requires runtime EM6/WS evidence"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-CROSS-RESUME",
+          "golden-vector:GV-02-fence-token"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept workspace identity only when environment/schema-bound fence fields, resume rule, and stage transition graph validate"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-07",
@@ -1987,15 +2141,23 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.lineageEvidenceObjects",
+          "contract.consumerMatrix"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "owner-sequencing-evidence-decision",
+            "reason": "sequencing evidence acceptance remains owner-bound"
+          },
+          {
+            "artifactRef": "em6-ws-lineage-artifacts",
+            "reason": "actual lineage evidence artifacts are absent"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-WORKSPACE-AUTHORITY"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept lineage design only when workspace authority is not silently cross-stage authorization"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-08-sequencing-evidence-portion",
@@ -2004,15 +2166,23 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.stagingLifecycle.noAutomaticDrop",
+          "contract.cleanupEvidenceSchema.lifecycleStateEnum",
+          "contract.dropTiming.technicalEligibilityIsNotPermission"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "owner-retention-privacy-decision",
+            "reason": "retention/privacy drop permission is owner-bound"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-AUTO-DROP",
+          "internal-negative:NEG-OWNER-ROW-OVERCLAIM",
+          "golden-vector:GV-01-lifecycle",
+          "golden-vector:GV-03-cleanup-entry"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept staging lifecycle only when no automatic drop, exact lifecycle enum, and owner-permission separation validate"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "staging-lineage-lifecycle-supplement",
@@ -2025,7 +2195,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     "staging-lineage-lifecycle-supplement-DESIGN-SCHEMA-PORTION"
   ],
   "registryIntegration": {
-    "artifactVersion": "r1-r3-remediation-2026-12",
+    "artifactVersion": "r1-r4-remediation-2026-12",
     "canonicalizationDialectRegistration": "unregistered-at-registry-r14; amendment draft proposes exact family-scoped dialect override and does not claim registration",
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
     "enrollmentModel": "dependency-documents-plus-disjoint-deferred-artifact-rows",
@@ -2044,7 +2214,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     "selfEmbeddedDigestException": "explicit template exception: self-exclusion is root-only machinePayloadDigestSha256 for logical payload validation; it does not satisfy or replace registry external content identity"
   },
   "rowId": "EM7P-SUP-07A",
-  "schemaVersion": "em7p-sup07a-em6-staging-lineage-lifecycle.v3",
+  "schemaVersion": "em7p-sup07a-em6-staging-lineage-lifecycle.v4",
   "xgRowsNotDecided": "XG-01..XG-28"
 }
 ```

@@ -2,22 +2,40 @@
 
 Status: design-authoritative lane specification; registry registration not claimed.
 
-Authority scope: this document is the independent specification for `em7plus-canonical-json-r1` and `em7plus-amendment-payload-digest-v2`. Reviewers must be able to recompute vectors and artifact digests from this document alone. Validator source code is an executor, never the normative authority.
+Authority scope: this document is the independent normative specification for `em7plus-canonical-json-r1` and `em7plus-amendment-payload-digest-v2`. A reviewer must be able to parse, canonicalize, verify vectors, and recompute artifact digests from this document alone. Validator source code is only one executor.
 
 ## Exact extraction grammar
 
-The embedded contract payload in each SUP markdown artifact is exactly the bytes between one opening line ````json-contract` and the next closing line `````. Opening/closing fence lines are excluded. The payload itself ends at the final closing brace; no trailing LF is part of the JSON value. Git blob bytes are LF-normalized and authority is git blob content bytes, excluding git object headers.
+The embedded contract payload in each SUP markdown artifact is exactly the bytes between one opening line ````json-contract` and the next closing line `````. Opening/closing fence lines are excluded. No byte is added or removed by extraction. Git blob content bytes, excluding git object headers, are authority.
 
-## Canonical JSON lexical/domain rules
+The extracted bytes are **input JSON bytes**, not required to already be canonical output bytes. They may use insignificant JSON whitespace as defined below. Digest preimages always use canonical output bytes produced by the transformation in this specification, never raw extracted whitespace spelling.
 
-1. Charset: UTF-8 without BOM. Malformed UTF-8 is rejected before parsing.
-2. Keys: ASCII Unicode scalar strings only. Duplicate keys reject-first-error. Object key order is ascending UTF-16 code-unit order; because keys are ASCII this coincides with byte/ASCII order. Astral key characters are forbidden, so surrogate-pair ordering never affects keys.
-3. Array order: insertion order is significant and never sorted.
-4. Whitespace: no insignificant whitespace. Composite tokens use exactly `,` and `:` separators with zero spaces. Leading/trailing whitespace or trailing bytes are invalid.
-5. Numbers: integers only, inclusive range `-(2^53)+1` through `(2^53)-1`. No leading zero, no negative zero, no decimal point, no exponent, NaN, or Infinity. Measured/non-integral quantities are decimal strings, not JSON numbers.
-6. Literals: exactly lowercase `true`, `false`, `null`; no other literal domain.
-7. Strings: Unicode scalar values. Quotation mark is spelled `\"`; reverse solidus `\\`; backspace/tab/LF/formfeed/CR use `\b`,`\t`,`\n`,`\f`,`\r`; other U+0000..U+001F controls use lowercase `\u00xx`; solidus `/` is never escaped; every other scalar, including non-ASCII and astral characters, is literal UTF-8, never `\uXXXX`. Unpaired surrogates and malformed Unicode are invalid. Astral scalar values are single Unicode scalar values in input and encoded as their UTF-8 byte sequence in output.
-8. Nullability/cardinality/type are part of each artifact recursive machine schema, not implicit prose.
+## Total lexical input procedure
+
+For every finite byte sequence, exactly one disposition is produced by applying these ordered rules; the first matching rule is the outcome:
+
+1. `utf8-bom` reject if the first bytes are EF BB BF.
+2. `malformed-utf8` reject if the bytes are not well-formed UTF-8.
+3. `json-lexical-invalid` reject if the decoded text is empty, whitespace-only, or does not parse as exactly one JSON value under RFC 8259 structural/string grammar as restricted here.
+4. `trailing-bytes` reject if a complete JSON value ends before the final input byte and the trailing byte sequence is not insignificant whitespace; a non-whitespace trailing byte is invalid.
+5. `duplicate-key` reject if any object contains the same key string twice; rejection is fail-first and no later key wins.
+6. `key-out-of-domain` reject if any object key contains a non-ASCII scalar or malformed Unicode.
+7. `malformed-unicode` reject if any string contains an unpaired surrogate or non-scalar value.
+8. `number-out-of-domain` reject for any non-integer number, exponent, decimal point, negative zero, integer outside inclusive range `-(2^53)+1..(2^53)-1`, NaN, or Infinity.
+9. `digest-root-not-object` reject only for payload-digest verification if the accepted root JSON value is not an object. This does not make arrays invalid JSON input generally; it makes them outside payload-digest domain.
+10. Otherwise the input is accepted exactly once as a JSON value and canonicalized below. Boolean literals are exactly lowercase `true` and `false`; null literal is exactly `null`.
+
+Insignificant whitespace is only U+0020, U+0009, U+000A, or U+000D occurring outside strings and between JSON lexical tokens. It is ignored for canonical output. It has no semantic significance and never changes array order or object membership.
+
+## Canonical output byte rules
+
+1. Charset UTF-8 without BOM.
+2. Object keys ASCII only, sorted ascending by UTF-16 code-unit order. Because keys are ASCII, this coincides with byte order; astral keys are forbidden so surrogate-pair ordering cannot occur in keys.
+3. Array order is significant and never sorted.
+4. Composite separators are exactly `,` and `:` with no spaces. No leading/trailing whitespace or trailing bytes exist in canonical output.
+5. Integers emit decimal without leading zero; negative zero is outside domain. Non-integral measured quantities must be decimal strings, not JSON numbers.
+6. Strings emit Unicode scalar values literally as UTF-8 except: quotation mark `\"`; reverse solidus `\\`; backspace/tab/LF/formfeed/CR as `\b`,`\t`,`\n`,`\f`,`\r`; other U+0000..U+001F controls as lowercase `\u00xx`; solidus `/` is never escaped; non-ASCII and astral scalar values are never `\uXXXX` escaped.
+7. Canonical output is unique for each accepted input value.
 
 ## Digest algorithm binding
 
@@ -25,11 +43,11 @@ Identifier `em7plus-amendment-payload-digest-v2` is bound exactly to this preima
 
 `SHA256(UTF8("em7plus/amendment-payload/v2") || BYTE 0x00 || canonicalJsonBytes(root object with only root key machinePayloadDigestSha256 removed))`
 
-Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796c6f61642f763200`. Exclusion is root-only: nested keys named `machinePayloadDigestSha256` remain in the preimage. Output is lowercase hexadecimal SHA-256, 64 ASCII characters. No trailing newline, padding, length prefix, or additional domain bytes exist.
+Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796c6f61642f763200`. Exclusion is root-only: nested keys named `machinePayloadDigestSha256` remain in the preimage. Output is lowercase hexadecimal SHA-256, 64 ASCII characters. No trailing newline, padding, length prefix, or additional domain bytes exist. Payload digest verification domain is root objects only.
 
 ## Baseline blob digest rule
 
-`baselineRedesignGitBlobSha256` means lowercase hexadecimal SHA-256 over exact git blob content bytes of the referenced file at the named baseline commit, excluding the git object header and with no newline normalization or path metadata. Positive/negative vectors below use the same rule over explicit content bytes.
+`baselineRedesignGitBlobSha256` means lowercase hexadecimal SHA-256 over exact git blob content bytes of the referenced file at the named baseline commit, excluding the git object header and with no newline normalization or path metadata. Positive and negative vectors below use the same rule over explicit content bytes.
 
 ## Machine vectors
 
@@ -97,27 +115,28 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
       "rejectReason": "trailing-bytes"
     },
     {
-      "id": "CV-N8-leading-whitespace",
-      "inputBytes": " {}",
-      "rejectReason": "leading-whitespace"
+      "id": "CV-N8-empty-input",
+      "inputBytes": "",
+      "rejectReason": "json-lexical-invalid"
+    },
+    {
+      "id": "CV-N9-array-root-digest",
+      "inputBytes": "[]",
+      "rejectReason": "digest-root-not-object"
     }
   ],
   "positiveVectors": [
     {
       "canonicalBytes": "{}",
-      "id": "CV-P1",
+      "id": "CV-P1-empty-object",
+      "inputBytes": "{}",
       "object": {},
       "payloadDigestSha256": "a60be0a9ca2e3a0897a825e7891ce75257f8e2d6b2b593ea7018e37ba0aad9c4"
     },
     {
-      "canonicalBytes": "[]",
-      "id": "CV-P2",
-      "object": [],
-      "payloadDigestSha256": "a60be0a9ca2e3a0897a825e7891ce75257f8e2d6b2b593ea7018e37ba0aad9c4"
-    },
-    {
       "canonicalBytes": "{\"a\":true,\"b\":1}",
-      "id": "CV-P3",
+      "id": "CV-P2-simple-object",
+      "inputBytes": "{\"a\":true,\"b\":1}",
       "object": {
         "a": true,
         "b": 1
@@ -126,7 +145,8 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
     },
     {
       "canonicalBytes": "{\"x\":\"abc\"}",
-      "id": "CV-P4",
+      "id": "CV-P3-string-object",
+      "inputBytes": "{\"x\":\"abc\"}",
       "object": {
         "x": "abc"
       },
@@ -134,7 +154,8 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
     },
     {
       "canonicalBytes": "{\"s\":\"quote\\\" slash/ backslash\\\\ controls\\b\\f\\n\\r\\t\\u0001é😀\"}",
-      "id": "CV-P5",
+      "id": "CV-P4-exact-escaping",
+      "inputBytes": "{\"s\":\"quote\\\" slash/ backslash\\\\ controls\\b\\f\\n\\r\\t\\u0001é😀\"}",
       "object": {
         "s": "quote\" slash/ backslash\\ controls\b\f\n\r\t\u0001é😀"
       },
@@ -142,7 +163,8 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
     },
     {
       "canonicalBytes": "{\"machinePayloadDigestSha256\":\"root\",\"nested\":{\"machinePayloadDigestSha256\":\"kept\"},\"x\":1}",
-      "id": "CV-P6",
+      "id": "CV-P5-root-only-exclusion",
+      "inputBytes": "{\"machinePayloadDigestSha256\":\"root\",\"nested\":{\"machinePayloadDigestSha256\":\"kept\"},\"x\":1}",
       "object": {
         "machinePayloadDigestSha256": "root",
         "nested": {
@@ -151,11 +173,24 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
         "x": 1
       },
       "payloadDigestSha256": "623521a7f49f792308a68c5180eaee042bce3a998e4a613c41bbb7fc64cd1851"
+    },
+    {
+      "canonicalBytes": "{\"a\":1,\"b\":[true,null]}",
+      "id": "CV-P6-insignificant-whitespace-input",
+      "inputBytes": "{\n  \"a\" : 1,\n\t\"b\" : [ true, null ]\n}",
+      "object": {
+        "a": 1,
+        "b": [
+          true,
+          null
+        ]
+      },
+      "payloadDigestSha256": "19e364479387cdb34151c845dadf304222a1f5d0111f7ef28d267a038123fb4c"
     }
   ],
-  "schema": "em7plus-canonicalization-vectors.v1",
-  "vectorVersion": "r1"
+  "schema": "em7plus-canonicalization-vectors.v2",
+  "vectorVersion": "r2-total-lexical"
 }
 ```
 
-Negative vector `inputBytes` values are logical byte spellings for parser/domain tests, not canonical output. Any implementation accepting one must fail closed. Artifact validators must also reject overclaim closure tokens when evidence does not pass; that integrity rule is outside canonicalization itself.
+Positive vector validation requires all of: input accepted, canonical output byte-equal `canonicalBytes`, and payload digest equal `payloadDigestSha256`. Negative vector validation requires exact `rejectReason`, not merely boolean rejection. Blob digest mismatch is a negative oracle: an implementation must not accept `incorrectSha256` as the digest of `contentBytes`.

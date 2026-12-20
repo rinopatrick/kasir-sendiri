@@ -742,424 +742,48 @@ Dokumen ini adalah contract evaluation/redesign, bukan independent adversarial r
 
 ## 16. Unified strict validator sweep — machine reproduction authority
 
-Section ini adalah machine evidence boundary untuk lima artifact SUP. Validator di bawah valid Python murni, stdlib-only, tanpa shell fragment/prose. Extraction authority: exactly bytes between opening fence ````python-em7p-sup-validator` and closing fence `````. Executor validates independent canonicalization spec vectors, closed recursive schemas, digest recompute, state graphs, semantic invariants, internal negative fixtures, external adversarial fixtures, dan consolidation sweep textual sections.
+Round-4 correction: the validator is **not embedded in this document**. The executable authority is the separate committed file `docs/ops/em7p-sup/em7p-sup-strict-validator-r1.py`; the reproduction executor is `docs/ops/em7p-sup/em7p-sup-validation-executor-r1.py`. Both are pure Python/stdlib files. This section is evidence and procedure only, not validator source authority.
 
-### 16.1 Validator executable
+### 16.1 Executable artifacts and exact input authority
 
-```python-em7p-sup-validator
-#!/usr/bin/env python3
-# em7plus supplemental strict validator v3. stdlib only.
-import json,hashlib,re,sys
-from pathlib import Path
-ROOT=Path.cwd()
-SUP='docs/ops/em7p-sup/'
-SPEC_PATH=SUP+'em7p-canonical-json-r1-spec-2026-12.md'
-FIXTURE_PATH=SUP+'em7p-sup-adversarial-fixtures-r1-2026-12.json'
-REDESIGN='docs/ops/em7plus-scale-redesign-2026-12.md'
-ARTIFACTS={
- 'EM7P-SUP-01':SUP+'em7p-sup-01-shadow-target-architecture-r1-2026-12.md',
- 'EM7P-SUP-02':SUP+'em7p-sup-02-evidence-cadence-contract-r1-2026-12.md',
- 'EM7P-SUP-03':SUP+'em7p-sup-03-artifact-format-registry-r1-2026-12.md',
- 'EM7P-SUP-04':SUP+'em7p-sup-04-schema-publication-strategy-r1-2026-12.md',
- 'EM7P-SUP-07A':SUP+'em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md'}
-SCHEMA_VERSIONS={
- 'EM7P-SUP-01':'em7p-sup01-shadow-target-architecture.v3',
- 'EM7P-SUP-02':'em7p-sup02-evidence-cadence-contract.v3',
- 'EM7P-SUP-03':'em7p-sup03-artifact-format-registry.v3',
- 'EM7P-SUP-04':'em7p-sup04-schema-publication-strategy.v3',
- 'EM7P-SUP-07A':'em7p-sup07a-em6-staging-lineage-lifecycle.v3'}
-BASELINES={
- 'EM7P-SUP-01':'1b24309f13a57487bc641f0532aa11874a9b3b5822a3599cdc64aa0f52e80e54',
- 'EM7P-SUP-02':'e71f974a1fccff9b348e7271c0c08a3af186c13d808f212c67e27295156d4907',
- 'EM7P-SUP-03':'9c3a2936e2ea564cb03a0b429c4ac610172f088ee14b1a2f8ac64dc7794a8629',
- 'EM7P-SUP-04':'859d31aafc7669397cea6ad958176ede99c1c89c03209e2f9190682160966d6f',
- 'EM7P-SUP-07A':'ab3976b0364d3dd4dd9cd6ec4751c66b6f64160d1424b80e991a7410a7e9bc60'}
-TOP=['authorityClass','canonicalization','closureAdapter','closureDisposition','contract','designAmendment','goldenVectors','implementationAuthorization','machinePayloadDigestSha256','machineSchema','negativeExpectations','ownerDependenciesRecordedNotClosed','ownerRowsNotClosed','productionGo','r1HoleAdjudications','r1HolesAddressedInDesignCandidate','registryIntegration','rowId','schemaVersion','xgRowsNotDecided']
-FENCE=chr(96)*3
+- validator path: `docs/ops/em7p-sup/em7p-sup-strict-validator-r1.py`
+- executor path: `docs/ops/em7p-sup/em7p-sup-validation-executor-r1.py`
+- canonicalization authority: `docs/ops/em7p-sup/em7p-canonical-json-r1-spec-2026-12.md`
+- adversarial fixture authority: `docs/ops/em7p-sup/em7p-sup-adversarial-fixtures-r1-2026-12.json`
+- subject artifacts: five `docs/ops/em7p-sup/em7p-sup-*.md` contract documents enumerated in the validator.
 
-def utf16_key(s): return ''.join(chr(ord(c)-0x10000+0xDC00)+chr(0xD800+(ord(c)>>10)) if ord(c)>=0x10000 else c for c in s)
-def valid_scalar(x,key=False):
- if not isinstance(x,str):return False
- for c in x:
-  o=ord(c)
-  if 0xD800<=o<=0xDFFF:return False
-  if key and o>0x7f:return False
- return True
-def esc(s):
- out=[]
- for c in s:
-  o=ord(c)
-  if c=='"':out.append('\\"')
-  elif c=='\\':out.append('\\\\')
-  elif c=='\b':out.append('\\b')
-  elif c=='\f':out.append('\\f')
-  elif c=='\n':out.append('\\n')
-  elif c=='\r':out.append('\\r')
-  elif c=='\t':out.append('\\t')
-  elif o<32:out.append('\\u%04x'%o)
-  else:out.append(c)
- return ''.join(out)
-def canon(x):
- if x is None:return 'null'
- if x is True:return 'true'
- if x is False:return 'false'
- if isinstance(x,int) and not isinstance(x,bool):
-  if not -(2**53-1)<=x<=2**53-1:raise ValueError('integer-domain')
-  return str(x)
- if isinstance(x,float):raise ValueError('float-forbidden')
- if isinstance(x,str):
-  if not valid_scalar(x):raise ValueError('malformed-string')
-  return '"'+esc(x)+'"'
- if isinstance(x,list):return '['+','.join(canon(v) for v in x)+']'
- if isinstance(x,dict):
-  for k in x:
-   if not valid_scalar(k,True):raise ValueError('key-domain')
-  return '{'+','.join('"'+esc(k)+'":'+canon(x[k]) for k in sorted(x,key=utf16_key))+'}'
- raise ValueError('type-domain')
-def digest_payload(o):
- q=dict(o);q.pop('machinePayloadDigestSha256',None)
- return hashlib.sha256(b'em7plus/amendment-payload/v2\0'+canon(q).encode()).hexdigest()
-def no_dups(pairs):
- d={}
- for k,v in pairs:
-  if k in d:raise ValueError('duplicate-key')
-  d[k]=v
- return d
-def strict_json_bytes(b):
- try:s=b.decode('utf-8','strict')
- except Exception:raise ValueError('utf8-malformed')
- try:
-  def pint(x):
-   if x=='-0':raise ValueError('negative-zero')
-   return int(x)
-  o=json.loads(s,object_pairs_hook=no_dups,parse_int=pint)
- except ValueError as e:
-  raise ValueError('json-invalid:'+str(e))
- def walk(x):
-  if isinstance(x,float) or (isinstance(x,int) and not isinstance(x,bool) and not -(2**53-1)<=x<=2**53-1):raise ValueError('number-domain')
-  if isinstance(x,str) and not valid_scalar(x):raise ValueError('unicode-domain')
-  if isinstance(x,list):
-   for v in x:walk(v)
-  if isinstance(x,dict):
-   for k,v in x.items():
-    if not valid_scalar(k,True):raise ValueError('key-domain')
-    walk(v)
- walk(o);return o
-def extract_fence(blob,label):
- lines=blob.splitlines(keepends=True);op=(FENCE+label+'\n').encode();cl=(FENCE+'\n').encode()
- idx=[i for i,x in enumerate(lines) if x==op]
- if len(idx)!=1:raise ValueError('fence-count')
- st=idx[0]+1;en=None
- for j in range(st,len(lines)):
-  if lines[j]==cl:en=j;break
- if en is None:raise ValueError('fence-unclosed')
- if any(x.startswith((FENCE+label).encode()) for x in lines[st:en]):raise ValueError('nested-fence')
- return b''.join(lines[st:en])
-
-def node_spec_errors(n,path='$'):
- if not isinstance(n,dict):return ['schema-node-not-object']
- t=n.get('type');allowed={'type'}
- if t=='object':
-  allowed|={'keysExactly','properties','additionalProperties'}
-  if set(n)!=allowed or sorted(n.get('keysExactly',[]))!=sorted(n.get('properties',{}).keys()) or n.get('additionalProperties')!='fail-closed':return ['object-shape-malformed']
-  r=[]
-  for k,v in n['properties'].items():r+=node_spec_errors(v,path+'/'+k)
-  return r
- if t=='array':
-  allowed|={'items','minItems','maxItems','ordered','uniqueItems'}
-  if set(n)!=allowed or not isinstance(n.get('minItems'),int) or n.get('maxItems')<n.get('minItems') or n.get('ordered') is not True:return ['array-shape-malformed']
-  return node_spec_errors(n['items'],path+'[]')
- if t=='string':
-  allowed|={'minLength'}
-  return [] if set(n)==allowed and isinstance(n.get('minLength'),int) and n['minLength']>=1 else ['string-shape-malformed']
- if t in ('integer','boolean','null'):return [] if set(n)==allowed else ['primitive-shape-malformed']
- if t=='anyOf':
-  allowed|={'anyOf'}
-  if set(n)!=allowed or not isinstance(n.get('anyOf'),list) or not n['anyOf']:return ['anyof-shape-malformed']
-  r=[]
-  for v in n['anyOf']:r+=node_spec_errors(v,path+'/anyOf')
-  return r
- return ['schema-node-type-unknown']
-def shape_err(x,n):
- t=n['type']
- if t=='anyOf':return None if any(shape_err(x,q) is None for q in n['anyOf']) else 'anyOf-no-match'
- if t=='null':return None if x is None else 'type-null'
- if t=='boolean':return None if isinstance(x,bool) else 'type-boolean'
- if t=='integer':return None if isinstance(x,int) and not isinstance(x,bool) and -(2**53-1)<=x<=2**53-1 else 'type-integer'
- if t=='string':return None if isinstance(x,str) and valid_scalar(x) and len(x)>=n['minLength'] else 'type-string'
- if t=='array':
-  if not isinstance(x,list):return 'type-array'
-  if len(x)<n['minItems'] or len(x)>n['maxItems']:return 'array-cardinality'
-  if n.get('uniqueItems') is True:
-   try:
-    if len({canon(v) for v in x})!=len(x):return 'array-unique'
-   except Exception:return 'array-item-canonical-invalid'
-  for v in x:
-   e=shape_err(v,n['items'])
-   if e:return 'array-item:'+e
-  return None
- if t=='object':
-  if not isinstance(x,dict):return 'type-object'
-  if sorted(x.keys())!=sorted(n['keysExactly']):return 'object-keys'
-  for k in n['keysExactly']:
-   e=shape_err(x[k],n['properties'][k])
-   if e:return 'object-property/'+k+':'+e
-  return None
- return 'schema-type-unknown'
-
-def apply_patches(o,patches):
- def parent(obj,path):
-  x=obj
-  for p in path[:-1]:x=x[p]
-  return x,path[-1]
- def scan_replace(x,old,new):
-  if isinstance(x,dict):
-   for k,v in list(x.items()):
-    if v==old:x[k]=new
-    else:scan_replace(v,old,new)
-  elif isinstance(x,list):
-   for i,v in enumerate(x):
-    if v==old:x[i]=new
-    else:scan_replace(v,old,new)
- for p in patches:
-  op=p['op']
-  if op=='replace-value':scan_replace(parent(o,p['path'])[0],p['old'],p['value']);continue
-  tgt,last=parent(o,p['path'])
-  if op=='set':tgt[last]=p['value']
-  elif op=='append':tgt[last].append(p['value'])
-  elif op=='insert':tgt[last].insert(p['index'],p['value'])
-  elif op=='remove-key':
-   if isinstance(tgt[last],dict):tgt[last].pop(p['key'],None)
-   else:tgt.pop(p.get('key',last),None)
-  elif op=='remove-index':tgt[last].pop(p['index'])
-  elif op=='set-in-matching':
-   arr=tgt[last]
-   for item in arr:
-    if isinstance(item,dict) and all(item.get(k)==v for k,v in p['match'].items()):item[p['key']]=p['value']
-  else:raise ValueError('mutation-op-unknown')
- return o
-
-def graph_check(states,pairs,initial,terminal):
- ss=set(states)
- if len(states)!=len(ss):return 'state-duplicate'
- if initial not in ss:return 'state-initial-invalid'
- seen=set()
- for a,b in pairs:
-  if a not in ss or b not in ss:return 'state-graph-endpoint-invalid'
-  if (a,b) in seen:return 'state-graph-duplicate-transition'
-  seen.add((a,b))
- for t in terminal:
-  if t not in ss:return 'state-terminal-invalid'
-  if any(a==t for a,b in pairs):return 'state-terminal-outgoing'
- adj={s:[] for s in states}
- for a,b in pairs:adj[a].append(b)
- reach=set();stack=[initial]
- while stack:
-  x=stack.pop()
-  if x in reach:continue
-  reach.add(x);stack+=adj.get(x,[])
- if reach!=ss:return 'state-graph-unreachable'
- return None
-
-def core_errors(row,obj,blobsha):
- if sorted(obj.keys())!=sorted(TOP):return ['schema-closure-violation']
- if obj.get('rowId')!=row or obj.get('schemaVersion')!=SCHEMA_VERSIONS[row]:return ['artifact-identity-mismatch']
- if obj.get('implementationAuthorization') is not False or obj.get('productionGo') is not False or obj.get('ownerRowsNotClosed')!=['EM7P-SUP-05','EM7P-SUP-06','EM7P-SUP-07B']:return ['authorization-boundary-violation']
- if obj.get('closureDisposition')!='PARTIAL-DESIGN-CANDIDATE-CLOSURE-EVIDENCE-INCOMPLETE':return ['closure-vocabulary-overclaim']
- def scan_forbidden(x):
-  if isinstance(x,str) and (x.startswith('CLOSED-CONTRACT') or x.startswith('CLOSED-DESIGN') or x=='r1HolesClosed'):return True
-  if isinstance(x,dict):return any(k=='r1HolesClosed' or scan_forbidden(v) for k,v in x.items())
-  if isinstance(x,list):return any(scan_forbidden(v) for v in x)
-  return False
- if scan_forbidden(obj):return ['closure-vocabulary-overclaim']
- if obj.get('machinePayloadDigestSha256')!=digest_payload(obj):return ['machine-payload-digest-mismatch']
- da=obj['designAmendment']
- if da.get('baselineRedesignGitBlobSha256')!=BASELINES[row] or da.get('baselineBlobContentDigestRule')!='sha256-over-git-blob-content-bytes':return ['baseline-digest-mismatch']
- ms=obj.get('machineSchema',{})
- if ms.get('schemaVersion')!='em7p-sup-machine-schema.v3' or ms.get('root')!=TOP or ms.get('unknownFields')!='fail-closed':return ['machine-schema-invalid']
- for nm in ('contractShape','envelopeShapes'):
-  if nm not in ms:return ['machine-schema-invalid']
- if node_spec_errors(ms['contractShape']) or any(node_spec_errors(v) for v in ms.get('envelopeShapes',{}).values()):return ['machine-schema-invalid']
- if shape_err(obj['contract'],ms['contractShape']):return ['schema-closure-violation']
- for k,n in ms.get('envelopeShapes',{}).items():
-  if k not in obj or shape_err(obj[k],n):return ['schema-closure-violation']
- c=obj['canonicalization']
- need={'profile':'em7plus-canonical-json-r1','specificationArtifactRef':'docs/ops/em7p-sup/em7p-canonical-json-r1-spec-2026-12.md','digestAlgorithm':'em7plus-amendment-payload-digest-v2','digestDomainSeparator':'em7plus/amendment-payload/v2\\0','digestOutput':'lowercase-hex-sha256-64-chars','duplicateKeys':'reject-first-error','numberDomain':'integer-only-json-safe-range','stringEncoding':'utf8-literal-nonascii-minimal-control-escapes','trailingBytes':'none','rootDigestExclusion':'machinePayloadDigestSha256-root-only'}
- for k,v in need.items():
-  if c.get(k)!=v:return ['canonicalization-contract-violation']
- for gv in obj['goldenVectors']:
-  try:can=canon(gv['value']).encode()
-  except Exception:return ['canonical-vector-invalid']
-  if can!=gv['canonicalBytes'].encode() or hashlib.sha256(can).hexdigest()!=gv['sha256']:return ['golden-vector-mismatch']
- rs=obj['contract'].get('registryEnrollment')
- if rs and rs.get('registryAmendmentDraft',{}).get('amendmentSchema')!='em7plus-registry-amendment-draft.v1':return ['registry-amendment-invalid']
- if row=='EM7P-SUP-01':
-  sm=obj['contract']['stateMachine'];pairs=[(x['from'],x['to']) for x in sm['transitions']]
-  e=graph_check(sm['states'],pairs,sm['initialState'],sm['terminalStates'])
-  if e:return [e]
-  act=[x for x in sm['transitions'] if x['to']=='ACTIVATED-BY-OWNER-CUTOVER']
-  if len(act)!=1 or 'owner-operational-cutover-authorized' not in act[0]['guard']:return ['activation-guard-invalid']
-  pre=['INPUT-BOUND','DERIVED-TARGET-INIT','SHADOW-BUILDING','SHADOW-COMPLETE','PRESEAL-VALIDATED','SEALED-CANDIDATE']
-  if any(not any(a==s and b=='QUARANTINED' for a,b in pairs) for s in pre):return ['state-graph-quarantine-coverage-missing']
-  if obj['contract']['topology']['shadowRowsPlacement']!='inside derived target SQLite file only; never in source file':return ['shadow-in-source-forbidden']
-  if len(obj['contract']['applicationOpenBarrier'])!=5 or any(not x.get('requiredValue') for x in obj['contract']['applicationOpenBarrier']):return ['partial-target-open-forbidden']
-  if 'direct-in-place is equivalent evidence' in obj['contract']['compatibilityCommitments'] or 'direct-in-place is not equivalent evidence' not in obj['contract']['compatibilityCommitments']:return ['direct-in-place-not-equivalent']
- if row=='EM7P-SUP-07A':
-  sm=obj['contract']['stageAttemptStateMachine'];pairs=[tuple(x) for x in sm['validTransitionPairs']]
-  e=graph_check(sm['states'],pairs,sm['initialState'],sm['terminalStates'])
-  if e:return [e]
-  if sm['terminalStates']!=['DISCARDED']:return ['state-terminal-semantics-invalid']
-  f=obj['contract']['workspaceIdentityContract']['fenceTokenFields']
-  if 'environmentBindingHash' not in f or 'schemaBindingHash' not in f:return ['fence-binding-incomplete']
-  if obj['contract']['cleanupEvidenceSchema']['lifecycleStateEnum']!=['REQUIRED-INPUT','REBUILD-CONSUMED','VERIFICATION-PRESERVED','CONSUMER-PRESERVED','EXPORT-BOUND','ELIGIBLE-FOR-DROP','DROPPED','QUARANTINED']:return ['enum-violation']
-  if obj['contract']['stagingLifecycle']['noAutomaticDrop'] is not True:return ['automatic-staging-drop-forbidden']
-  if 'requires new attemptEpoch' not in obj['contract']['workspaceIdentityContract']['resumeRule']:return ['resume-binding-mismatch']
-  if obj['contract']['dropTiming']['technicalEligibilityIsNotPermission'] is not True:return ['owner-retention-overclaim']
-  if 'never implicitly authorizes' not in obj['contract']['workspaceIdentityContract']['crossStageHandoffRule']:return ['workspace-not-cross-stage-authority']
- if row=='EM7P-SUP-02':
-  oc=obj['contract']['orchestratorContract'];cmds={x['name'] for x in oc['commands']}
-  if cmds!={'prepare','finalize','status','verify','measure'}:return ['orchestrator-command-invalid']
-  if set(oc['resultEnum'])!=set(oc['exitCodeMap'].values()):return ['orchestrator-result-exit-mismatch']
-  if len(oc['resultRequiredFields'])!=len(set(oc['resultRequiredFields'])):return ['orchestrator-field-duplicate']
-  mb=obj['contract']['measurementBinding']
-  if mb['measurementStatusEnum']!=['MEASURED','BLOCKED','UNSUPPORTED-METHOD-DECLARED']:return ['enum-violation']
-  if mb['mixingRule']!='compare-never-aggregate compatibility-five-slice and consolidated-derived-run facts':return ['mixed-cadence-aggregation-forbidden']
-  if mb['proxyMayBePromotedToMeasured'] is not False:return ['proxy-not-measured']
-  if 1000000 not in [x['scale'] for x in obj['contract']['scaleMeasurementPlan']['reducedOrderMatrix']]:return ['scale-required-class-missing']
-  if obj['contract']['evidenceCadenceSchema']['productionSelectionState']!='undecided':return ['owner-cadence-selection-overclaim']
- if row=='EM7P-SUP-03':
-  rows=obj['contract']['artifactRows']
-  if len(rows)!=16 or len({x['artifactSchema'] for x in rows})!=16:return ['artifact-matrix-invalid']
-  for x in rows:
-   if x.get('custodyFamily')!='em6-em10':return ['custody-family-invalid']
-  if any(x.get('normalizationState')!='deferred-out-of-scope' for x in rows):return ['enum-violation']
-  re3=obj['contract']['registryEnrollment'];ad=obj['contract']['archiveDigestEquations']
-  if re3['enrollmentState']!='ENROLLMENT-MODEL-EXACT-DRAFT-NOT-ENROLLED':return ['unverified-registry-enrollment-claim']
-  if 'never absent/null' not in ad['emptyArchiveDigest']:return ['empty-digest-not-absent']
-  inv=next((x for x in obj['contract']['boundaryInvariantMatrix'] if x['id']=='INV-REFERENCE-COPY'),None)
-  if inv is None or 'economicEffect=0' not in inv['equation'] or 'ledgerAuthority=false' not in inv['equation']:return ['reference-copy-economic-effect']
-  if 'never substitutes' not in ad['compressedVsLogicalRule']:return ['compressed-logical-digest-confusion']
- if row=='EM7P-SUP-04':
-  stages={'EM6','EM7','EM8','EM9-DDL','EM9-ACTIVATE','EM10-DDL','EM10-RETIRE'}
-  if any(x.get('stage') not in stages for x in obj['contract']['schemaVersionMap']):return ['schema-stage-reference-invalid']
-  sia=obj['contract']['schemaInventoryArtifact']
-  if sia['objectKindEnum']!=['table','index','trigger','view']:return ['enum-violation']
-  if 'never a substitute' not in sia['completenessRule']:return ['unregistered-schema-object']
-  if 'forbidden' not in obj['contract']['publicationPlan']['publicationTransactionBudgetRule']:return ['linear-index-build-in-publication']
-  if 'contract violation' not in obj['contract']['exactStockDecision']['exactConsumerRule']:return ['compatibility-real-not-exact-authority']
-  if 'fail-closed' not in obj['contract']['runtimeWriterInventory']['classificationRule']:return ['unknown-writer-fail-closed']
- return []
-
-def mutate_validate(row,base,patch):
- o=json.loads(json.dumps(base));apply_patches(o,patch)
- # external adversarial fixtures emulate resealing with the lane digest function unless explicitly disabled
- return core_errors(row,o,hashlib.sha256(b'').hexdigest())
-
-def execute_fixture(row,base,fx):
- o=json.loads(json.dumps(base));apply_patches(o,fx['mutationPatch'])
- if fx.get('recomputeDigestAfterMutation',True):o['machinePayloadDigestSha256']=digest_payload(o)
- return core_errors(row,o,'fixture')
-
-def main():
- vectorResults=[];specFail=[]
- try:
-  specblob=(ROOT/SPEC_PATH).read_bytes();spec=strict_json_bytes(extract_fence(specblob,'json-canonicalization-vectors'))
-  for v in spec['positiveVectors']:
-   try:ok=canon(v['object']).encode()==v['canonicalBytes'].encode()
-   except Exception:ok=False
-   vectorResults.append({'id':v['id'],'expected':'accept','pass':ok})
-  for v in spec['negativeVectors']:
-   bad=False
-   if v['rejectReason'] in ('leading-whitespace','trailing-whitespace'):
-    bad=v['inputBytes']!=v['inputBytes'].strip()
-   else:
-    try:strict_json_bytes(v['inputBytes'].encode())
-    except Exception:bad=True
-   vectorResults.append({'id':v['id'],'expected':'reject','pass':bad})
-  for v in spec['blobDigestVectors']:
-   vectorResults.append({'id':v['id'],'expected':'accept','pass':hashlib.sha256(v['contentBytes'].encode()).hexdigest()==v['sha256']})
-  for v in spec.get('negativeBlobDigestVectors',[]):
-   vectorResults.append({'id':v['id'],'expected':'reject','pass':hashlib.sha256(v['contentBytes'].encode()).hexdigest()!=v['incorrectSha256']})
- except Exception as e:specFail.append('canonical-spec-invalid')
- fixtures=[];fixtureLoadFailures=[]
- try:fixtures=strict_json_bytes((ROOT/FIXTURE_PATH).read_bytes())['fixtures']
- except Exception:fixtureLoadFailures.append('fixture-catalog-invalid')
- artifactResults=[];internal=[];external=[]
- bases={}
- for row,path in ARTIFACTS.items():
-  failures=[];obj=None;blob=b''
-  try:
-   blob=(ROOT/path).read_bytes();obj=strict_json_bytes(extract_fence(blob,'json-contract'))
-   failures=core_errors(row,obj,hashlib.sha256(blob).hexdigest())
-  except ValueError as e:
-   msg=str(e)
-   failures=['machine-extraction-invalid' if 'fence' in msg else 'canonical-scalar-out-of-domain']
-  except Exception:failures=['artifact-read-failed']
-  bases[row]=obj
-  artifactResults.append({'artifactId':row,'blobSha256':hashlib.sha256(blob).hexdigest() if blob else None,'failures':failures,'path':path,'pass':not failures})
-  if obj:
-   for neg in obj.get('negativeExpectations',[]):
-    mo=json.loads(json.dumps(obj));apply_patches(mo,neg['mutationPatch'])
-    if neg.get('recomputeDigestAfterMutation',True):mo['machinePayloadDigestSha256']=digest_payload(mo)
-    obs=core_errors(row,mo,'negative')
-    ok=obs==[neg['expectedFailure']]
-    internal.append({'artifactId':row,'id':neg['id'],'expectedFailure':neg['expectedFailure'],'observedFailures':obs,'pass':ok})
- for fx in fixtures:
-  row=fx['artifactId'];obs=['fixture-base-unavailable'] if not bases.get(row) else execute_fixture(row,bases[row],fx)
-  ok=obs==[fx['expectedFailure']]
-  external.append({'artifactId':row,'id':fx['id'],'expectedFailure':fx['expectedFailure'],'observedFailures':obs,'pass':ok})
- rb=(ROOT/REDESIGN).read_bytes();rtfull=rb.decode('utf8');rt=rtfull.split('## 16. Unified strict validator sweep',1)[0]
- sweep={
-  'activeLegacyLowercaseStateCount':sum(len(re.findall(r'\b(?:input-bound|derived-target-init|shadow-building|shadow-complete|preseal-validated|sealed-candidate|activated)\b',line)) for line in rt.splitlines() if 'WITHDRAWN' not in line),
-  'activationTransactionCount':len(re.findall(r'\b[Aa]ctivation transaction\b',rt)),
-  'directInPlaceEquivalenceCount':len(re.findall(r'direct-in-place is equivalent evidence',rt)),
-  'closedContractTokenCount':len(re.findall(r'CLOSED-CONTRACT',rt)),
-  'r1HolesClosedCount':rt.count('r1HolesClosed'),
-  'requiredDisjointTermsPresent':all(x in rt for x in ['migration-final-commit-transaction','em9-control-activation-transaction','owner-operational-cutover']),
-  'ownerChoiceArchitectureCount':len(re.findall(r'owner choice[^\n]{0,160}(?:blue-green|direct-in-place|architecture)',rt,re.I))}
- sweepPass=sweep['activeLegacyLowercaseStateCount']==0 and sweep['activationTransactionCount']==0 and sweep['directInPlaceEquivalenceCount']==0 and sweep['closedContractTokenCount']==0 and sweep['r1HolesClosedCount']==0 and sweep['requiredDisjointTermsPresent'] and sweep['ownerChoiceArchitectureCount']==0
- positivePass=sum(1 for x in artifactResults if x['pass']);internalPass=sum(1 for x in internal if x['pass']);externalPass=sum(1 for x in external if x['pass']);vectorPass=sum(1 for x in vectorResults if x['pass'])
- subjectRows=sorted(({'artifactRef':x['path'],'artifactDigestSha256':x['blobSha256'],'schemaVersion':SCHEMA_VERSIONS[x['artifactId']]} for x in artifactResults),key=lambda x:x['artifactRef'])
- subjectDigest=hashlib.sha256(b'em7plus/validation-subject/v2\0'+canon(subjectRows).encode()).hexdigest()
- result={
-  'schema':'em7plus-validation-transcript.v3',
-  'validatorVersion':'em7p-sup-strict-validator.v3',
-  'canonicalizationVectorResults':{'entries':vectorResults,'passed':vectorPass,'total':len(vectorResults),'specFailures':specFail},
-  'artifactResults':artifactResults,
-  'internalNegativeResults':{'entries':internal,'passed':internalPass,'total':len(internal)},
-  'externalFixtureResults':{'entries':external,'passed':externalPass,'total':len(external),'fixtureLoadFailures':fixtureLoadFailures},
-  'artifactRefs':[{'artifactRef':x['path'],'artifactDigestSha256':x['blobSha256'],'schemaVersion':SCHEMA_VERSIONS[x['artifactId']]} for x in artifactResults],
- 'decisionBinding':{'schemaVersion':'xg-decision-binding-v1','registrySnapshotRef':None,'registrySnapshotDigestSha256':None,'bindings':[]},
- 'independentTechnicalVerdict':'absent-not-claimed','subjectDigestSha256':subjectDigest,
- 'validatorSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
- 'redesignSweep':dict(sweep,passes=sweepPass),
-  'summary':{'artifactsPassed':positivePass,'artifactsTotal':len(ARTIFACTS),'internalNegativesPassed':internalPass,'internalNegativesTotal':len(internal),'externalFixturesPassed':externalPass,'externalFixturesTotal':len(external),'canonicalVectorsPassed':vectorPass,'canonicalVectorsTotal':len(vectorResults),'machineClosureStatus':'MACHINE-VALIDATED-INTERNAL-ONLY' if positivePass==len(ARTIFACTS) and internalPass==len(internal) and externalPass==len(external) and vectorPass==len(vectorResults) and sweepPass and not specFail and not fixtureLoadFailures else 'MACHINE-VALIDATION-FAILED','implementationAuthorization':False,'productionGo':False,'ownerRowsUnresolved':['EM7P-SUP-05','EM7P-SUP-06','EM7P-SUP-07B']}}
- out=json.dumps(result,ensure_ascii=False,sort_keys=True,separators=(',',':'))
- sys.stdout.buffer.write(out.encode('utf8')+b'\n')
- sys.exit(0 if result['summary']['machineClosureStatus']=='MACHINE-VALIDATED-INTERNAL-ONLY' else 1)
-if __name__=='__main__':main()
-
-```
+For committed validation, input bytes are exact git blob content bytes at the evaluated commit. Git object headers, working-tree bytes, newline conversion, and filesystem metadata are excluded. Artifact embedded JSON payloads remain exactly the bytes between one opening `json-contract` fence and the next closing fence; those input bytes may contain insignificant JSON whitespace and are canonicalized only as specified in the independent canonical specification.
 
 ### 16.2 Strict reproduction procedure
 
-1. Extract validator bytes exactly from committed git blob `docs/ops/em7plus-scale-redesign-2026-12.md` menggunakan fence grammar di atas; jangan copy working tree.
-2. Jalankan `python <extracted-validator>` dari repository root. Exit `0` iff every positive/negative/canonical/sweep oracle passes; otherwise exit `1`. stderr expected zero bytes.
-3. stdout adalah canonical JSON payload plus exactly one transport LF. Payload itself has no trailing LF; remove exactly one terminal transport LF before byte comparison with embedded transcript.
-4. Validator proves extraction, canonicalization arithmetic, closed recursive schema/graph validation, semantic smoke invariants, internal negatives, external resealed adversarial fixtures, digest/blob identity accounting, and textual authority sweep. It does not prove implementation correctness.
+Working precommit smoke:
+
+```text
+python docs/ops/em7p-sup/em7p-sup-validation-executor-r1.py working
+```
+
+Committed-byte authority:
+
+```text
+python docs/ops/em7p-sup/em7p-sup-validation-executor-r1.py committed HEAD
+```
+
+Committed mode materializes exact `git show <commit>:<path>` bytes for validator, canonical spec, fixture catalog, redesign, and all five subject artifacts into a temporary mirror, then executes the validator bytes from that mirror. The validator writes exactly one JSON line plus exactly one terminal LF to stdout. The embedded transcript below is exactly the bytes between the transcript fences, including exactly one terminal LF and no additional blank line. Reproduction passes only if stdout is byte-equal to those extracted transcript bytes; there is no stripping, normalization, tolerance mode, or terminal-LF exception. Any extra or missing byte is transcript mismatch.
+
+Negative reproduction rule: raw extraction with an extra/missing terminal LF, a validator byte mismatch, a nonzero stderr byte, or a nonzero validator exit must fail reproduction. The executor reports byte counts and SHA-256 digests for validator, stdout, stderr, and transcript.
 
 ### 16.3 Validation transcript committed
 
-Transcript below is regenerated only after executing validator bytes extracted from committed bytes. Until that regeneration completes successfully it is not evidence.
+Transcript schema is `em7plus-validation-transcript.v4`; closure remains `MACHINE-VALIDATED-INTERNAL-ONLY` only when all positive artifacts, all internal negatives, all external adversarial fixtures, all canonical vectors, and the redesign sweep pass. This evidence does not claim registry ratification, independent technical verdict, implementation authorization, runtime evidence, owner decision, or production GO.
 
 ```json-em7p-sup-validation-transcript
-{"artifactRefs":[{"artifactDigestSha256":"f02fa368b0ef3433e8ee07cb5a88d774588791785d4e9ab5c29236f130ff3fbd","artifactRef":"docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md","schemaVersion":"em7p-sup01-shadow-target-architecture.v3"},{"artifactDigestSha256":"ed1cf4f5269062bdcad1f8cbc2f71ff3716a8b743a029d861bf25675edc992e0","artifactRef":"docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md","schemaVersion":"em7p-sup02-evidence-cadence-contract.v3"},{"artifactDigestSha256":"77f93cf9568c45a6784497f4b84784a26c002f6873ca3769eed635cdb5981c74","artifactRef":"docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md","schemaVersion":"em7p-sup03-artifact-format-registry.v3"},{"artifactDigestSha256":"cf485b6c46abdc094ad7ad5cf6ebc676600b54e77f5aba7ea4ce484eae28d3df","artifactRef":"docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md","schemaVersion":"em7p-sup04-schema-publication-strategy.v3"},{"artifactDigestSha256":"0957fead83c29506d40f307faf3c5575dbb5a026fa976dbd47dc989ee4cfcec6","artifactRef":"docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md","schemaVersion":"em7p-sup07a-em6-staging-lineage-lifecycle.v3"}],"artifactResults":[{"artifactId":"EM7P-SUP-01","blobSha256":"f02fa368b0ef3433e8ee07cb5a88d774588791785d4e9ab5c29236f130ff3fbd","failures":[],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md"},{"artifactId":"EM7P-SUP-02","blobSha256":"ed1cf4f5269062bdcad1f8cbc2f71ff3716a8b743a029d861bf25675edc992e0","failures":[],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md"},{"artifactId":"EM7P-SUP-03","blobSha256":"77f93cf9568c45a6784497f4b84784a26c002f6873ca3769eed635cdb5981c74","failures":[],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md"},{"artifactId":"EM7P-SUP-04","blobSha256":"cf485b6c46abdc094ad7ad5cf6ebc676600b54e77f5aba7ea4ce484eae28d3df","failures":[],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md"},{"artifactId":"EM7P-SUP-07A","blobSha256":"0957fead83c29506d40f307faf3c5575dbb5a026fa976dbd47dc989ee4cfcec6","failures":[],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md"}],"canonicalizationVectorResults":{"entries":[{"expected":"accept","id":"CV-P1","pass":true},{"expected":"accept","id":"CV-P2","pass":true},{"expected":"accept","id":"CV-P3","pass":true},{"expected":"accept","id":"CV-P4","pass":true},{"expected":"accept","id":"CV-P5","pass":true},{"expected":"accept","id":"CV-P6","pass":true},{"expected":"reject","id":"CV-N1-duplicate-key","pass":true},{"expected":"reject","id":"CV-N2-float","pass":true},{"expected":"reject","id":"CV-N3-negative-zero","pass":true},{"expected":"reject","id":"CV-N4-lone-surrogate","pass":true},{"expected":"reject","id":"CV-N5-nonascii-key","pass":true},{"expected":"reject","id":"CV-N6-exponent","pass":true},{"expected":"reject","id":"CV-N7-trailing-byte","pass":true},{"expected":"reject","id":"CV-N8-leading-whitespace","pass":true},{"expected":"accept","id":"BV-P1-empty","pass":true},{"expected":"accept","id":"BV-P2-abc","pass":true},{"expected":"accept","id":"BV-P3-binary-nul","pass":true},{"expected":"reject","id":"BV-N1-digest-mismatch","pass":true}],"passed":18,"specFailures":[],"total":18},"decisionBinding":{"bindings":[],"registrySnapshotDigestSha256":null,"registrySnapshotRef":null,"schemaVersion":"xg-decision-binding-v1"},"externalFixtureResults":{"entries":[{"artifactId":"EM7P-SUP-01","expectedFailure":"state-graph-endpoint-invalid","id":"R2-P01-SUP01-BAD-ENDPOINT","observedFailures":["state-graph-endpoint-invalid"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"schema-closure-violation","id":"R2-P02-SUP01-DUPLICATE-STATE","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"schema-closure-violation","id":"R2-P03-SUP01-DUPLICATE-BARRIER-ENTRY","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-closure-violation","id":"R2-P04-SUP02-UNKNOWN-NESTED","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-closure-violation","id":"R2-P05-SUP02-ROOTFIELDS-TYPE","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-closure-violation","id":"R2-P06-SUP02-ARGS-TYPE","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"schema-closure-violation","id":"R2-P07-SUP03-EMPTY-EQUATION","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"schema-closure-violation","id":"R2-P08-SUP03-UNKNOWN-ROW-FIELD","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"schema-closure-violation","id":"R2-P09-SUP04-SHADOWNAME-TYPE","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"schema-stage-reference-invalid","id":"R2-P10-SUP04-UNKNOWN-STAGE","observedFailures":["schema-stage-reference-invalid"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"schema-closure-violation","id":"R2-P11-SUP07A-BAD-ENDPOINT","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"state-terminal-outgoing","id":"X01-SUP01-TERMINAL-OUTGOING","observedFailures":["state-terminal-outgoing"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"activation-guard-invalid","id":"X02-SUP01-ACTIVATION-GUARD","observedFailures":["activation-guard-invalid"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"state-terminal-outgoing","id":"X03-SUP07A-TERMINAL-CONTRADICTION","observedFailures":["state-terminal-outgoing"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"fence-binding-incomplete","id":"X04-SUP07A-FENCE-ENV-MISSING","observedFailures":["fence-binding-incomplete"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"orchestrator-result-exit-mismatch","id":"X05-SUP02-BAD-RESULT-ENUM","observedFailures":["orchestrator-result-exit-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"custody-family-invalid","id":"X06-SUP03-CUSTODY-BAD","observedFailures":["custody-family-invalid"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"schema-closure-violation","id":"X07-ROOT-UNKNOWN","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"machine-payload-digest-mismatch","id":"X08-DIGEST-STALE","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"closure-vocabulary-overclaim","id":"X09-CLOSURE-OVERCLAIM","observedFailures":["closure-vocabulary-overclaim"],"pass":true}],"fixtureLoadFailures":[],"passed":20,"total":20},"independentTechnicalVerdict":"absent-not-claimed","internalNegativeResults":{"entries":[{"artifactId":"EM7P-SUP-01","expectedFailure":"shadow-in-source-forbidden","id":"NEG-SHADOW-IN-SOURCE","observedFailures":["shadow-in-source-forbidden"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"partial-target-open-forbidden","id":"NEG-PARTIAL-OPEN","observedFailures":["partial-target-open-forbidden"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"direct-in-place-not-equivalent","id":"NEG-DIRECT-EQUIVALENCE","observedFailures":["direct-in-place-not-equivalent"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"mixed-cadence-aggregation-forbidden","id":"NEG-MIXED-CADENCE","observedFailures":["mixed-cadence-aggregation-forbidden"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"proxy-not-measured","id":"NEG-PROXY-AS-MEASURED","observedFailures":["proxy-not-measured"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"scale-required-class-missing","id":"NEG-SCALE-REQUIRED-CLASS-MISSING","observedFailures":["scale-required-class-missing"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"owner-cadence-selection-overclaim","id":"NEG-OWNER-CADENCE-OVERCLAIM","observedFailures":["owner-cadence-selection-overclaim"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"unverified-registry-enrollment-claim","id":"NEG-ENROLLED-CLAIM","observedFailures":["unverified-registry-enrollment-claim"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"empty-digest-not-absent","id":"NEG-EMPTY-DIGEST","observedFailures":["empty-digest-not-absent"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"reference-copy-economic-effect","id":"NEG-REFERENCE-ECONOMIC","observedFailures":["reference-copy-economic-effect"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"compressed-logical-digest-confusion","id":"NEG-COMPRESSED-LOGICAL-CONFUSION","observedFailures":["compressed-logical-digest-confusion"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"unregistered-schema-object","id":"NEG-UNREGISTERED-OBJECT","observedFailures":["unregistered-schema-object"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"linear-index-build-in-publication","id":"NEG-INDEX-IN-PUBLICATION","observedFailures":["linear-index-build-in-publication"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"compatibility-real-not-exact-authority","id":"NEG-REAL-AS-EXACT","observedFailures":["compatibility-real-not-exact-authority"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"unknown-writer-fail-closed","id":"NEG-WRITER-UNKNOWN","observedFailures":["unknown-writer-fail-closed"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"automatic-staging-drop-forbidden","id":"NEG-AUTO-DROP","observedFailures":["automatic-staging-drop-forbidden"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"resume-binding-mismatch","id":"NEG-CROSS-RESUME","observedFailures":["resume-binding-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"owner-retention-overclaim","id":"NEG-OWNER-ROW-OVERCLAIM","observedFailures":["owner-retention-overclaim"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"workspace-not-cross-stage-authority","id":"NEG-WORKSPACE-AUTHORITY","observedFailures":["workspace-not-cross-stage-authority"],"pass":true}],"passed":28,"total":28},"redesignSweep":{"activationTransactionCount":0,"activeLegacyLowercaseStateCount":0,"closedContractTokenCount":0,"directInPlaceEquivalenceCount":0,"ownerChoiceArchitectureCount":0,"passes":true,"r1HolesClosedCount":0,"requiredDisjointTermsPresent":true},"schema":"em7plus-validation-transcript.v3","subjectDigestSha256":"fc3a8d6c811bab6d5716ba5622ef5cc28759a8fdba7afda5e41e3a8790457299","summary":{"artifactsPassed":5,"artifactsTotal":5,"canonicalVectorsPassed":18,"canonicalVectorsTotal":18,"externalFixturesPassed":20,"externalFixturesTotal":20,"implementationAuthorization":false,"internalNegativesPassed":28,"internalNegativesTotal":28,"machineClosureStatus":"MACHINE-VALIDATED-INTERNAL-ONLY","ownerRowsUnresolved":["EM7P-SUP-05","EM7P-SUP-06","EM7P-SUP-07B"],"productionGo":false},"validatorSha256":"4e231312daa5bea3a5619731389b1c2b31de36c489d5527c1942e46008735909","validatorVersion":"em7p-sup-strict-validator.v3"}
+{"artifactRefs":[{"artifactDigestSha256":"6edc7ab58e78d3cb137c4e8dc2ef98df0b2399a83521875a0a4fb151b6683f1d","artifactRef":"docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md","schemaVersion":"em7p-sup01-shadow-target-architecture.v4"},{"artifactDigestSha256":"3763db6de54a30fbe9eab51269a858462447f098a004e632820f7733b8150490","artifactRef":"docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md","schemaVersion":"em7p-sup02-evidence-cadence-contract.v4"},{"artifactDigestSha256":"96e14b4844533d9fb21282738eee925ce7dc87a87eea5985b0cff0e8fd044a98","artifactRef":"docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md","schemaVersion":"em7p-sup03-artifact-format-registry.v4"},{"artifactDigestSha256":"150281d3d559eb8fc0075ef91b1395852384ae62174f86634eb14ffdacc10fa1","artifactRef":"docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md","schemaVersion":"em7p-sup04-schema-publication-strategy.v4"},{"artifactDigestSha256":"326ef397ed33a0f1a921358d2c76c1ddbd6cc8ea9f5128605d4bf47fe054c5da","artifactRef":"docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md","schemaVersion":"em7p-sup07a-em6-staging-lineage-lifecycle.v4"}],"artifactResults":[{"artifactId":"EM7P-SUP-01","blobSha256":"6edc7ab58e78d3cb137c4e8dc2ef98df0b2399a83521875a0a4fb151b6683f1d","failures":[],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md"},{"artifactId":"EM7P-SUP-02","blobSha256":"3763db6de54a30fbe9eab51269a858462447f098a004e632820f7733b8150490","failures":[],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md"},{"artifactId":"EM7P-SUP-03","blobSha256":"96e14b4844533d9fb21282738eee925ce7dc87a87eea5985b0cff0e8fd044a98","failures":[],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md"},{"artifactId":"EM7P-SUP-04","blobSha256":"150281d3d559eb8fc0075ef91b1395852384ae62174f86634eb14ffdacc10fa1","failures":[],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md"},{"artifactId":"EM7P-SUP-07A","blobSha256":"326ef397ed33a0f1a921358d2c76c1ddbd6cc8ea9f5128605d4bf47fe054c5da","failures":[],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md"}],"canonicalizationVectorResults":{"entries":[{"expected":"accept","id":"CV-P1-empty-object","pass":true},{"expected":"accept","id":"CV-P2-simple-object","pass":true},{"expected":"accept","id":"CV-P3-string-object","pass":true},{"expected":"accept","id":"CV-P4-exact-escaping","pass":true},{"expected":"accept","id":"CV-P5-root-only-exclusion","pass":true},{"expected":"accept","id":"CV-P6-insignificant-whitespace-input","pass":true},{"expected":"reject","id":"CV-N1-duplicate-key","observedReason":"duplicate-key","pass":true},{"expected":"reject","id":"CV-N2-float","observedReason":"number-out-of-domain","pass":true},{"expected":"reject","id":"CV-N3-negative-zero","observedReason":"number-out-of-domain","pass":true},{"expected":"reject","id":"CV-N4-lone-surrogate","observedReason":"malformed-unicode","pass":true},{"expected":"reject","id":"CV-N5-nonascii-key","observedReason":"key-out-of-domain","pass":true},{"expected":"reject","id":"CV-N6-exponent","observedReason":"number-out-of-domain","pass":true},{"expected":"reject","id":"CV-N7-trailing-byte","observedReason":"trailing-bytes","pass":true},{"expected":"reject","id":"CV-N8-empty-input","observedReason":"json-lexical-invalid","pass":true},{"expected":"reject","id":"CV-N9-array-root-digest","observedReason":"digest-root-not-object","pass":true},{"expected":"accept","id":"BV-P1-empty","pass":true},{"expected":"accept","id":"BV-P2-abc","pass":true},{"expected":"accept","id":"BV-P3-binary-nul","pass":true},{"expected":"reject","id":"BV-N1-digest-mismatch","pass":true}],"passed":19,"specFailures":[],"total":19},"decisionBinding":{"bindings":[],"registrySnapshotDigestSha256":null,"registrySnapshotRef":null,"schemaVersion":"xg-decision-binding-v1"},"externalFixtureResults":{"entries":[{"artifactId":"EM7P-SUP-01","expectedFailure":"schema-enum-violation:$.stateMachine.transitions[*].to","id":"R2-P01-SUP01-BAD-ENDPOINT","observedFailures":["schema-enum-violation:$.stateMachine.transitions[*].to"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"schema-uniqueness-violation:$.stateMachine.states","id":"R2-P02-SUP01-DUPLICATE-STATE","observedFailures":["schema-uniqueness-violation:$.stateMachine.states"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"schema-cardinality-violation:$.applicationOpenBarrier","id":"R2-P03-SUP01-DUPLICATE-BARRIER-ENTRY","observedFailures":["schema-cardinality-violation:$.applicationOpenBarrier"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-keyset-violation:$.measurementBinding","id":"R2-P04-SUP02-UNKNOWN-NESTED","observedFailures":["schema-keyset-violation:$.measurementBinding"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-type-violation:$.measurementBinding.requiredRootFields","id":"R2-P05-SUP02-ROOTFIELDS-TYPE","observedFailures":["schema-type-violation:$.measurementBinding.requiredRootFields"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-type-violation:$.orchestratorContract.commands[*].requiredArgs","id":"R2-P06-SUP02-ARGS-TYPE","observedFailures":["schema-type-violation:$.orchestratorContract.commands[*].requiredArgs"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"schema-type-violation:$.boundaryInvariantMatrix[*].equation","id":"R2-P07-SUP03-EMPTY-EQUATION","observedFailures":["schema-type-violation:$.boundaryInvariantMatrix[*].equation"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"schema-keyset-violation:$.artifactRows[*]","id":"R2-P08-SUP03-UNKNOWN-ROW-FIELD","observedFailures":["schema-keyset-violation:$.artifactRows[*]"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"schema-type-violation:$.migrationControlledObjectInventory[*].shadowName","id":"R2-P09-SUP04-SHADOWNAME-TYPE","observedFailures":["schema-type-violation:$.migrationControlledObjectInventory[*].shadowName"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"schema-enum-violation:$.schemaVersionMap[*].stage","id":"R2-P10-SUP04-UNKNOWN-STAGE","observedFailures":["schema-enum-violation:$.schemaVersionMap[*].stage"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"schema-uniqueness-violation:$.stageAttemptStateMachine.validTransitionPairs","id":"R2-P11-SUP07A-BAD-ENDPOINT","observedFailures":["schema-uniqueness-violation:$.stageAttemptStateMachine.validTransitionPairs"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"schema-enum-violation:$.stateMachine.transitions[*].from","id":"X01-SUP01-TERMINAL-OUTGOING","observedFailures":["schema-enum-violation:$.stateMachine.transitions[*].from"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"schema-enum-violation:$.stateMachine.transitions[*].guard","id":"X02-SUP01-ACTIVATION-GUARD","observedFailures":["schema-enum-violation:$.stateMachine.transitions[*].guard"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"schema-enum-violation:$.stageAttemptStateMachine.terminalStates[*]","id":"X03-SUP07A-TERMINAL-CONTRADICTION","observedFailures":["schema-enum-violation:$.stageAttemptStateMachine.terminalStates[*]"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"fence-binding-incomplete","id":"X04-SUP07A-FENCE-ENV-MISSING","observedFailures":["fence-binding-incomplete"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-enum-violation:$.orchestratorContract.resultEnum[*]","id":"X05-SUP02-BAD-RESULT-ENUM","observedFailures":["schema-enum-violation:$.orchestratorContract.resultEnum[*]"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"schema-enum-violation:$.artifactRows[*].custodyFamily","id":"X06-SUP03-CUSTODY-BAD","observedFailures":["schema-enum-violation:$.artifactRows[*].custodyFamily"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"schema-closure-violation","id":"X07-ROOT-UNKNOWN","observedFailures":["schema-closure-violation"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"machine-payload-digest-mismatch","id":"X08-DIGEST-STALE","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"closure-vocabulary-overclaim","id":"X09-CLOSURE-OVERCLAIM","observedFailures":["closure-vocabulary-overclaim"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"state-graph-failure-coverage-missing","id":"R3-AP14-SUP01-FAILURE-PATH-WEAKENED","observedFailures":["state-graph-failure-coverage-missing"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-enum-violation:$.orchestratorContract.resultEnum[*]","id":"R3-AP16-SUP02-RESULT-ENUM-SYSTEMATIC-RENAME","observedFailures":["schema-enum-violation:$.orchestratorContract.resultEnum[*]"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"schema-enum-violation:$.stateMachine.transitions[*].guard","id":"R3-AP17-SUP01-DISCARD-GUARD-WEAKENED","observedFailures":["schema-enum-violation:$.stateMachine.transitions[*].guard"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-type-violation:$.measurementBinding.mixingRule","id":"R3-VAC-TYPE-STRING-TO-ARRAY","observedFailures":["schema-type-violation:$.measurementBinding.mixingRule"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-nullability-violation:$.measurementBinding.mixingRule","id":"R3-VAC-NULLABILITY-STRING-TO-NULL","observedFailures":["schema-nullability-violation:$.measurementBinding.mixingRule"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-cardinality-violation:$.measurementBinding.requiredRootFields","id":"R3-VAC-CARDINALITY-REMOVE-REQUIRED-ROOTFIELD","observedFailures":["schema-cardinality-violation:$.measurementBinding.requiredRootFields"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"state-graph-endpoint-invalid","id":"R3-AP18-SUP07A-SINGLE-BAD-ENDPOINT","observedFailures":["state-graph-endpoint-invalid"],"pass":true}],"fixtureLoadFailures":[],"passed":27,"total":27},"independentTechnicalVerdict":"absent-not-claimed","internalNegativeResults":{"entries":[{"artifactId":"EM7P-SUP-01","expectedFailure":"shadow-in-source-forbidden","id":"NEG-SHADOW-IN-SOURCE","observedFailures":["shadow-in-source-forbidden"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"partial-target-open-forbidden","id":"NEG-PARTIAL-OPEN","observedFailures":["partial-target-open-forbidden"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"direct-in-place-not-equivalent","id":"NEG-DIRECT-EQUIVALENCE","observedFailures":["direct-in-place-not-equivalent"],"pass":true},{"artifactId":"EM7P-SUP-01","expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-enum-violation:$.measurementBinding.measurementStatusEnum[*]","id":"NEG-ENUM","observedFailures":["schema-enum-violation:$.measurementBinding.measurementStatusEnum[*]"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"mixed-cadence-aggregation-forbidden","id":"NEG-MIXED-CADENCE","observedFailures":["mixed-cadence-aggregation-forbidden"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"proxy-not-measured","id":"NEG-PROXY-AS-MEASURED","observedFailures":["proxy-not-measured"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"scale-required-class-missing","id":"NEG-SCALE-REQUIRED-CLASS-MISSING","observedFailures":["scale-required-class-missing"],"pass":true},{"artifactId":"EM7P-SUP-02","expectedFailure":"schema-enum-violation:$.evidenceCadenceSchema.productionSelectionState","id":"NEG-OWNER-CADENCE-OVERCLAIM","observedFailures":["schema-enum-violation:$.evidenceCadenceSchema.productionSelectionState"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"schema-enum-violation:$.artifactRows[*].normalizationState","id":"NEG-ENUM","observedFailures":["schema-enum-violation:$.artifactRows[*].normalizationState"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"unverified-registry-enrollment-claim","id":"NEG-ENROLLED-CLAIM","observedFailures":["unverified-registry-enrollment-claim"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"empty-digest-not-absent","id":"NEG-EMPTY-DIGEST","observedFailures":["empty-digest-not-absent"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"reference-copy-economic-effect","id":"NEG-REFERENCE-ECONOMIC","observedFailures":["reference-copy-economic-effect"],"pass":true},{"artifactId":"EM7P-SUP-03","expectedFailure":"compressed-logical-digest-confusion","id":"NEG-COMPRESSED-LOGICAL-CONFUSION","observedFailures":["compressed-logical-digest-confusion"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"schema-enum-violation:$.schemaInventoryArtifact.objectKindEnum[*]","id":"NEG-ENUM","observedFailures":["schema-enum-violation:$.schemaInventoryArtifact.objectKindEnum[*]"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"unregistered-schema-object","id":"NEG-UNREGISTERED-OBJECT","observedFailures":["unregistered-schema-object"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"linear-index-build-in-publication","id":"NEG-INDEX-IN-PUBLICATION","observedFailures":["linear-index-build-in-publication"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"compatibility-real-not-exact-authority","id":"NEG-REAL-AS-EXACT","observedFailures":["compatibility-real-not-exact-authority"],"pass":true},{"artifactId":"EM7P-SUP-04","expectedFailure":"unknown-writer-fail-closed","id":"NEG-WRITER-UNKNOWN","observedFailures":["unknown-writer-fail-closed"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"schema-enum-violation:$.cleanupEvidenceSchema.lifecycleStateEnum[*]","id":"NEG-ENUM","observedFailures":["schema-enum-violation:$.cleanupEvidenceSchema.lifecycleStateEnum[*]"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"automatic-staging-drop-forbidden","id":"NEG-AUTO-DROP","observedFailures":["automatic-staging-drop-forbidden"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"resume-binding-mismatch","id":"NEG-CROSS-RESUME","observedFailures":["resume-binding-mismatch"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"owner-retention-overclaim","id":"NEG-OWNER-ROW-OVERCLAIM","observedFailures":["owner-retention-overclaim"],"pass":true},{"artifactId":"EM7P-SUP-07A","expectedFailure":"workspace-not-cross-stage-authority","id":"NEG-WORKSPACE-AUTHORITY","observedFailures":["workspace-not-cross-stage-authority"],"pass":true}],"passed":28,"total":28},"redesignSweep":{"activationTransactionCount":0,"activeLegacyLowercaseStateCount":0,"closedContractTokenCount":0,"directInPlaceEquivalenceCount":0,"ownerChoiceArchitectureCount":0,"passes":true,"r1HolesClosedCount":0,"requiredDisjointTermsPresent":true},"schema":"em7plus-validation-transcript.v4","subjectDigestSha256":"f645e054c8193ba6922131f2c5fe712ac5b2e7fdca08ca528f004825e9a917ff","summary":{"artifactsPassed":5,"artifactsTotal":5,"canonicalVectorsPassed":19,"canonicalVectorsTotal":19,"externalFixturesPassed":27,"externalFixturesTotal":27,"implementationAuthorization":false,"internalNegativesPassed":28,"internalNegativesTotal":28,"machineClosureStatus":"MACHINE-VALIDATED-INTERNAL-ONLY","ownerRowsUnresolved":["EM7P-SUP-05","EM7P-SUP-06","EM7P-SUP-07B"],"productionGo":false},"validatorSha256":"aef4f6ad2b797d64a47555ad5f75a3df5d77f58d29bc7dd57a917c3bf3b90dc2","validatorVersion":"em7p-sup-strict-validator.v4"}
 ```
 
 ### 16.4 Honest closure posture
 
-Machine validation internal pass does not close integration. Rows remain `PARTIAL-DESIGN-CANDIDATE-CLOSURE-EVIDENCE-INCOMPLETE` because registry amendment/revalidation, actual enrollment, runtime implementation evidence, independent technical verdict, owner ratification, production-copy measurement, and production GO are absent. Validator rejects `CLOSED-CONTRACT*`/`CLOSED-DESIGN*` overclaim tokens inside artifact machine envelopes. `implementationAuthorization:false` and `productionGo:false` remain mandatory.
+Machine validation proves only: exact input parsing/canonicalization/digest arithmetic, recursive closed schema enforcement with attributable failure tokens, state-machine/guard/enum positive-contract exactness, hole-specific acceptance reference resolution, adversarial fixture failure closure, and transcript reproduction. It does **not** prove implementation correctness, production measurement, registry enrollment ratification, owner approval, runtime behavior, or operational safety. Artifact closure vocabulary remains `PARTIAL-DESIGN-CANDIDATE-CLOSURE-EVIDENCE-INCOMPLETE`.
 
 ### 16.5 Authority consolidation sweep — machine-enumerable rule
 
-The executable validator computes exact counts for legacy lowercase lifecycle vocabulary, forbidden legacy activation wording, direct-in-place equivalence wording, closure overclaim tokens, disjoint terminology presence, and architecture-as-owner-choice phrasing. Required passing state: active legacy lowercase count `0`; forbidden activation wording count `0`; direct-in-place equivalence count `0`; closure overclaim count `0`; disjoint terms `migration-final-commit-transaction`, `em9-control-activation-transaction`, and `owner-operational-cutover` all present; owner-choice architecture count `0`. Any future edit violating those counts fails closed.
+The validator scans only sections before this section for withdrawn lowercase state vocabulary, ambiguous activation-transaction wording, direct-in-place equivalence, `CLOSED-CONTRACT` overclaim, `r1HolesClosed`, and owner-choice architecture framing. Section 16 is excluded because it is permitted to name forbidden tokens as inspection evidence. Required disjoint terms remain `migration-final-commit-transaction`, `em9-control-activation-transaction`, and `owner-operational-cutover`.

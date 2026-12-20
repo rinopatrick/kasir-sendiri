@@ -28,7 +28,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     "digestPreimage": "SHA256(UTF8(domain-label) || 0x00 || canonical root bytes with root-only machinePayloadDigestSha256 exclusion)",
     "duplicateKeys": "reject-first-error",
     "literals": "true, false, null lowercase exact; null is meaningful only where recursive shape type is null",
-    "mediaType": "application/vnd.em7plus.canonical-json-v1",
+    "mediaType": "application/vnd.kasirsendiri.canonical-json",
     "newline": "no LF or CR bytes are produced inside canonical JSON payload; digest pre-image has no trailing LF",
     "numberDomain": "integer-only-json-safe-range",
     "numbers": "JSON integers only in range [-(2^53)+1,(2^53)-1], no leading zero, negative zero forbidden; non-integer/measured decimals must be decimal strings; NaN/Infinity invalid",
@@ -42,7 +42,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     "whitespace": "no insignificant whitespace: exactly one canonical byte form using separators comma/colon with no spaces"
   },
   "closureAdapter": {
-    "adapterSchema": "em7p-sup-closure-adapter.v3",
+    "adapterSchema": "em7p-sup-closure-adapter.v4",
     "artifactClass": "design-authoritative-amendment-document",
     "artifactPurpose": "design-contract-validation-evidence",
     "artifactRefScheme": "git-path artifactRef exact amendmentArtifactPath",
@@ -424,7 +424,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "all em7plus verifiers",
         "digestBinding": "domain labels/golden vectors exact",
         "failureBehavior": "canonicalization drift fail-closed",
-        "mediaType": "canonicalization specification",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "all em7plus JSON producers",
         "unknownFieldPolicy": "fail-closed"
@@ -438,7 +438,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "all stages/verifiers",
         "digestBinding": "input database/content/predecessor/environment binding",
         "failureBehavior": "missing or mismatched input binding fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "prepare",
         "unknownFieldPolicy": "fail-closed"
@@ -452,7 +452,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "all stages/verifiers",
         "digestBinding": "ordering/batch/source/mode/algorithm binding",
         "failureBehavior": "contract drift or unknown field fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "prepare",
         "unknownFieldPolicy": "fail-closed"
@@ -466,7 +466,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "resume/verifier/cleanup evidence",
         "digestBinding": "workspace file identity, fence token, checkpoint schema versions",
         "failureBehavior": "workspace identity mismatch fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "prepare/status",
         "unknownFieldPolicy": "fail-closed"
@@ -480,7 +480,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "archive-replay/verifier",
         "digestBinding": "row ordering, typed row digest, canonical key",
         "failureBehavior": "row order/digest/shape mismatch fail-closed",
-        "mediaType": "canonical JSONL row",
+        "mediaType": "application/vnd.kasirsendiri.canonical-jsonl",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "archive-exporter",
         "unknownFieldPolicy": "fail-closed"
@@ -494,7 +494,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "archive-replay/verifier",
         "digestBinding": "compressed byte digest distinct from logical row chain",
         "failureBehavior": "compressed/logical digest confusion fail-closed",
-        "mediaType": "gzip JSONL bytes plus sidecar",
+        "mediaType": "application/octet-stream",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "archive-exporter",
         "unknownFieldPolicy": "fail-closed"
@@ -508,7 +508,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "chain-verifier/independent-verifier",
         "digestBinding": "chunk inventory, counts, empty digest, logical/byte chains",
         "failureBehavior": "missing chunk/sidecar/zero-row ambiguity fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "archive-exporter",
         "unknownFieldPolicy": "fail-closed"
@@ -522,7 +522,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "independent-verifier/owner packet",
         "digestBinding": "ordered stage refs, report hashes, artifact refs, trust-chain heads",
         "failureBehavior": "sequence gap/fork/cross-incarnation fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "chain-finalizer",
         "unknownFieldPolicy": "fail-closed"
@@ -536,7 +536,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "operator/owner packet/verifier",
         "digestBinding": "cadence variant/package plan/owner selection binding",
         "failureBehavior": "owner-selection absent for production fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "chain orchestrator",
         "unknownFieldPolicy": "fail-closed"
@@ -550,7 +550,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "operator/verifier",
         "digestBinding": "command/result/exit/state/idempotency binding",
         "failureBehavior": "unknown result/exit or idempotency mismatch fail-closed",
-        "mediaType": "canonical JSON stdout/file",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "chain CLI",
         "unknownFieldPolicy": "fail-closed"
@@ -564,7 +564,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "acceptance reviewer/owner packet",
         "digestBinding": "environment/scale/phase/mode/fallback/missing measurement binding",
         "failureBehavior": "proxy-as-measured or missing required cell fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "measure command",
         "unknownFieldPolicy": "fail-closed"
@@ -578,7 +578,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "publication verifier/independent verifier",
         "digestBinding": "object-by-object inventory and digest binding",
         "failureBehavior": "unregistered object or inventory mismatch fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "schema-inspector",
         "unknownFieldPolicy": "fail-closed"
@@ -592,7 +592,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "prepare/finalize/verifier",
         "digestBinding": "object publication order, cost class, crash matrix binding",
         "failureBehavior": "unplanned publication action fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "schema design/publication planner",
         "unknownFieldPolicy": "fail-closed"
@@ -606,7 +606,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "EM9 activation verifier",
         "digestBinding": "writer identity/classification/exactness evidence binding",
         "failureBehavior": "unknown/unclassified writer fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "static plus runtime scan",
         "unknownFieldPolicy": "fail-closed"
@@ -620,7 +620,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "owner audit/independent verifier",
         "digestBinding": "staging lifecycle, consumer refs, drop eligibility evidence binding",
         "failureBehavior": "automatic drop or missing consumer inventory fail-closed",
-        "mediaType": "canonical JSON",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "chain-finalizer/cleanup auditor",
         "unknownFieldPolicy": "fail-closed"
@@ -634,7 +634,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "consumer": "independent reviewer/owner packet",
         "digestBinding": "committed blob hashes, machine digests, positive/negative oracle results",
         "failureBehavior": "nonreproducing transcript fail-closed",
-        "mediaType": "canonical JSON transcript",
+        "mediaType": "application/vnd.kasirsendiri.canonical-json",
         "ordering": "explicit in artifact contract; absent ordering requirement means single-object artifact",
         "producer": "unified strict validator",
         "unknownFieldPolicy": "fail-closed"
@@ -657,7 +657,9 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md",
         "docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md",
         "docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md",
-        "docs/ops/em7p-sup/em7p-sup-adversarial-fixtures-r1-2026-12.json"
+        "docs/ops/em7p-sup/em7p-sup-adversarial-fixtures-r1-2026-12.json",
+        "docs/ops/em7p-sup/em7p-sup-strict-validator-r1.py",
+        "docs/ops/em7p-sup/em7p-sup-validation-executor-r1.py"
       ],
       "enrollmentModelDecision": "markdown design documents are dependency documents; future canonical production artifacts are disjoint deferred artifact rows",
       "enrollmentState": "ENROLLMENT-MODEL-EXACT-DRAFT-NOT-ENROLLED",
@@ -681,7 +683,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
               "normalizationState": "deferred-out-of-scope",
               "registrySection": "2.8-proposed-em7plus-r1",
               "roleAnnotations": [],
-              "rowId": "EM7PLUS-CANONICALIZATION-SUITE-V1"
+              "rowId": "EM7PLUS-CANONICALIZATION-SUITE-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "input-inventory",
@@ -695,7 +700,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "mandatory",
                 "input"
               ],
-              "rowId": "EM7PLUS-INPUT-INVENTORY-V1"
+              "rowId": "EM7PLUS-INPUT-INVENTORY-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "execution-contract",
@@ -709,7 +717,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "mandatory",
                 "input"
               ],
-              "rowId": "EM7PLUS-EXECUTION-CONTRACT-V1"
+              "rowId": "EM7PLUS-EXECUTION-CONTRACT-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "workspace-descriptor",
@@ -723,7 +734,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "mandatory",
                 "ledger"
               ],
-              "rowId": "EM7PLUS-STAGE-WORKSPACE-DESCRIPTOR-V1"
+              "rowId": "EM7PLUS-STAGE-WORKSPACE-DESCRIPTOR-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "archive-row",
@@ -736,7 +750,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
               "roleAnnotations": [
                 "evidence"
               ],
-              "rowId": "EM7PLUS-STAGE-ARCHIVE-ROW-V1"
+              "rowId": "EM7PLUS-STAGE-ARCHIVE-ROW-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-jsonl",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "archive-chunk",
@@ -749,7 +766,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
               "roleAnnotations": [
                 "evidence"
               ],
-              "rowId": "EM7PLUS-STAGE-ARCHIVE-CHUNK-V1"
+              "rowId": "EM7PLUS-STAGE-ARCHIVE-CHUNK-V1",
+              "mediaType": "application/octet-stream",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "archive-manifest",
@@ -763,7 +783,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "mandatory",
                 "evidence"
               ],
-              "rowId": "EM7PLUS-STAGE-ARCHIVE-MANIFEST-V1"
+              "rowId": "EM7PLUS-STAGE-ARCHIVE-MANIFEST-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "chain-evidence-manifest",
@@ -778,7 +801,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "evidence",
                 "ledger"
               ],
-              "rowId": "EM7PLUS-CHAIN-EVIDENCE-MANIFEST-V1"
+              "rowId": "EM7PLUS-CHAIN-EVIDENCE-MANIFEST-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "evidence-cadence",
@@ -792,7 +818,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "mandatory",
                 "evidence"
               ],
-              "rowId": "EM7PLUS-EVIDENCE-CADENCE-V1"
+              "rowId": "EM7PLUS-EVIDENCE-CADENCE-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "orchestrator-result",
@@ -806,7 +835,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "evidence",
                 "HOUT"
               ],
-              "rowId": "EM7PLUS-ORCHESTRATOR-RESULT-V1"
+              "rowId": "EM7PLUS-ORCHESTRATOR-RESULT-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "scale-measurement",
@@ -821,7 +853,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "evidence",
                 "HOUT"
               ],
-              "rowId": "EM7PLUS-SCALE-MEASUREMENT-V1"
+              "rowId": "EM7PLUS-SCALE-MEASUREMENT-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "schema-inventory",
@@ -835,7 +870,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "mandatory",
                 "evidence"
               ],
-              "rowId": "EM7PLUS-SCHEMA-INVENTORY-V1"
+              "rowId": "EM7PLUS-SCHEMA-INVENTORY-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "publication-plan",
@@ -849,7 +887,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "mandatory",
                 "input"
               ],
-              "rowId": "EM7PLUS-PUBLICATION-PLAN-V1"
+              "rowId": "EM7PLUS-PUBLICATION-PLAN-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "runtime-writer-inventory",
@@ -863,7 +904,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "mandatory",
                 "evidence"
               ],
-              "rowId": "EM7PLUS-RUNTIME-WRITER-INVENTORY-V1"
+              "rowId": "EM7PLUS-RUNTIME-WRITER-INVENTORY-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "migration-state-cleanup-evidence",
@@ -878,7 +922,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "evidence",
                 "ledger"
               ],
-              "rowId": "EM7PLUS-MIGRATION-STATE-CLEANUP-EVIDENCE-V1"
+              "rowId": "EM7PLUS-MIGRATION-STATE-CLEANUP-EVIDENCE-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             },
             {
               "artifactRole": "validation-transcript",
@@ -893,7 +940,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "evidence",
                 "HOUT"
               ],
-              "rowId": "EM7PLUS-VALIDATION-TRANSCRIPT-V1"
+              "rowId": "EM7PLUS-VALIDATION-TRANSCRIPT-V1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1"
             }
           ]
         },
@@ -1001,11 +1051,133 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
             "docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md",
             "docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md",
             "docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md",
-            "docs/ops/em7p-sup/em7p-sup-adversarial-fixtures-r1-2026-12.json"
-          ]
+            "docs/ops/em7p-sup/em7p-sup-adversarial-fixtures-r1-2026-12.json",
+            "docs/ops/em7p-sup/em7p-sup-strict-validator-r1.py",
+            "docs/ops/em7p-sup/em7p-sup-validation-executor-r1.py"
+          ],
+          "dependencyBoundaryRule": "exactly these nine design/canonicalization/validation inputs are dependency documents; registry amendment, revalidation, validation transcript, and disclosure artifacts are generated evidence outputs and are not semantic dependency inputs"
         },
         "mediaTypeAmendment": {
-          "rule": "use only controlled registry enum values application/vnd.kasirsendiri.canonical-json or application/vnd.kasirsendiri.canonical-jsonl; markdown SUP files are dependency documents and do not receive mediaType rows"
+          "assignments": [
+            {
+              "artifactSchema": "em7plus-canonicalization-suite.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-CANONICALIZATION-SUITE-V1"
+            },
+            {
+              "artifactSchema": "em7plus-input-inventory.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-INPUT-INVENTORY-V1"
+            },
+            {
+              "artifactSchema": "em7plus-execution-contract.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-EXECUTION-CONTRACT-V1"
+            },
+            {
+              "artifactSchema": "em7plus-stage-workspace-descriptor.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-STAGE-WORKSPACE-DESCRIPTOR-V1"
+            },
+            {
+              "artifactSchema": "em7plus-stage-archive-row.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-jsonl",
+              "rowId": "EM7PLUS-STAGE-ARCHIVE-ROW-V1"
+            },
+            {
+              "artifactSchema": "em7plus-stage-archive-chunk.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/octet-stream",
+              "rowId": "EM7PLUS-STAGE-ARCHIVE-CHUNK-V1"
+            },
+            {
+              "artifactSchema": "em7plus-stage-archive-manifest.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-STAGE-ARCHIVE-MANIFEST-V1"
+            },
+            {
+              "artifactSchema": "em7plus-chain-evidence-manifest.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-CHAIN-EVIDENCE-MANIFEST-V1"
+            },
+            {
+              "artifactSchema": "em7plus-evidence-cadence.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-EVIDENCE-CADENCE-V1"
+            },
+            {
+              "artifactSchema": "em7plus-orchestrator-result.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-ORCHESTRATOR-RESULT-V1"
+            },
+            {
+              "artifactSchema": "em7plus-scale-measurement.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-SCALE-MEASUREMENT-V1"
+            },
+            {
+              "artifactSchema": "em7plus-schema-inventory.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-SCHEMA-INVENTORY-V1"
+            },
+            {
+              "artifactSchema": "em7plus-publication-plan.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-PUBLICATION-PLAN-V1"
+            },
+            {
+              "artifactSchema": "em7plus-runtime-writer-inventory.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-RUNTIME-WRITER-INVENTORY-V1"
+            },
+            {
+              "artifactSchema": "em7plus-migration-state-cleanup-evidence.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-MIGRATION-STATE-CLEANUP-EVIDENCE-V1"
+            },
+            {
+              "artifactSchema": "em7plus-validation-transcript.v1",
+              "artifactVersion": "r1",
+              "canonicalization": "em7plus-canonical-json-r1",
+              "mediaType": "application/vnd.kasirsendiri.canonical-json",
+              "rowId": "EM7PLUS-VALIDATION-TRANSCRIPT-V1"
+            }
+          ],
+          "controlledMediaTypeEnum": [
+            "application/vnd.kasirsendiri.canonical-json",
+            "application/vnd.kasirsendiri.canonical-jsonl",
+            "application/octet-stream"
+          ],
+          "rule": "assignment exact per artifactSchema; markdown SUP files are dependency documents and do not receive mediaType rows"
         },
         "registryCandidateRevisionAtDesign": "r14",
         "revisionEffect": "next registry revision increment; no in-place silent mutation",
@@ -1097,7 +1269,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "ea13d2fa7d2013c94db8311487461171468bef51f807cffb701227a2aec2ad21",
+  "machinePayloadDigestSha256": "2f84654aea7c9d58ae7262e8597620b443aae91ad926fc034aaf3bb4fe85e9af",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -1224,31 +1396,97 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "properties": {
                   "artifactRole": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "canonicalization-suite",
+                      "input-inventory",
+                      "execution-contract",
+                      "workspace-descriptor",
+                      "archive-row",
+                      "archive-chunk",
+                      "archive-manifest",
+                      "chain-evidence-manifest",
+                      "evidence-cadence",
+                      "orchestrator-result",
+                      "scale-measurement",
+                      "schema-inventory",
+                      "publication-plan",
+                      "runtime-writer-inventory",
+                      "migration-state-cleanup-evidence",
+                      "validation-transcript"
+                    ]
                   },
                   "artifactSchema": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "em7plus-canonicalization-suite.v1",
+                      "em7plus-input-inventory.v1",
+                      "em7plus-execution-contract.v1",
+                      "em7plus-stage-workspace-descriptor.v1",
+                      "em7plus-stage-archive-row.v1",
+                      "em7plus-stage-archive-chunk.v1",
+                      "em7plus-stage-archive-manifest.v1",
+                      "em7plus-chain-evidence-manifest.v1",
+                      "em7plus-evidence-cadence.v1",
+                      "em7plus-orchestrator-result.v1",
+                      "em7plus-scale-measurement.v1",
+                      "em7plus-schema-inventory.v1",
+                      "em7plus-publication-plan.v1",
+                      "em7plus-runtime-writer-inventory.v1",
+                      "em7plus-migration-state-cleanup-evidence.v1",
+                      "em7plus-validation-transcript.v1"
+                    ]
                   },
                   "custodyFamily": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "em6-em10"
+                    ]
                   },
                   "familyId": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "em7plus-proposal-formats"
+                    ]
                   },
                   "matrixRoleText": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "canonicalization-suite",
+                      "input-inventory",
+                      "execution-contract",
+                      "workspace-descriptor",
+                      "archive-row",
+                      "archive-chunk",
+                      "archive-manifest",
+                      "chain-evidence-manifest",
+                      "evidence-cadence",
+                      "orchestrator-result",
+                      "scale-measurement",
+                      "schema-inventory",
+                      "publication-plan",
+                      "runtime-writer-inventory",
+                      "migration-state-cleanup-evidence",
+                      "validation-transcript"
+                    ]
                   },
                   "normalizationState": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "deferred-out-of-scope"
+                    ]
                   },
                   "registrySection": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "2.8-proposed-em7plus-r1"
+                    ]
                   },
                   "roleAnnotations": {
                     "items": {
@@ -1593,19 +1831,61 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
             "properties": {
               "artifactRole": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "canonicalization-suite",
+                  "input-inventory",
+                  "execution-contract",
+                  "workspace-descriptor",
+                  "archive-row",
+                  "archive-chunk",
+                  "archive-manifest",
+                  "chain-evidence-manifest",
+                  "evidence-cadence",
+                  "orchestrator-result",
+                  "scale-measurement",
+                  "schema-inventory",
+                  "publication-plan",
+                  "runtime-writer-inventory",
+                  "migration-state-cleanup-evidence",
+                  "validation-transcript"
+                ]
               },
               "artifactSchema": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "em7plus-canonicalization-suite.v1",
+                  "em7plus-input-inventory.v1",
+                  "em7plus-execution-contract.v1",
+                  "em7plus-stage-workspace-descriptor.v1",
+                  "em7plus-stage-archive-row.v1",
+                  "em7plus-stage-archive-chunk.v1",
+                  "em7plus-stage-archive-manifest.v1",
+                  "em7plus-chain-evidence-manifest.v1",
+                  "em7plus-evidence-cadence.v1",
+                  "em7plus-orchestrator-result.v1",
+                  "em7plus-scale-measurement.v1",
+                  "em7plus-schema-inventory.v1",
+                  "em7plus-publication-plan.v1",
+                  "em7plus-runtime-writer-inventory.v1",
+                  "em7plus-migration-state-cleanup-evidence.v1",
+                  "em7plus-validation-transcript.v1"
+                ]
               },
               "artifactVersion": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "r1"
+                ]
               },
               "canonicalization": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "em7plus-canonical-json-r1"
+                ]
               },
               "cardinality": {
                 "minLength": 1,
@@ -1617,19 +1897,63 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
               },
               "digestBinding": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "domain labels/golden vectors exact",
+                  "input database/content/predecessor/environment binding",
+                  "ordering/batch/source/mode/algorithm binding",
+                  "workspace file identity, fence token, checkpoint schema versions",
+                  "row ordering, typed row digest, canonical key",
+                  "compressed byte digest distinct from logical row chain",
+                  "chunk inventory, counts, empty digest, logical/byte chains",
+                  "ordered stage refs, report hashes, artifact refs, trust-chain heads",
+                  "cadence variant/package plan/owner selection binding",
+                  "command/result/exit/state/idempotency binding",
+                  "environment/scale/phase/mode/fallback/missing measurement binding",
+                  "object-by-object inventory and digest binding",
+                  "object publication order, cost class, crash matrix binding",
+                  "writer identity/classification/exactness evidence binding",
+                  "staging lifecycle, consumer refs, drop eligibility evidence binding",
+                  "committed blob hashes, machine digests, positive/negative oracle results"
+                ]
               },
               "failureBehavior": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "canonicalization drift fail-closed",
+                  "missing or mismatched input binding fail-closed",
+                  "contract drift or unknown field fail-closed",
+                  "workspace identity mismatch fail-closed",
+                  "row order/digest/shape mismatch fail-closed",
+                  "compressed/logical digest confusion fail-closed",
+                  "missing chunk/sidecar/zero-row ambiguity fail-closed",
+                  "sequence gap/fork/cross-incarnation fail-closed",
+                  "owner-selection absent for production fail-closed",
+                  "unknown result/exit or idempotency mismatch fail-closed",
+                  "proxy-as-measured or missing required cell fail-closed",
+                  "unregistered object or inventory mismatch fail-closed",
+                  "unplanned publication action fail-closed",
+                  "unknown/unclassified writer fail-closed",
+                  "automatic drop or missing consumer inventory fail-closed",
+                  "nonreproducing transcript fail-closed"
+                ]
               },
               "mediaType": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "application/vnd.kasirsendiri.canonical-json",
+                  "application/vnd.kasirsendiri.canonical-jsonl",
+                  "application/octet-stream"
+                ]
               },
               "ordering": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "explicit in artifact contract; absent ordering requirement means single-object artifact"
+                ]
               },
               "producer": {
                 "minLength": 1,
@@ -1637,7 +1961,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
               },
               "unknownFieldPolicy": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "fail-closed"
+                ]
               }
             },
             "type": "object"
@@ -1691,8 +2018,8 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "minLength": 1,
                 "type": "string"
               },
-              "maxItems": 7,
-              "minItems": 7,
+              "maxItems": 9,
+              "minItems": 9,
               "ordered": true,
               "type": "array",
               "uniqueItems": true
@@ -1707,7 +2034,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
             },
             "familyId": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "em7plus-proposal-formats"
+              ]
             },
             "noEnrollmentClaim": {
               "type": "boolean"
@@ -1760,253 +2090,156 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                     },
                     "rows": {
                       "items": {
-                        "anyOf": [
-                          {
-                            "additionalProperties": "fail-closed",
-                            "keysExactly": [
-                              "artifactRole",
-                              "artifactSchema",
-                              "custodyFamily",
-                              "familyId",
-                              "matrixRoleText",
-                              "normalizationState",
-                              "registrySection",
-                              "roleAnnotations",
-                              "rowId"
-                            ],
-                            "properties": {
-                              "artifactRole": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "artifactSchema": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "custodyFamily": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "familyId": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "matrixRoleText": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "normalizationState": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "registrySection": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "roleAnnotations": {
-                                "items": {
-                                  "anyOf": [
-                                    {
-                                      "type": "null"
-                                    }
-                                  ],
-                                  "type": "anyOf"
-                                },
-                                "maxItems": 0,
-                                "minItems": 0,
-                                "ordered": true,
-                                "type": "array",
-                                "uniqueItems": true
-                              },
-                              "rowId": {
-                                "minLength": 1,
-                                "type": "string"
-                              }
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "additionalProperties": "fail-closed",
-                            "keysExactly": [
-                              "artifactRole",
-                              "artifactSchema",
-                              "custodyFamily",
-                              "familyId",
-                              "matrixRoleText",
-                              "normalizationState",
-                              "registrySection",
-                              "roleAnnotations",
-                              "rowId"
-                            ],
-                            "properties": {
-                              "artifactRole": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "artifactSchema": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "custodyFamily": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "familyId": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "matrixRoleText": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "normalizationState": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "registrySection": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "roleAnnotations": {
-                                "items": {
-                                  "minLength": 1,
-                                  "type": "string"
-                                },
-                                "maxItems": 2,
-                                "minItems": 2,
-                                "ordered": true,
-                                "type": "array",
-                                "uniqueItems": true
-                              },
-                              "rowId": {
-                                "minLength": 1,
-                                "type": "string"
-                              }
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "additionalProperties": "fail-closed",
-                            "keysExactly": [
-                              "artifactRole",
-                              "artifactSchema",
-                              "custodyFamily",
-                              "familyId",
-                              "matrixRoleText",
-                              "normalizationState",
-                              "registrySection",
-                              "roleAnnotations",
-                              "rowId"
-                            ],
-                            "properties": {
-                              "artifactRole": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "artifactSchema": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "custodyFamily": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "familyId": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "matrixRoleText": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "normalizationState": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "registrySection": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "roleAnnotations": {
-                                "items": {
-                                  "minLength": 1,
-                                  "type": "string"
-                                },
-                                "maxItems": 1,
-                                "minItems": 1,
-                                "ordered": true,
-                                "type": "array",
-                                "uniqueItems": true
-                              },
-                              "rowId": {
-                                "minLength": 1,
-                                "type": "string"
-                              }
-                            },
-                            "type": "object"
-                          },
-                          {
-                            "additionalProperties": "fail-closed",
-                            "keysExactly": [
-                              "artifactRole",
-                              "artifactSchema",
-                              "custodyFamily",
-                              "familyId",
-                              "matrixRoleText",
-                              "normalizationState",
-                              "registrySection",
-                              "roleAnnotations",
-                              "rowId"
-                            ],
-                            "properties": {
-                              "artifactRole": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "artifactSchema": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "custodyFamily": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "familyId": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "matrixRoleText": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "normalizationState": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "registrySection": {
-                                "minLength": 1,
-                                "type": "string"
-                              },
-                              "roleAnnotations": {
-                                "items": {
-                                  "minLength": 1,
-                                  "type": "string"
-                                },
-                                "maxItems": 3,
-                                "minItems": 3,
-                                "ordered": true,
-                                "type": "array",
-                                "uniqueItems": true
-                              },
-                              "rowId": {
-                                "minLength": 1,
-                                "type": "string"
-                              }
-                            },
-                            "type": "object"
-                          }
+                        "additionalProperties": "fail-closed",
+                        "keysExactly": [
+                          "artifactRole",
+                          "artifactSchema",
+                          "artifactVersion",
+                          "canonicalization",
+                          "custodyFamily",
+                          "familyId",
+                          "matrixRoleText",
+                          "mediaType",
+                          "normalizationState",
+                          "registrySection",
+                          "roleAnnotations",
+                          "rowId"
                         ],
-                        "type": "anyOf"
+                        "properties": {
+                          "artifactRole": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "canonicalization-suite",
+                              "input-inventory",
+                              "execution-contract",
+                              "workspace-descriptor",
+                              "archive-row",
+                              "archive-chunk",
+                              "archive-manifest",
+                              "chain-evidence-manifest",
+                              "evidence-cadence",
+                              "orchestrator-result",
+                              "scale-measurement",
+                              "schema-inventory",
+                              "publication-plan",
+                              "runtime-writer-inventory",
+                              "migration-state-cleanup-evidence",
+                              "validation-transcript"
+                            ]
+                          },
+                          "artifactSchema": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "em7plus-canonicalization-suite.v1",
+                              "em7plus-input-inventory.v1",
+                              "em7plus-execution-contract.v1",
+                              "em7plus-stage-workspace-descriptor.v1",
+                              "em7plus-stage-archive-row.v1",
+                              "em7plus-stage-archive-chunk.v1",
+                              "em7plus-stage-archive-manifest.v1",
+                              "em7plus-chain-evidence-manifest.v1",
+                              "em7plus-evidence-cadence.v1",
+                              "em7plus-orchestrator-result.v1",
+                              "em7plus-scale-measurement.v1",
+                              "em7plus-schema-inventory.v1",
+                              "em7plus-publication-plan.v1",
+                              "em7plus-runtime-writer-inventory.v1",
+                              "em7plus-migration-state-cleanup-evidence.v1",
+                              "em7plus-validation-transcript.v1"
+                            ]
+                          },
+                          "artifactVersion": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "r1"
+                            ]
+                          },
+                          "canonicalization": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "em7plus-canonical-json-r1"
+                            ]
+                          },
+                          "custodyFamily": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "em6-em10"
+                            ]
+                          },
+                          "familyId": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "em7plus-proposal-formats"
+                            ]
+                          },
+                          "matrixRoleText": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "canonicalization-suite",
+                              "input-inventory",
+                              "execution-contract",
+                              "workspace-descriptor",
+                              "archive-row",
+                              "archive-chunk",
+                              "archive-manifest",
+                              "chain-evidence-manifest",
+                              "evidence-cadence",
+                              "orchestrator-result",
+                              "scale-measurement",
+                              "schema-inventory",
+                              "publication-plan",
+                              "runtime-writer-inventory",
+                              "migration-state-cleanup-evidence",
+                              "validation-transcript"
+                            ]
+                          },
+                          "mediaType": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "application/vnd.kasirsendiri.canonical-json",
+                              "application/vnd.kasirsendiri.canonical-jsonl",
+                              "application/octet-stream"
+                            ]
+                          },
+                          "normalizationState": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "deferred-out-of-scope"
+                            ]
+                          },
+                          "registrySection": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "2.8-proposed-em7plus-r1"
+                            ]
+                          },
+                          "roleAnnotations": {
+                            "items": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "maxItems": 12,
+                            "minItems": 0,
+                            "ordered": true,
+                            "type": "array",
+                            "uniqueItems": true
+                          },
+                          "rowId": {
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
                       },
                       "maxItems": 16,
                       "minItems": 16,
@@ -2075,11 +2308,32 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                         "properties": {
                           "artifactSchema": {
                             "minLength": 1,
-                            "type": "string"
+                            "type": "string",
+                            "enum": [
+                              "em7plus-canonicalization-suite.v1",
+                              "em7plus-input-inventory.v1",
+                              "em7plus-execution-contract.v1",
+                              "em7plus-stage-workspace-descriptor.v1",
+                              "em7plus-stage-archive-row.v1",
+                              "em7plus-stage-archive-chunk.v1",
+                              "em7plus-stage-archive-manifest.v1",
+                              "em7plus-chain-evidence-manifest.v1",
+                              "em7plus-evidence-cadence.v1",
+                              "em7plus-orchestrator-result.v1",
+                              "em7plus-scale-measurement.v1",
+                              "em7plus-schema-inventory.v1",
+                              "em7plus-publication-plan.v1",
+                              "em7plus-runtime-writer-inventory.v1",
+                              "em7plus-migration-state-cleanup-evidence.v1",
+                              "em7plus-validation-transcript.v1"
+                            ]
                           },
                           "custodyFamily": {
                             "minLength": 1,
-                            "type": "string"
+                            "type": "string",
+                            "enum": [
+                              "em6-em10"
+                            ]
                           }
                         },
                         "type": "object"
@@ -2104,6 +2358,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "dependencyDocumentOperation": {
                   "additionalProperties": "fail-closed",
                   "keysExactly": [
+                    "dependencyBoundaryRule",
                     "digestRule",
                     "operation",
                     "pathsSorted"
@@ -2122,11 +2377,15 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                         "minLength": 1,
                         "type": "string"
                       },
-                      "maxItems": 7,
-                      "minItems": 7,
+                      "maxItems": 9,
+                      "minItems": 9,
                       "ordered": true,
                       "type": "array",
                       "uniqueItems": true
+                    },
+                    "dependencyBoundaryRule": {
+                      "minLength": 1,
+                      "type": "string"
                     }
                   },
                   "type": "object"
@@ -2134,9 +2393,91 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "mediaTypeAmendment": {
                   "additionalProperties": "fail-closed",
                   "keysExactly": [
+                    "assignments",
+                    "controlledMediaTypeEnum",
                     "rule"
                   ],
                   "properties": {
+                    "assignments": {
+                      "items": {
+                        "additionalProperties": "fail-closed",
+                        "keysExactly": [
+                          "artifactSchema",
+                          "artifactVersion",
+                          "canonicalization",
+                          "mediaType",
+                          "rowId"
+                        ],
+                        "properties": {
+                          "artifactSchema": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "em7plus-canonicalization-suite.v1",
+                              "em7plus-input-inventory.v1",
+                              "em7plus-execution-contract.v1",
+                              "em7plus-stage-workspace-descriptor.v1",
+                              "em7plus-stage-archive-row.v1",
+                              "em7plus-stage-archive-chunk.v1",
+                              "em7plus-stage-archive-manifest.v1",
+                              "em7plus-chain-evidence-manifest.v1",
+                              "em7plus-evidence-cadence.v1",
+                              "em7plus-orchestrator-result.v1",
+                              "em7plus-scale-measurement.v1",
+                              "em7plus-schema-inventory.v1",
+                              "em7plus-publication-plan.v1",
+                              "em7plus-runtime-writer-inventory.v1",
+                              "em7plus-migration-state-cleanup-evidence.v1",
+                              "em7plus-validation-transcript.v1"
+                            ]
+                          },
+                          "artifactVersion": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "r1"
+                            ]
+                          },
+                          "canonicalization": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "em7plus-canonical-json-r1"
+                            ]
+                          },
+                          "mediaType": {
+                            "minLength": 1,
+                            "type": "string",
+                            "enum": [
+                              "application/vnd.kasirsendiri.canonical-json",
+                              "application/vnd.kasirsendiri.canonical-jsonl",
+                              "application/octet-stream"
+                            ]
+                          },
+                          "rowId": {
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "maxItems": 16,
+                      "minItems": 16,
+                      "ordered": true,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "controlledMediaTypeEnum": {
+                      "items": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "ordered": true,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
                     "rule": {
                       "minLength": 1,
                       "type": "string"
@@ -2150,7 +2491,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 },
                 "revisionEffect": {
                   "minLength": 1,
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "next registry revision increment; no in-place silent mutation"
+                  ]
                 },
                 "selfEmbeddedDigestException": {
                   "additionalProperties": "fail-closed",
@@ -2203,7 +2547,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 },
                 "status": {
                   "minLength": 1,
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "PENDING-COMMITTED-EVALUATION-NOT-EVIDENCE"
+                  ]
                 }
               },
               "type": "object"
@@ -2292,7 +2639,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "digestAlgorithm": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-amendment-payload-digest-v2"
+            ]
           },
           "digestDomainSeparator": {
             "minLength": 1,
@@ -2304,7 +2654,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "digestOutput": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "lowercase-hex-sha256-64-chars"
+            ]
           },
           "digestPreimage": {
             "minLength": 1,
@@ -2312,7 +2665,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "duplicateKeys": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "reject-first-error"
+            ]
           },
           "literals": {
             "minLength": 1,
@@ -2320,7 +2676,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "mediaType": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "application/vnd.kasirsendiri.canonical-json"
+            ]
           },
           "newline": {
             "minLength": 1,
@@ -2328,7 +2687,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "numberDomain": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "integer-only-json-safe-range"
+            ]
           },
           "numbers": {
             "minLength": 1,
@@ -2340,11 +2702,17 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "profile": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-canonical-json-r1"
+            ]
           },
           "rootDigestExclusion": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "machinePayloadDigestSha256-root-only"
+            ]
           },
           "specificationArtifactRef": {
             "minLength": 1,
@@ -2352,7 +2720,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "stringEncoding": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "utf8-literal-nonascii-minimal-control-escapes"
+            ]
           },
           "strings": {
             "minLength": 1,
@@ -2360,7 +2731,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "trailingBytes": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "none"
+            ]
           },
           "whitespace": {
             "minLength": 1,
@@ -2384,11 +2758,17 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "properties": {
           "adapterSchema": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7p-sup-closure-adapter.v4"
+            ]
           },
           "artifactClass": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "design-authoritative-amendment-document"
+            ]
           },
           "artifactPurpose": {
             "minLength": 1,
@@ -2434,14 +2814,20 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
               },
               "schemaVersion": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "xg-decision-binding-v1"
+                ]
               }
             },
             "type": "object"
           },
           "environment": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "fixture"
+            ]
           },
           "environmentSemantics": {
             "minLength": 1,
@@ -2479,7 +2865,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "digestAlgorithm": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-amendment-payload-digest-v2"
+            ]
           },
           "targetPath": {
             "minLength": 1,
@@ -3143,6 +3532,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
               "additionalProperties": "fail-closed",
               "keysExactly": [
                 "exactFieldRefs",
+                "missingExternalArtifacts",
                 "oracleRefs",
                 "requirement"
               ],
@@ -3152,8 +3542,8 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                     "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 3,
-                  "minItems": 3,
+                  "maxItems": 12,
+                  "minItems": 1,
                   "ordered": true,
                   "type": "array",
                   "uniqueItems": true
@@ -3163,8 +3553,8 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                     "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 2,
-                  "minItems": 2,
+                  "maxItems": 12,
+                  "minItems": 1,
                   "ordered": true,
                   "type": "array",
                   "uniqueItems": true
@@ -3172,21 +3562,58 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 "requirement": {
                   "minLength": 1,
                   "type": "string"
+                },
+                "missingExternalArtifacts": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "artifactRef",
+                      "reason"
+                    ],
+                    "properties": {
+                      "artifactRef": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "reason": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 12,
+                  "minItems": 0,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "type": "object"
             },
             "evidenceBoundary": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "design-candidate-only"
+              ]
             },
             "holeId": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "E7R1-06",
+                "E7R1-09",
+                "E7R1-23-design-matrix-portion"
+              ]
             },
             "status": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "DESIGN-SCHEMA-PORTION",
+                "OWNER-BOUND"
+              ]
             }
           },
           "type": "object"
@@ -3214,7 +3641,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
         "properties": {
           "artifactVersion": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "r1-r4-remediation-2026-12"
+            ]
           },
           "canonicalizationDialectRegistration": {
             "minLength": 1,
@@ -3222,15 +3652,24 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "contentIdentityRule": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId"
+            ]
           },
           "enrollmentModel": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "dependency-documents-plus-disjoint-deferred-artifact-rows"
+            ]
           },
           "mediaTypeDisposition": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope"
+            ]
           },
           "registryAmendmentRef": {
             "minLength": 1,
@@ -3253,7 +3692,10 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           },
           "revisionEffect": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "amend-document-in-place within lane; no registry row effect until explicit registry amendment ratified; supersedes r1-templatefix-2026-12 machine template; supersededBy absent"
+            ]
           },
           "selfEmbeddedDigestException": {
             "minLength": 1,
@@ -3288,7 +3730,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     ],
     "rootNullability": "no root field nullable; null allowed only where recursive shape says type null",
     "schemaLanguage": "em7p-recursive-closed-shape.v1",
-    "schemaVersion": "em7p-sup-machine-schema.v3",
+    "schemaVersion": "em7p-sup-machine-schema.v4",
     "unknownFields": "fail-closed"
   },
   "negativeExpectations": [
@@ -3311,7 +3753,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
       "validatorOutcome": "invalid-exact-singleton"
     },
     {
-      "expectedFailure": "enum-violation",
+      "expectedFailure": "schema-enum-violation:$.artifactRows[*].normalizationState",
       "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-ENUM",
       "mutation": "mutation executable exact: NEG-ENUM applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
@@ -3429,15 +3871,22 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.archiveDigestEquations",
+          "contract.trustChainObjectContract",
+          "contract.formatMatrix[*].digestBinding"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "registry-ratified-format-enrollment",
+            "reason": "archive/digest equations are not registry-ratified"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-EMPTY-DIGEST",
+          "internal-negative:NEG-COMPRESSED-LOGICAL-CONFUSION",
+          "golden-vector:GV-03-zero-row-archive"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept archive digest equations only when empty input, compressed-vs-logical, and zero-row archive oracles fail/pass exactly"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-06",
@@ -3446,15 +3895,21 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.boundaryInvariantMatrix[*].equation",
+          "contract.boundaryInvariantMatrix[*].failureCode",
+          "contract.boundaryInvariantMatrix[*].grain"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "runtime-invariant-evaluation-evidence",
+            "reason": "invariant algebra lacks runtime evaluated evidence"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-REFERENCE-ECONOMIC",
+          "golden-vector:GV-02-invariant"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept invariant algebra only when exact equations bind economicEffect=0 and ledgerAuthority=false"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-09",
@@ -3463,15 +3918,27 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.registryEnrollment",
+          "contract.artifactRows",
+          "contract.formatMatrix[*].mediaType",
+          "contract.formatMatrix[*].artifactVersion",
+          "contract.formatMatrix[*].canonicalization"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "ratified-registry-amendment",
+            "reason": "registry amendment remains lane-attested and unratified"
+          },
+          {
+            "artifactRef": "owner-family-upgrade-decision",
+            "reason": "normalization/family upgrade is owner-bound"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-ENROLLED-CLAIM",
+          "golden-vector:GV-01-artifact-row"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept registry design matrix only when enrollment remains unclaimed and each format row has controlled media type/version/canonicalization"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-23-design-matrix-portion",
@@ -3484,7 +3951,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     "E7R1-23-design-matrix-portion-OWNER-BOUND"
   ],
   "registryIntegration": {
-    "artifactVersion": "r1-r3-remediation-2026-12",
+    "artifactVersion": "r1-r4-remediation-2026-12",
     "canonicalizationDialectRegistration": "unregistered-at-registry-r14; amendment draft proposes exact family-scoped dialect override and does not claim registration",
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
     "enrollmentModel": "dependency-documents-plus-disjoint-deferred-artifact-rows",
@@ -3503,7 +3970,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     "selfEmbeddedDigestException": "explicit template exception: self-exclusion is root-only machinePayloadDigestSha256 for logical payload validation; it does not satisfy or replace registry external content identity"
   },
   "rowId": "EM7P-SUP-03",
-  "schemaVersion": "em7p-sup03-artifact-format-registry.v3",
+  "schemaVersion": "em7p-sup03-artifact-format-registry.v4",
   "xgRowsNotDecided": "XG-01..XG-28"
 }
 ```

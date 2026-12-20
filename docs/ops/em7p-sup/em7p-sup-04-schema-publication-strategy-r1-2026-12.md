@@ -28,7 +28,7 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     "digestPreimage": "SHA256(UTF8(domain-label) || 0x00 || canonical root bytes with root-only machinePayloadDigestSha256 exclusion)",
     "duplicateKeys": "reject-first-error",
     "literals": "true, false, null lowercase exact; null is meaningful only where recursive shape type is null",
-    "mediaType": "application/vnd.em7plus.canonical-json-v1",
+    "mediaType": "application/vnd.kasirsendiri.canonical-json",
     "newline": "no LF or CR bytes are produced inside canonical JSON payload; digest pre-image has no trailing LF",
     "numberDomain": "integer-only-json-safe-range",
     "numbers": "JSON integers only in range [-(2^53)+1,(2^53)-1], no leading zero, negative zero forbidden; non-integer/measured decimals must be decimal strings; NaN/Infinity invalid",
@@ -42,7 +42,7 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     "whitespace": "no insignificant whitespace: exactly one canonical byte form using separators comma/colon with no spaces"
   },
   "closureAdapter": {
-    "adapterSchema": "em7p-sup-closure-adapter.v3",
+    "adapterSchema": "em7p-sup-closure-adapter.v4",
     "artifactClass": "design-authoritative-amendment-document",
     "artifactPurpose": "design-contract-validation-evidence",
     "artifactRefScheme": "git-path artifactRef exact amendmentArtifactPath",
@@ -1100,7 +1100,7 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "709509b6b68619e1915bd7b2cba08d537bee7aaa05831fc2cdc3c427f344e4ad",
+  "machinePayloadDigestSha256": "7aed35f89ced2ed119b7a176310c66c379a3c6ae1476b8aa0ff64bdaaaaf8ad2",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -1220,7 +1220,14 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
                   },
                   "stage": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "EM7",
+                      "EM8",
+                      "EM10",
+                      "EM6",
+                      "EM9"
+                    ]
                   }
                 },
                 "type": "object"
@@ -1293,7 +1300,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           "properties": {
             "artifactSchema": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "em7plus-publication-plan.v1"
+              ]
             },
             "atomicityRule": {
               "minLength": 1,
@@ -1341,7 +1351,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           "properties": {
             "artifactSchema": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "em7plus-runtime-writer-inventory.v1"
+              ]
             },
             "classificationRule": {
               "minLength": 1,
@@ -1396,7 +1409,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           "properties": {
             "artifactSchema": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "em7plus-schema-inventory.v1"
+              ]
             },
             "buildPhaseEnum": {
               "items": {
@@ -1438,7 +1454,13 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
             "objectKindEnum": {
               "items": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "table",
+                  "index",
+                  "trigger",
+                  "view"
+                ]
               },
               "maxItems": 4,
               "minItems": 4,
@@ -1497,7 +1519,11 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
               },
               "stage": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "EM6",
+                  "EM8"
+                ]
               },
               "targetTable": {
                 "minLength": 1,
@@ -1523,7 +1549,15 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
             ],
             "properties": {
               "from": {
-                "type": "integer"
+                "type": "integer",
+                "enum": [
+                  25,
+                  901,
+                  902,
+                  903,
+                  904,
+                  905
+                ]
               },
               "marker": {
                 "minLength": 1,
@@ -1531,10 +1565,26 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
               },
               "stage": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "EM6",
+                  "EM7",
+                  "EM8",
+                  "EM9-DDL",
+                  "EM9-ACTIVATE",
+                  "EM10-DDL",
+                  "EM10-RETIRE"
+                ]
               },
               "to": {
-                "type": "integer"
+                "type": "integer",
+                "enum": [
+                  901,
+                  902,
+                  903,
+                  904,
+                  905
+                ]
               }
             },
             "type": "object"
@@ -1627,7 +1677,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "digestAlgorithm": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-amendment-payload-digest-v2"
+            ]
           },
           "digestDomainSeparator": {
             "minLength": 1,
@@ -1639,7 +1692,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "digestOutput": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "lowercase-hex-sha256-64-chars"
+            ]
           },
           "digestPreimage": {
             "minLength": 1,
@@ -1647,7 +1703,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "duplicateKeys": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "reject-first-error"
+            ]
           },
           "literals": {
             "minLength": 1,
@@ -1655,7 +1714,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "mediaType": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "application/vnd.kasirsendiri.canonical-json"
+            ]
           },
           "newline": {
             "minLength": 1,
@@ -1663,7 +1725,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "numberDomain": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "integer-only-json-safe-range"
+            ]
           },
           "numbers": {
             "minLength": 1,
@@ -1675,11 +1740,17 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "profile": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-canonical-json-r1"
+            ]
           },
           "rootDigestExclusion": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "machinePayloadDigestSha256-root-only"
+            ]
           },
           "specificationArtifactRef": {
             "minLength": 1,
@@ -1687,7 +1758,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "stringEncoding": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "utf8-literal-nonascii-minimal-control-escapes"
+            ]
           },
           "strings": {
             "minLength": 1,
@@ -1695,7 +1769,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "trailingBytes": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "none"
+            ]
           },
           "whitespace": {
             "minLength": 1,
@@ -1719,11 +1796,17 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
         "properties": {
           "adapterSchema": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7p-sup-closure-adapter.v4"
+            ]
           },
           "artifactClass": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "design-authoritative-amendment-document"
+            ]
           },
           "artifactPurpose": {
             "minLength": 1,
@@ -1769,14 +1852,20 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
               },
               "schemaVersion": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "xg-decision-binding-v1"
+                ]
               }
             },
             "type": "object"
           },
           "environment": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "fixture"
+            ]
           },
           "environmentSemantics": {
             "minLength": 1,
@@ -1814,7 +1903,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "digestAlgorithm": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-amendment-payload-digest-v2"
+            ]
           },
           "targetPath": {
             "minLength": 1,
@@ -2300,6 +2392,7 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
               "additionalProperties": "fail-closed",
               "keysExactly": [
                 "exactFieldRefs",
+                "missingExternalArtifacts",
                 "oracleRefs",
                 "requirement"
               ],
@@ -2309,8 +2402,8 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
                     "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 3,
-                  "minItems": 3,
+                  "maxItems": 12,
+                  "minItems": 1,
                   "ordered": true,
                   "type": "array",
                   "uniqueItems": true
@@ -2320,8 +2413,8 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
                     "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 2,
-                  "minItems": 2,
+                  "maxItems": 12,
+                  "minItems": 1,
                   "ordered": true,
                   "type": "array",
                   "uniqueItems": true
@@ -2329,21 +2422,60 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
                 "requirement": {
                   "minLength": 1,
                   "type": "string"
+                },
+                "missingExternalArtifacts": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "artifactRef",
+                      "reason"
+                    ],
+                    "properties": {
+                      "artifactRef": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "reason": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 12,
+                  "minItems": 0,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "type": "object"
             },
             "evidenceBoundary": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "design-candidate-only"
+              ]
             },
             "holeId": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "E7R1-04",
+                "E7R1-05",
+                "E7R1-12",
+                "E7R1-13",
+                "E7R1-17"
+              ]
             },
             "status": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "DESIGN-SCHEMA-PORTION",
+                "DIRECTION-CLOSED-MECHANICS-PARTIAL"
+              ]
             }
           },
           "type": "object"
@@ -2371,7 +2503,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
         "properties": {
           "artifactVersion": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "r1-r4-remediation-2026-12"
+            ]
           },
           "canonicalizationDialectRegistration": {
             "minLength": 1,
@@ -2379,15 +2514,24 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "contentIdentityRule": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId"
+            ]
           },
           "enrollmentModel": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "dependency-documents-plus-disjoint-deferred-artifact-rows"
+            ]
           },
           "mediaTypeDisposition": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope"
+            ]
           },
           "registryAmendmentRef": {
             "minLength": 1,
@@ -2410,7 +2554,10 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
           },
           "revisionEffect": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "amend-document-in-place within lane; no registry row effect until explicit registry amendment ratified; supersedes r1-templatefix-2026-12 machine template; supersededBy absent"
+            ]
           },
           "selfEmbeddedDigestException": {
             "minLength": 1,
@@ -2445,7 +2592,7 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     ],
     "rootNullability": "no root field nullable; null allowed only where recursive shape says type null",
     "schemaLanguage": "em7p-recursive-closed-shape.v1",
-    "schemaVersion": "em7p-sup-machine-schema.v3",
+    "schemaVersion": "em7p-sup-machine-schema.v4",
     "unknownFields": "fail-closed"
   },
   "negativeExpectations": [
@@ -2468,7 +2615,7 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
       "validatorOutcome": "invalid-exact-singleton"
     },
     {
-      "expectedFailure": "enum-violation",
+      "expectedFailure": "schema-enum-violation:$.schemaInventoryArtifact.objectKindEnum[*]",
       "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-ENUM",
       "mutation": "mutation executable exact: NEG-ENUM applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
@@ -2583,15 +2730,21 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.schemaInventoryArtifact.objectKindEnum",
+          "contract.schemaInventoryArtifact.completenessRule",
+          "contract.migrationControlledObjectInventory[*].shadowName"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "complete-runtime-sqlite-schema-inventory",
+            "reason": "complete sqlite_schema inventory is runtime-measurement-bound"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-UNREGISTERED-OBJECT",
+          "golden-vector:GV-03-shadow-name"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept schema inventory design only when object kind enum, completeness fail closure, and shadow naming validate"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-04",
@@ -2600,15 +2753,20 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.publicationPlan.publicationTransactionBudgetRule",
+          "contract.crashWindowMatrix"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "deployment-crash-window-runtime-evidence",
+            "reason": "crash-window behavior requires runtime/deployment evidence"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-INDEX-IN-PUBLICATION",
+          "golden-vector:GV-02-crash-window"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept publication plan only when linear index builds remain forbidden in publication and crash matrix validates"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-05",
@@ -2617,15 +2775,20 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.schemaVersionMap[*].stage",
+          "contract.schemaVersionMap[*].to"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "runtime-schema-version-evidence",
+            "reason": "schema version map lacks runtime measured evidence"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-ENUM",
+          "golden-vector:GV-01-schema-version"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept schema version map only when stage references and version evidence schema validate"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-12",
@@ -2634,15 +2797,18 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.exactStockDecision.exactConsumerRule"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "independent-exact-consumer-review",
+            "reason": "exact-stock direction requires independent review"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-REAL-AS-EXACT"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept exact stock direction only when real compatibility is never exact authority"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-13",
@@ -2651,15 +2817,18 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.runtimeWriterInventory.classificationRule"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "runtime-writer-inventory-evidence",
+            "reason": "writer inventory requires runtime evidence"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-WRITER-UNKNOWN"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept writer inventory design only when unknown writers fail closed"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-17",
@@ -2674,7 +2843,7 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     "E7R1-17-DESIGN-SCHEMA-PORTION"
   ],
   "registryIntegration": {
-    "artifactVersion": "r1-r3-remediation-2026-12",
+    "artifactVersion": "r1-r4-remediation-2026-12",
     "canonicalizationDialectRegistration": "unregistered-at-registry-r14; amendment draft proposes exact family-scoped dialect override and does not claim registration",
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
     "enrollmentModel": "dependency-documents-plus-disjoint-deferred-artifact-rows",
@@ -2693,7 +2862,7 @@ Replaced source tables tidak menjadi active objects besar di derived target; dat
     "selfEmbeddedDigestException": "explicit template exception: self-exclusion is root-only machinePayloadDigestSha256 for logical payload validation; it does not satisfy or replace registry external content identity"
   },
   "rowId": "EM7P-SUP-04",
-  "schemaVersion": "em7p-sup04-schema-publication-strategy.v3",
+  "schemaVersion": "em7p-sup04-schema-publication-strategy.v4",
   "xgRowsNotDecided": "XG-01..XG-28"
 }
 ```

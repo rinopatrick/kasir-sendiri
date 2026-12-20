@@ -26,7 +26,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
     "digestPreimage": "SHA256(UTF8(domain-label) || 0x00 || canonical root bytes with root-only machinePayloadDigestSha256 exclusion)",
     "duplicateKeys": "reject-first-error",
     "literals": "true, false, null lowercase exact; null is meaningful only where recursive shape type is null",
-    "mediaType": "application/vnd.em7plus.canonical-json-v1",
+    "mediaType": "application/vnd.kasirsendiri.canonical-json",
     "newline": "no LF or CR bytes are produced inside canonical JSON payload; digest pre-image has no trailing LF",
     "numberDomain": "integer-only-json-safe-range",
     "numbers": "JSON integers only in range [-(2^53)+1,(2^53)-1], no leading zero, negative zero forbidden; non-integer/measured decimals must be decimal strings; NaN/Infinity invalid",
@@ -40,7 +40,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
     "whitespace": "no insignificant whitespace: exactly one canonical byte form using separators comma/colon with no spaces"
   },
   "closureAdapter": {
-    "adapterSchema": "em7p-sup-closure-adapter.v3",
+    "adapterSchema": "em7p-sup-closure-adapter.v4",
     "artifactClass": "design-authoritative-amendment-document",
     "artifactPurpose": "design-contract-validation-evidence",
     "artifactRefScheme": "git-path artifactRef exact amendmentArtifactPath",
@@ -292,7 +292,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "594176be54f184baa4fad54fdae6dadcdc62da9ef5eb8dbdeb4b9ae2bdbd2118",
+  "machinePayloadDigestSha256": "1c4c0032292ea2daf412aa768dda2fa60a5b27bbabc2717c5eb15d12fc33f74d",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -423,7 +423,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
             },
             "initialState": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "INPUT-BOUND"
+              ]
             },
             "stateEnumVersion": {
               "minLength": 1,
@@ -436,7 +439,19 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
             "states": {
               "items": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "INPUT-BOUND",
+                  "DERIVED-TARGET-INIT",
+                  "SHADOW-BUILDING",
+                  "SHADOW-COMPLETE",
+                  "PRESEAL-VALIDATED",
+                  "SEALED-CANDIDATE",
+                  "ACTIVATED-BY-OWNER-CUTOVER",
+                  "FAILED-CLOSED",
+                  "QUARANTINED",
+                  "DISCARDED"
+                ]
               },
               "maxItems": 10,
               "minItems": 10,
@@ -447,7 +462,11 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
             "terminalStates": {
               "items": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "ACTIVATED-BY-OWNER-CUTOVER",
+                  "DISCARDED"
+                ]
               },
               "maxItems": 2,
               "minItems": 2,
@@ -475,15 +494,48 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
                   },
                   "from": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "INPUT-BOUND",
+                      "DERIVED-TARGET-INIT",
+                      "SHADOW-BUILDING",
+                      "SHADOW-COMPLETE",
+                      "PRESEAL-VALIDATED",
+                      "SEALED-CANDIDATE",
+                      "FAILED-CLOSED",
+                      "QUARANTINED"
+                    ]
                   },
                   "guard": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "input-binding-sealed",
+                      "workspace-fence-acquired",
+                      "shadow-copy-complete",
+                      "preseal-validation-pass",
+                      "evidence-manifest-sealed",
+                      "owner-operational-cutover-authorized plus applicationOpenBarrier exact",
+                      "validation-or-execution-failure",
+                      "integrity-or-evidence-doubt",
+                      "operator-controlled-containment",
+                      "operator-approved-discard"
+                    ]
                   },
                   "to": {
                     "minLength": 1,
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                      "DERIVED-TARGET-INIT",
+                      "SHADOW-BUILDING",
+                      "SHADOW-COMPLETE",
+                      "PRESEAL-VALIDATED",
+                      "SEALED-CANDIDATE",
+                      "ACTIVATED-BY-OWNER-CUTOVER",
+                      "FAILED-CLOSED",
+                      "QUARANTINED",
+                      "DISCARDED"
+                    ]
                   }
                 },
                 "type": "object"
@@ -579,7 +631,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "digestAlgorithm": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-amendment-payload-digest-v2"
+            ]
           },
           "digestDomainSeparator": {
             "minLength": 1,
@@ -591,7 +646,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "digestOutput": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "lowercase-hex-sha256-64-chars"
+            ]
           },
           "digestPreimage": {
             "minLength": 1,
@@ -599,7 +657,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "duplicateKeys": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "reject-first-error"
+            ]
           },
           "literals": {
             "minLength": 1,
@@ -607,7 +668,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "mediaType": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "application/vnd.kasirsendiri.canonical-json"
+            ]
           },
           "newline": {
             "minLength": 1,
@@ -615,7 +679,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "numberDomain": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "integer-only-json-safe-range"
+            ]
           },
           "numbers": {
             "minLength": 1,
@@ -627,11 +694,17 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "profile": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-canonical-json-r1"
+            ]
           },
           "rootDigestExclusion": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "machinePayloadDigestSha256-root-only"
+            ]
           },
           "specificationArtifactRef": {
             "minLength": 1,
@@ -639,7 +712,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "stringEncoding": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "utf8-literal-nonascii-minimal-control-escapes"
+            ]
           },
           "strings": {
             "minLength": 1,
@@ -647,7 +723,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "trailingBytes": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "none"
+            ]
           },
           "whitespace": {
             "minLength": 1,
@@ -671,11 +750,17 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
         "properties": {
           "adapterSchema": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7p-sup-closure-adapter.v4"
+            ]
           },
           "artifactClass": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "design-authoritative-amendment-document"
+            ]
           },
           "artifactPurpose": {
             "minLength": 1,
@@ -721,14 +806,20 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
               },
               "schemaVersion": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "xg-decision-binding-v1"
+                ]
               }
             },
             "type": "object"
           },
           "environment": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "fixture"
+            ]
           },
           "environmentSemantics": {
             "minLength": 1,
@@ -766,7 +857,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "digestAlgorithm": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-amendment-payload-digest-v2"
+            ]
           },
           "targetPath": {
             "minLength": 1,
@@ -1304,6 +1398,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
               "additionalProperties": "fail-closed",
               "keysExactly": [
                 "exactFieldRefs",
+                "missingExternalArtifacts",
                 "oracleRefs",
                 "requirement"
               ],
@@ -1313,8 +1408,8 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
                     "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 3,
-                  "minItems": 3,
+                  "maxItems": 12,
+                  "minItems": 1,
                   "ordered": true,
                   "type": "array",
                   "uniqueItems": true
@@ -1324,8 +1419,8 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
                     "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 2,
-                  "minItems": 2,
+                  "maxItems": 12,
+                  "minItems": 1,
                   "ordered": true,
                   "type": "array",
                   "uniqueItems": true
@@ -1333,21 +1428,56 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
                 "requirement": {
                   "minLength": 1,
                   "type": "string"
+                },
+                "missingExternalArtifacts": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "artifactRef",
+                      "reason"
+                    ],
+                    "properties": {
+                      "artifactRef": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "reason": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 12,
+                  "minItems": 0,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "type": "object"
             },
             "evidenceBoundary": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "design-candidate-only"
+              ]
             },
             "holeId": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "E7R1-03-architecture-portion",
+                "E7R1-20-architecture-portion"
+              ]
             },
             "status": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "DIRECTION-CLOSED-MECHANICS-PARTIAL"
+              ]
             }
           },
           "type": "object"
@@ -1375,7 +1505,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
         "properties": {
           "artifactVersion": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "r1-r4-remediation-2026-12"
+            ]
           },
           "canonicalizationDialectRegistration": {
             "minLength": 1,
@@ -1383,15 +1516,24 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "contentIdentityRule": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId"
+            ]
           },
           "enrollmentModel": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "dependency-documents-plus-disjoint-deferred-artifact-rows"
+            ]
           },
           "mediaTypeDisposition": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope"
+            ]
           },
           "registryAmendmentRef": {
             "minLength": 1,
@@ -1414,7 +1556,10 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
           },
           "revisionEffect": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "amend-document-in-place within lane; no registry row effect until explicit registry amendment ratified; supersedes r1-templatefix-2026-12 machine template; supersededBy absent"
+            ]
           },
           "selfEmbeddedDigestException": {
             "minLength": 1,
@@ -1449,7 +1594,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
     ],
     "rootNullability": "no root field nullable; null allowed only where recursive shape says type null",
     "schemaLanguage": "em7p-recursive-closed-shape.v1",
-    "schemaVersion": "em7p-sup-machine-schema.v3",
+    "schemaVersion": "em7p-sup-machine-schema.v4",
     "unknownFields": "fail-closed"
   },
   "negativeExpectations": [
@@ -1548,15 +1693,29 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.topology.shadowRowsPlacement",
+          "contract.stateMachine.states",
+          "contract.stateMachine.transitions[*].guard",
+          "contract.activationGuard",
+          "contract.applicationOpenBarrier[*].requiredValue"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "runtime-implementation-evidence",
+            "reason": "shadow topology and open-barrier behavior are design-only until implementation/runtime evidence exists"
+          },
+          {
+            "artifactRef": "owner-operational-cutover-decision",
+            "reason": "activation remains owner-bound"
+          }
         ],
         "oracleRefs": [
           "internal-negative:NEG-SHADOW-IN-SOURCE",
-          "internal-negative:NEG-PARTIAL-OPEN"
+          "internal-negative:NEG-PARTIAL-OPEN",
+          "golden-vector:GV-01-state-transition",
+          "golden-vector:GV-02-open-barrier"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept shadow architecture only if exact topology, state machine, activation guard, and open-barrier fields validate against their hole-specific negative/golden oracles"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-03-architecture-portion",
@@ -1565,15 +1724,21 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.compatibilityCommitments",
+          "contract.topology.derivedTargetRole",
+          "contract.failureRules"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "independent-compatibility-review",
+            "reason": "direct-in-place non-equivalence requires independent review and runtime differential evidence"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-SHADOW-IN-SOURCE",
-          "internal-negative:NEG-PARTIAL-OPEN"
+          "internal-negative:NEG-DIRECT-EQUIVALENCE",
+          "internal-negative:NEG-SHADOW-IN-SOURCE"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept compatibility direction only when direct-in-place non-equivalence and target-only publication fields are machine-valid"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-20-architecture-portion",
@@ -1585,7 +1750,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
     "E7R1-20-architecture-portion-DIRECTION-CLOSED-MECHANICS-PARTIAL"
   ],
   "registryIntegration": {
-    "artifactVersion": "r1-r3-remediation-2026-12",
+    "artifactVersion": "r1-r4-remediation-2026-12",
     "canonicalizationDialectRegistration": "unregistered-at-registry-r14; amendment draft proposes exact family-scoped dialect override and does not claim registration",
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
     "enrollmentModel": "dependency-documents-plus-disjoint-deferred-artifact-rows",
@@ -1604,7 +1769,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
     "selfEmbeddedDigestException": "explicit template exception: self-exclusion is root-only machinePayloadDigestSha256 for logical payload validation; it does not satisfy or replace registry external content identity"
   },
   "rowId": "EM7P-SUP-01",
-  "schemaVersion": "em7p-sup01-shadow-target-architecture.v3",
+  "schemaVersion": "em7p-sup01-shadow-target-architecture.v4",
   "xgRowsNotDecided": "XG-01..XG-28"
 }
 ```

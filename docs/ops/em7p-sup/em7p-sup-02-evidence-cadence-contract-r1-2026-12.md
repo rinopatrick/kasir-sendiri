@@ -28,7 +28,7 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     "digestPreimage": "SHA256(UTF8(domain-label) || 0x00 || canonical root bytes with root-only machinePayloadDigestSha256 exclusion)",
     "duplicateKeys": "reject-first-error",
     "literals": "true, false, null lowercase exact; null is meaningful only where recursive shape type is null",
-    "mediaType": "application/vnd.em7plus.canonical-json-v1",
+    "mediaType": "application/vnd.kasirsendiri.canonical-json",
     "newline": "no LF or CR bytes are produced inside canonical JSON payload; digest pre-image has no trailing LF",
     "numberDomain": "integer-only-json-safe-range",
     "numbers": "JSON integers only in range [-(2^53)+1,(2^53)-1], no leading zero, negative zero forbidden; non-integer/measured decimals must be decimal strings; NaN/Infinity invalid",
@@ -42,7 +42,7 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     "whitespace": "no insignificant whitespace: exactly one canonical byte form using separators comma/colon with no spaces"
   },
   "closureAdapter": {
-    "adapterSchema": "em7p-sup-closure-adapter.v3",
+    "adapterSchema": "em7p-sup-closure-adapter.v4",
     "artifactClass": "design-authoritative-amendment-document",
     "artifactPurpose": "design-contract-validation-evidence",
     "artifactRefScheme": "git-path artifactRef exact amendmentArtifactPath",
@@ -480,7 +480,7 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "aabec99851b92922390332dbc914d448e44527546b35aaa1467d3eaf8ce7abde",
+  "machinePayloadDigestSha256": "963d7cbc307bb49ec43e79b38645455954d426afea34b4dd68abae4a632cb8e7",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -625,7 +625,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           "properties": {
             "artifactSchema": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "em7plus-evidence-cadence.v1"
+              ]
             },
             "cardinality": {
               "minLength": 1,
@@ -648,7 +651,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
             },
             "productionSelectionState": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "undecided"
+              ]
             },
             "requiredRootFields": {
               "items": {
@@ -696,7 +702,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           "properties": {
             "artifactSchema": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "em7plus-scale-measurement.v1"
+              ]
             },
             "classificationEnum": {
               "items": {
@@ -756,7 +765,12 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
             "measurementStatusEnum": {
               "items": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "MEASURED",
+                  "BLOCKED",
+                  "UNSUPPORTED-METHOD-DECLARED"
+                ]
               },
               "maxItems": 3,
               "minItems": 3,
@@ -1013,7 +1027,16 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
             "resultEnum": {
               "items": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "success",
+                  "validation-failed",
+                  "artifact-binding-failed",
+                  "workspace-or-resume-invalid",
+                  "environmental-failure",
+                  "owner-gate-absent",
+                  "internal-error"
+                ]
               },
               "maxItems": 7,
               "minItems": 7,
@@ -1420,7 +1443,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "digestAlgorithm": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-amendment-payload-digest-v2"
+            ]
           },
           "digestDomainSeparator": {
             "minLength": 1,
@@ -1432,7 +1458,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "digestOutput": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "lowercase-hex-sha256-64-chars"
+            ]
           },
           "digestPreimage": {
             "minLength": 1,
@@ -1440,7 +1469,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "duplicateKeys": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "reject-first-error"
+            ]
           },
           "literals": {
             "minLength": 1,
@@ -1448,7 +1480,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "mediaType": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "application/vnd.kasirsendiri.canonical-json"
+            ]
           },
           "newline": {
             "minLength": 1,
@@ -1456,7 +1491,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "numberDomain": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "integer-only-json-safe-range"
+            ]
           },
           "numbers": {
             "minLength": 1,
@@ -1468,11 +1506,17 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "profile": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-canonical-json-r1"
+            ]
           },
           "rootDigestExclusion": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "machinePayloadDigestSha256-root-only"
+            ]
           },
           "specificationArtifactRef": {
             "minLength": 1,
@@ -1480,7 +1524,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "stringEncoding": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "utf8-literal-nonascii-minimal-control-escapes"
+            ]
           },
           "strings": {
             "minLength": 1,
@@ -1488,7 +1535,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "trailingBytes": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "none"
+            ]
           },
           "whitespace": {
             "minLength": 1,
@@ -1512,11 +1562,17 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
         "properties": {
           "adapterSchema": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7p-sup-closure-adapter.v4"
+            ]
           },
           "artifactClass": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "design-authoritative-amendment-document"
+            ]
           },
           "artifactPurpose": {
             "minLength": 1,
@@ -1562,14 +1618,20 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
               },
               "schemaVersion": {
                 "minLength": 1,
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "xg-decision-binding-v1"
+                ]
               }
             },
             "type": "object"
           },
           "environment": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "fixture"
+            ]
           },
           "environmentSemantics": {
             "minLength": 1,
@@ -1607,7 +1669,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "digestAlgorithm": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "em7plus-amendment-payload-digest-v2"
+            ]
           },
           "targetPath": {
             "minLength": 1,
@@ -2298,6 +2363,7 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
               "additionalProperties": "fail-closed",
               "keysExactly": [
                 "exactFieldRefs",
+                "missingExternalArtifacts",
                 "oracleRefs",
                 "requirement"
               ],
@@ -2307,8 +2373,8 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
                     "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 3,
-                  "minItems": 3,
+                  "maxItems": 12,
+                  "minItems": 1,
                   "ordered": true,
                   "type": "array",
                   "uniqueItems": true
@@ -2318,8 +2384,8 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
                     "minLength": 1,
                     "type": "string"
                   },
-                  "maxItems": 2,
-                  "minItems": 2,
+                  "maxItems": 12,
+                  "minItems": 1,
                   "ordered": true,
                   "type": "array",
                   "uniqueItems": true
@@ -2327,21 +2393,60 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
                 "requirement": {
                   "minLength": 1,
                   "type": "string"
+                },
+                "missingExternalArtifacts": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "artifactRef",
+                      "reason"
+                    ],
+                    "properties": {
+                      "artifactRef": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "reason": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 12,
+                  "minItems": 0,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
                 }
               },
               "type": "object"
             },
             "evidenceBoundary": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "design-candidate-only"
+              ]
             },
             "holeId": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "E7R1-10-schema-portion",
+                "E7R1-11",
+                "E7R1-14",
+                "E7R1-15"
+              ]
             },
             "status": {
               "minLength": 1,
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "OWNER-BOUND",
+                "DESIGN-SCHEMA-PORTION",
+                "MEASUREMENT-BOUND"
+              ]
             }
           },
           "type": "object"
@@ -2369,7 +2474,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
         "properties": {
           "artifactVersion": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "r1-r4-remediation-2026-12"
+            ]
           },
           "canonicalizationDialectRegistration": {
             "minLength": 1,
@@ -2377,15 +2485,24 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "contentIdentityRule": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId"
+            ]
           },
           "enrollmentModel": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "dependency-documents-plus-disjoint-deferred-artifact-rows"
+            ]
           },
           "mediaTypeDisposition": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope"
+            ]
           },
           "registryAmendmentRef": {
             "minLength": 1,
@@ -2408,7 +2525,10 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
           },
           "revisionEffect": {
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "amend-document-in-place within lane; no registry row effect until explicit registry amendment ratified; supersedes r1-templatefix-2026-12 machine template; supersededBy absent"
+            ]
           },
           "selfEmbeddedDigestException": {
             "minLength": 1,
@@ -2443,7 +2563,7 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     ],
     "rootNullability": "no root field nullable; null allowed only where recursive shape says type null",
     "schemaLanguage": "em7p-recursive-closed-shape.v1",
-    "schemaVersion": "em7p-sup-machine-schema.v3",
+    "schemaVersion": "em7p-sup-machine-schema.v4",
     "unknownFields": "fail-closed"
   },
   "negativeExpectations": [
@@ -2466,7 +2586,7 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
       "validatorOutcome": "invalid-exact-singleton"
     },
     {
-      "expectedFailure": "enum-violation",
+      "expectedFailure": "schema-enum-violation:$.measurementBinding.measurementStatusEnum[*]",
       "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-ENUM",
       "mutation": "mutation executable exact: NEG-ENUM applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
@@ -2551,7 +2671,7 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
       "validatorOutcome": "invalid-exact-singleton"
     },
     {
-      "expectedFailure": "owner-cadence-selection-overclaim",
+      "expectedFailure": "schema-enum-violation:$.evidenceCadenceSchema.productionSelectionState",
       "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-OWNER-CADENCE-OVERCLAIM",
       "mutation": "mutation executable exact: NEG-OWNER-CADENCE-OVERCLAIM applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
@@ -2587,15 +2707,20 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.evidenceCadenceSchema.productionSelectionState",
+          "contract.cadenceVariants[*].id"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "owner-production-cadence-selection",
+            "reason": "production cadence selection is owner-bound and absent"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-OWNER-CADENCE-OVERCLAIM",
+          "golden-vector:GV-01-measurement-status"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept cadence schema only while production selection remains undecided and variants are machine enumerable"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-10-schema-portion",
@@ -2604,15 +2729,22 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.orchestratorContract.commands[*].name",
+          "contract.orchestratorContract.resultEnum",
+          "contract.orchestratorContract.exitCodeMap",
+          "contract.orchestratorContract.resultRequiredFields"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "runtime-orchestrator-implementation-evidence",
+            "reason": "orchestrator commands/results have no implementation runtime evidence yet"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-ENUM",
+          "golden-vector:GV-02-orchestrator-exit"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept orchestrator design schema only if command names, exact result vocabulary, exit map, and result root fields validate"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-11",
@@ -2621,15 +2753,21 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.scaleMeasurementPlan.reducedOrderMatrix[*].scale",
+          "contract.scaleMeasurementPlan.requiredClassesNeverSkippable",
+          "contract.scaleMeasurementPlan.sampling"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "actual-scale-measurement-artifacts",
+            "reason": "matrix is design ordering only until measured artifacts exist"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-SCALE-REQUIRED-CLASS-MISSING",
+          "golden-vector:GV-03-scale-cell"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept scale matrix only when required classes and reduced-order matrix validate exactly"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-14",
@@ -2638,15 +2776,23 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     {
       "acceptanceTest": {
         "exactFieldRefs": [
-          "contract",
-          "canonicalization",
-          "machineSchema"
+          "contract.measurementBinding.measurementStatusEnum",
+          "contract.measurementBinding.mixingRule",
+          "contract.measurementBinding.proxyMayBePromotedToMeasured",
+          "contract.sqliteMetricsFallback"
+        ],
+        "missingExternalArtifacts": [
+          {
+            "artifactRef": "production-copy-measurement-artifact",
+            "reason": "measurement environment fallback is measurement-bound and no production-copy measurement artifact exists"
+          }
         ],
         "oracleRefs": [
-          "internal-negative:NEG-DIGEST",
-          "internal-negative:NEG-ENUM"
+          "internal-negative:NEG-MIXED-CADENCE",
+          "internal-negative:NEG-PROXY-AS-MEASURED",
+          "golden-vector:GV-01-measurement-status"
         ],
-        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+        "requirement": "accept fallback contract only when measured/blocked/unsupported posture, no-proxy promotion, and no mixing rule validate"
       },
       "evidenceBoundary": "design-candidate-only",
       "holeId": "E7R1-15",
@@ -2660,7 +2806,7 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     "E7R1-15-MEASUREMENT-BOUND"
   ],
   "registryIntegration": {
-    "artifactVersion": "r1-r3-remediation-2026-12",
+    "artifactVersion": "r1-r4-remediation-2026-12",
     "canonicalizationDialectRegistration": "unregistered-at-registry-r14; amendment draft proposes exact family-scoped dialect override and does not claim registration",
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
     "enrollmentModel": "dependency-documents-plus-disjoint-deferred-artifact-rows",
@@ -2679,7 +2825,7 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     "selfEmbeddedDigestException": "explicit template exception: self-exclusion is root-only machinePayloadDigestSha256 for logical payload validation; it does not satisfy or replace registry external content identity"
   },
   "rowId": "EM7P-SUP-02",
-  "schemaVersion": "em7p-sup02-evidence-cadence-contract.v3",
+  "schemaVersion": "em7p-sup02-evidence-cadence-contract.v4",
   "xgRowsNotDecided": "XG-01..XG-28"
 }
 ```

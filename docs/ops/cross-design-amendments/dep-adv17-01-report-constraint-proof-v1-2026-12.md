@@ -1,6 +1,6 @@
 # DEP-ADV17-01 — route-constraint proof artifact and validator amendment
 
-Status: ROUND-1 DESIGN AMENDMENT CANDIDATE — non-authoritative, docs-only, no implementation readiness, no production GO. Dependency `DEP-ADV17-01`, STOP `STOP_ADV17_REPORT_ROUTE_CONSTRAINT_PROOF_ABSENT`.
+Status: ROUND-1 DESIGN AMENDMENT CANDIDATE — non-authoritative, docs-only, no implementation readiness, no production GO. Dependency `DEP-ADV17-01`, STOP `STOP_ADV17_ROUTE_CONSTRAINT_PROOF_ABSENT`.
 
 ## 1. Authority boundary and canonical bytes
 
@@ -154,7 +154,7 @@ Registry authority evaluated byte-exact: path `docs/ops/cross-design-artifact-re
 
 Supplies route constraint proof schema and validator expectations; actual endpoint proofs remain runtime evidence obligations.
 
-STOP token `STOP_ADV17_REPORT_ROUTE_CONSTRAINT_PROOF_ABSENT` remains active. This amendment makes the dependency SATISFIABLE-AT-DESIGN-LEVEL, not satisfied/closed: registry ratification is owner/upstream, runtime artifacts do not yet exist, independent acceptance is absent, measurement evidence is absent, and `DEP-REG-01` remains STOP. No implementation-ready, rehearsal, production-shaped, signing, or production-GO claim is made.
+STOP token `STOP_ADV17_ROUTE_CONSTRAINT_PROOF_ABSENT` remains active. This amendment makes the dependency SATISFIABLE-AT-DESIGN-LEVEL, not satisfied/closed: registry ratification is owner/upstream, runtime artifacts do not yet exist, independent acceptance is absent, measurement evidence is absent, and `DEP-REG-01` remains STOP. No implementation-ready, rehearsal, production-shaped, signing, or production-GO claim is made.
 
 ## 9. Round-1 final report row
 

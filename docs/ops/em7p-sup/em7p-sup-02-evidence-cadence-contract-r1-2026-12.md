@@ -19,16 +19,34 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
 {
   "authorityClass": "DESIGN-AUTHORITATIVE",
   "canonicalization": {
-    "arrays": "ordered and significant",
-    "charset": "UTF-8 no BOM",
-    "duplicateKeys": "fail-closed",
-    "newline": "none in canonical payload",
-    "numbers": "safe integer JSON numbers only; measured decimals are decimal strings",
-    "objectKeys": "sorted by UTF-16 code unit",
-    "profile": "em7plus-canonical-json-r1",
-    "strings": "byte-preserving Unicode, no normalization"
+    "arrays": "ordered and significant; no implicit sorting",
+    "charset": "UTF-8 without BOM; malformed UTF-8 fail-closed",
+    "literals": "true, false, null lowercase exact; null is meaningful only where recursive shape type is null",
+    "mediaType": "application/vnd.em7plus.canonical-json-v2",
+    "newline": "no LF or CR bytes are produced inside canonical JSON payload; digest pre-image has no trailing LF",
+    "numbers": "JSON integers only in range [-(2^53)+1,(2^53)-1], no leading zero, negative zero forbidden; non-integer/measured decimals must be decimal strings; NaN/Infinity invalid",
+    "objectKeys": "ASCII keys only; sorted ascending by UTF-8 bytes (equivalently Unicode scalar order for ASCII); duplicate keys fail-closed at parse",
+    "profile": "em7plus-canonical-json-r2",
+    "strings": "Unicode scalar values encoded literally as UTF-8 except quotation mark, reverse solidus, and U+0000..U+001F; solidus is not escaped; shortest escaping exact: quote/backslash escaped; backspace/tab/LF/formfeed/CR use shorthand escapes; other controls use lowercase \\u00xx; unpaired surrogates invalid",
+    "trailingBytes": "none after closing root brace",
+    "whitespace": "no insignificant whitespace: exactly one canonical byte form using separators comma/colon with no spaces"
   },
-  "closureDisposition": "CLOSED-CONTRACT-CANDIDATE-NOT-IMPLEMENTATION-AUTHORIZATION",
+  "closureAdapter": {
+    "adapterSchema": "em7p-sup-closure-adapter.v2",
+    "artifactClass": "design-authoritative-amendment-document",
+    "artifactPurpose": "design-contract-validation-evidence",
+    "artifactRefScheme": "git-path artifactRef exact amendmentArtifactPath",
+    "artifactRefsV2Construction": "actual artifact digest is external SHA-256 over git blob content bytes of amendmentArtifactPath and must be inserted by validator/transcript; embedding that digest inside the artifact would be circular",
+    "decisionBindingState": {
+      "bindings": [],
+      "registrySnapshotDigestSha256": null,
+      "registrySnapshotRef": null,
+      "schemaVersion": "xg-decision-binding-v1"
+    },
+    "environment": "fixture",
+    "environmentSemantics": "fixture/synthetic design validation only; not runtime evidence, rehearsal evidence, production-copy evidence, or production evidence"
+  },
+  "closureDisposition": "CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING",
   "contract": {
     "cadenceVariants": [
       {
@@ -389,10 +407,21 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
   "designAmendment": {
     "amendmentArtifactPath": "docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md",
     "baselineRedesignGitBlobSha256": "e71f974a1fccff9b348e7271c0c08a3af186c13d808f212c67e27295156d4907",
-    "digestAlgorithm": "em7plus-amendment-payload-digest-v1",
+    "baselineRedesignGitBlobSha256Rule": "SHA-256 lowercase hex over git blob content bytes of targetPath at baseline commit, excluding git object header",
+    "digestAlgorithm": "em7plus-amendment-payload-digest-v2",
     "targetPath": "docs/ops/em7plus-scale-redesign-2026-12.md"
   },
   "goldenVectors": [
+    {
+      "canonicalBytes": "{\"control\":\"\\b\\t\\n\\f\\r\\u0001\",\"quote\":\"\\\"\\\\\",\"unicode\":\"é😀\"}",
+      "id": "GV-00-canonical-escaping",
+      "sha256": "91d0b6bd8bd419754da55c20a27c08bf11cf68300c6f16a15c57341e7e7f0a8c",
+      "value": {
+        "control": "\b\t\n\f\r\u0001",
+        "quote": "\"\\",
+        "unicode": "é😀"
+      }
+    },
     {
       "canonicalBytes": "{\"artifactSchema\":\"em7plus-scale-measurement.v1\",\"cadenceVariant\":\"dual-path-measurement\",\"measurementStatus\":\"MEASURED\",\"stage\":\"EM7\"}",
       "id": "GV-01-measurement-status",
@@ -440,37 +469,1146 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "bf3c807bd5a5858f8c9f15aec7cb2c557ef0f3ff80c55696f2a0fc7304a3784f",
+  "machinePayloadDigestSha256": "cb3bec0f8763270b7aabbb65f0ddf173792648b39e89923f8287628e215b49f6",
+  "machineSchema": {
+    "contractShape": {
+      "additionalProperties": "fail-closed",
+      "keysExactly": [
+        "cadenceVariants",
+        "evidenceCadenceSchema",
+        "measurementBinding",
+        "orchestratorContract",
+        "scaleMeasurementPlan",
+        "sqliteMetricsFallback"
+      ],
+      "properties": {
+        "cadenceVariants": {
+          "items": {
+            "anyOf": [
+              {
+                "additionalProperties": "fail-closed",
+                "keysExactly": [
+                  "id",
+                  "orderedPackages",
+                  "preservationRule",
+                  "productionUse"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "orderedPackages": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "ordered": true,
+                    "type": "array"
+                  },
+                  "preservationRule": {
+                    "type": "string"
+                  },
+                  "productionUse": {
+                    "type": "string"
+                  }
+                },
+                "requiredExactly": [
+                  "id",
+                  "orderedPackages",
+                  "preservationRule",
+                  "productionUse"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": "fail-closed",
+                "keysExactly": [
+                  "id",
+                  "orderedPackages",
+                  "preservationRule",
+                  "productionUse"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "orderedPackages": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "ordered": true,
+                    "type": "array"
+                  },
+                  "preservationRule": {
+                    "type": "string"
+                  },
+                  "productionUse": {
+                    "type": "string"
+                  }
+                },
+                "requiredExactly": [
+                  "id",
+                  "orderedPackages",
+                  "preservationRule",
+                  "productionUse"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": "fail-closed",
+                "keysExactly": [
+                  "id",
+                  "orderedPackages",
+                  "preservationRule",
+                  "productionUse"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "orderedPackages": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 5,
+                    "minItems": 5,
+                    "ordered": true,
+                    "type": "array"
+                  },
+                  "preservationRule": {
+                    "type": "string"
+                  },
+                  "productionUse": {
+                    "type": "string"
+                  }
+                },
+                "requiredExactly": [
+                  "id",
+                  "orderedPackages",
+                  "preservationRule",
+                  "productionUse"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "ordered": true,
+          "type": "array"
+        },
+        "evidenceCadenceSchema": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "artifactSchema",
+            "cardinality",
+            "measurementVariantEnum",
+            "ownerSelectionRefRule",
+            "productionSelectionState",
+            "requiredRootFields",
+            "selectedVariantEnum",
+            "selectionAuthority"
+          ],
+          "properties": {
+            "artifactSchema": {
+              "type": "string"
+            },
+            "cardinality": {
+              "type": "string"
+            },
+            "measurementVariantEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "ordered": true,
+              "type": "array"
+            },
+            "ownerSelectionRefRule": {
+              "type": "string"
+            },
+            "productionSelectionState": {
+              "type": "string"
+            },
+            "requiredRootFields": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 13,
+              "minItems": 13,
+              "ordered": true,
+              "type": "array"
+            },
+            "selectedVariantEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "ordered": true,
+              "type": "array"
+            },
+            "selectionAuthority": {
+              "type": "string"
+            }
+          },
+          "requiredExactly": [
+            "artifactSchema",
+            "cardinality",
+            "measurementVariantEnum",
+            "ownerSelectionRefRule",
+            "productionSelectionState",
+            "requiredRootFields",
+            "selectedVariantEnum",
+            "selectionAuthority"
+          ],
+          "type": "object"
+        },
+        "measurementBinding": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "artifactSchema",
+            "classificationEnum",
+            "environmentIdentityFields",
+            "environmentalFailureRequiredFields",
+            "fallbackUsedEnum",
+            "measurementClassEnum",
+            "measurementStatusEnum",
+            "mixingRule",
+            "proxyMayBePromotedToMeasured",
+            "requiredRootFields"
+          ],
+          "properties": {
+            "artifactSchema": {
+              "type": "string"
+            },
+            "classificationEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "ordered": true,
+              "type": "array"
+            },
+            "environmentIdentityFields": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "minItems": 10,
+              "ordered": true,
+              "type": "array"
+            },
+            "environmentalFailureRequiredFields": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 7,
+              "minItems": 7,
+              "ordered": true,
+              "type": "array"
+            },
+            "fallbackUsedEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "ordered": true,
+              "type": "array"
+            },
+            "measurementClassEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5,
+              "minItems": 5,
+              "ordered": true,
+              "type": "array"
+            },
+            "measurementStatusEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "ordered": true,
+              "type": "array"
+            },
+            "mixingRule": {
+              "type": "string"
+            },
+            "proxyMayBePromotedToMeasured": {
+              "type": "boolean"
+            },
+            "requiredRootFields": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 19,
+              "minItems": 19,
+              "ordered": true,
+              "type": "array"
+            }
+          },
+          "requiredExactly": [
+            "artifactSchema",
+            "classificationEnum",
+            "environmentIdentityFields",
+            "environmentalFailureRequiredFields",
+            "fallbackUsedEnum",
+            "measurementClassEnum",
+            "measurementStatusEnum",
+            "mixingRule",
+            "proxyMayBePromotedToMeasured",
+            "requiredRootFields"
+          ],
+          "type": "object"
+        },
+        "orchestratorContract": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "artifactRootLayout",
+            "commandPrefix",
+            "commands",
+            "exitCodeMap",
+            "frozenOrchestratorCompatibility",
+            "idempotencyKeyFields",
+            "networkApi",
+            "resultEnum",
+            "resultRequiredFields",
+            "resultSchema",
+            "surfaceVersion"
+          ],
+          "properties": {
+            "artifactRootLayout": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 6,
+              "minItems": 6,
+              "ordered": true,
+              "type": "array"
+            },
+            "commandPrefix": {
+              "type": "string"
+            },
+            "commands": {
+              "items": {
+                "anyOf": [
+                  {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "mutates",
+                      "name",
+                      "requiredArgs"
+                    ],
+                    "properties": {
+                      "mutates": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "requiredArgs": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "ordered": true,
+                        "type": "array"
+                      }
+                    },
+                    "requiredExactly": [
+                      "mutates",
+                      "name",
+                      "requiredArgs"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "mutates",
+                      "name",
+                      "requiredArgs"
+                    ],
+                    "properties": {
+                      "mutates": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "requiredArgs": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 3,
+                        "minItems": 3,
+                        "ordered": true,
+                        "type": "array"
+                      }
+                    },
+                    "requiredExactly": [
+                      "mutates",
+                      "name",
+                      "requiredArgs"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "mutates",
+                      "name",
+                      "requiredArgs"
+                    ],
+                    "properties": {
+                      "mutates": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "requiredArgs": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 4,
+                        "minItems": 4,
+                        "ordered": true,
+                        "type": "array"
+                      }
+                    },
+                    "requiredExactly": [
+                      "mutates",
+                      "name",
+                      "requiredArgs"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "mutates",
+                      "name",
+                      "requiredArgs"
+                    ],
+                    "properties": {
+                      "mutates": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "requiredArgs": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 6,
+                        "minItems": 6,
+                        "ordered": true,
+                        "type": "array"
+                      }
+                    },
+                    "requiredExactly": [
+                      "mutates",
+                      "name",
+                      "requiredArgs"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "maxItems": 5,
+              "minItems": 5,
+              "ordered": true,
+              "type": "array"
+            },
+            "exitCodeMap": {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "0",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              "properties": {
+                "0": {
+                  "type": "string"
+                },
+                "2": {
+                  "type": "string"
+                },
+                "3": {
+                  "type": "string"
+                },
+                "4": {
+                  "type": "string"
+                },
+                "5": {
+                  "type": "string"
+                },
+                "6": {
+                  "type": "string"
+                },
+                "7": {
+                  "type": "string"
+                }
+              },
+              "requiredExactly": [
+                "0",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7"
+              ],
+              "type": "object"
+            },
+            "frozenOrchestratorCompatibility": {
+              "type": "string"
+            },
+            "idempotencyKeyFields": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5,
+              "minItems": 5,
+              "ordered": true,
+              "type": "array"
+            },
+            "networkApi": {
+              "type": "string"
+            },
+            "resultEnum": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 7,
+              "minItems": 7,
+              "ordered": true,
+              "type": "array"
+            },
+            "resultRequiredFields": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 11,
+              "minItems": 11,
+              "ordered": true,
+              "type": "array"
+            },
+            "resultSchema": {
+              "type": "string"
+            },
+            "surfaceVersion": {
+              "type": "string"
+            }
+          },
+          "requiredExactly": [
+            "artifactRootLayout",
+            "commandPrefix",
+            "commands",
+            "exitCodeMap",
+            "frozenOrchestratorCompatibility",
+            "idempotencyKeyFields",
+            "networkApi",
+            "resultEnum",
+            "resultRequiredFields",
+            "resultSchema",
+            "surfaceVersion"
+          ],
+          "type": "object"
+        },
+        "scaleMeasurementPlan": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "acceptanceScalesSaleDocuments",
+            "debugSmokeScaleSaleDocuments",
+            "partialEvidenceRule",
+            "productionCopyRehearsal",
+            "reducedOrderMatrix",
+            "requiredClassesNeverSkippable",
+            "sampling"
+          ],
+          "properties": {
+            "acceptanceScalesSaleDocuments": {
+              "items": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "ordered": true,
+              "type": "array"
+            },
+            "debugSmokeScaleSaleDocuments": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "partialEvidenceRule": {
+              "type": "string"
+            },
+            "productionCopyRehearsal": {
+              "type": "string"
+            },
+            "reducedOrderMatrix": {
+              "items": {
+                "anyOf": [
+                  {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "closureDepths",
+                      "modes",
+                      "repetitions",
+                      "scale",
+                      "stages"
+                    ],
+                    "properties": {
+                      "closureDepths": {
+                        "items": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "maxItems": 3,
+                        "minItems": 3,
+                        "ordered": true,
+                        "type": "array"
+                      },
+                      "modes": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "ordered": true,
+                        "type": "array"
+                      },
+                      "repetitions": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "scale": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "stages": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "ordered": true,
+                        "type": "array"
+                      }
+                    },
+                    "requiredExactly": [
+                      "closureDepths",
+                      "modes",
+                      "repetitions",
+                      "scale",
+                      "stages"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "closureDepths",
+                      "modes",
+                      "repetitions",
+                      "scale",
+                      "stages"
+                    ],
+                    "properties": {
+                      "closureDepths": {
+                        "items": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "maxItems": 3,
+                        "minItems": 3,
+                        "ordered": true,
+                        "type": "array"
+                      },
+                      "modes": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "ordered": true,
+                        "type": "array"
+                      },
+                      "repetitions": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "scale": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "stages": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 4,
+                        "minItems": 4,
+                        "ordered": true,
+                        "type": "array"
+                      }
+                    },
+                    "requiredExactly": [
+                      "closureDepths",
+                      "modes",
+                      "repetitions",
+                      "scale",
+                      "stages"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "closureDepths",
+                      "modes",
+                      "repetitions",
+                      "scale",
+                      "stages"
+                    ],
+                    "properties": {
+                      "closureDepths": {
+                        "items": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "maxItems": 4,
+                        "minItems": 4,
+                        "ordered": true,
+                        "type": "array"
+                      },
+                      "modes": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "ordered": true,
+                        "type": "array"
+                      },
+                      "repetitions": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "scale": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "stages": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 4,
+                        "minItems": 4,
+                        "ordered": true,
+                        "type": "array"
+                      }
+                    },
+                    "requiredExactly": [
+                      "closureDepths",
+                      "modes",
+                      "repetitions",
+                      "scale",
+                      "stages"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "closureDepths",
+                      "modes",
+                      "repetitions",
+                      "scale",
+                      "stages"
+                    ],
+                    "properties": {
+                      "closureDepths": {
+                        "items": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "maxItems": 5,
+                        "minItems": 5,
+                        "ordered": true,
+                        "type": "array"
+                      },
+                      "modes": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "ordered": true,
+                        "type": "array"
+                      },
+                      "repetitions": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "scale": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "stages": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 4,
+                        "minItems": 4,
+                        "ordered": true,
+                        "type": "array"
+                      }
+                    },
+                    "requiredExactly": [
+                      "closureDepths",
+                      "modes",
+                      "repetitions",
+                      "scale",
+                      "stages"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "ordered": true,
+              "type": "array"
+            },
+            "requiredClassesNeverSkippable": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5,
+              "minItems": 5,
+              "ordered": true,
+              "type": "array"
+            },
+            "sampling": {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "algorithm",
+                "seedEncoding",
+                "selectionDigestInput"
+              ],
+              "properties": {
+                "algorithm": {
+                  "type": "string"
+                },
+                "seedEncoding": {
+                  "type": "string"
+                },
+                "selectionDigestInput": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 5,
+                  "minItems": 5,
+                  "ordered": true,
+                  "type": "array"
+                }
+              },
+              "requiredExactly": [
+                "algorithm",
+                "seedEncoding",
+                "selectionDigestInput"
+              ],
+              "type": "object"
+            }
+          },
+          "requiredExactly": [
+            "acceptanceScalesSaleDocuments",
+            "debugSmokeScaleSaleDocuments",
+            "partialEvidenceRule",
+            "productionCopyRehearsal",
+            "reducedOrderMatrix",
+            "requiredClassesNeverSkippable",
+            "sampling"
+          ],
+          "type": "object"
+        },
+        "sqliteMetricsFallback": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "acceptanceEffect",
+            "fallbackMethod",
+            "fallbackSelectionOrder",
+            "preferredMethod",
+            "unsupportedMethod"
+          ],
+          "properties": {
+            "acceptanceEffect": {
+              "type": "string"
+            },
+            "fallbackMethod": {
+              "type": "string"
+            },
+            "fallbackSelectionOrder": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "ordered": true,
+              "type": "array"
+            },
+            "preferredMethod": {
+              "type": "string"
+            },
+            "unsupportedMethod": {
+              "type": "string"
+            }
+          },
+          "requiredExactly": [
+            "acceptanceEffect",
+            "fallbackMethod",
+            "fallbackSelectionOrder",
+            "preferredMethod",
+            "unsupportedMethod"
+          ],
+          "type": "object"
+        }
+      },
+      "requiredExactly": [
+        "cadenceVariants",
+        "evidenceCadenceSchema",
+        "measurementBinding",
+        "orchestratorContract",
+        "scaleMeasurementPlan",
+        "sqliteMetricsFallback"
+      ],
+      "type": "object"
+    },
+    "enumValues": {
+      "closureDisposition": [
+        "CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING"
+      ],
+      "failureTokens": [
+        "enum-violation",
+        "machine-payload-digest-mismatch",
+        "mixed-cadence-aggregation-forbidden",
+        "owner-cadence-selection-overclaim",
+        "proxy-not-measured",
+        "scale-required-class-missing"
+      ]
+    },
+    "enumVersions": {
+      "canonicalization": "em7plus-canonical-json-r2",
+      "closureDisposition": "em7p-sup-closure-disposition.v2",
+      "failureTokens": "em7p-sup-failure-tokens.v2",
+      "machineSchema": "em7p-sup-machine-schema.v2"
+    },
+    "ordering": "arrays are ordered exactly as canonical object; sorting is semantic only where a named contract field explicitly says sorted",
+    "root": {
+      "additionalProperties": "fail-closed",
+      "keysExactly": [
+        "authorityClass",
+        "canonicalization",
+        "closureAdapter",
+        "closureDisposition",
+        "contract",
+        "designAmendment",
+        "goldenVectors",
+        "implementationAuthorization",
+        "machinePayloadDigestSha256",
+        "machineSchema",
+        "negativeExpectations",
+        "ownerDependenciesRecordedNotClosed",
+        "ownerRowsNotClosed",
+        "productionGo",
+        "r1HolesAddressedInDesignCandidate",
+        "registryIntegration",
+        "rowId",
+        "schemaVersion",
+        "xgRowsNotDecided"
+      ],
+      "requiredExactly": [
+        "authorityClass",
+        "canonicalization",
+        "closureAdapter",
+        "closureDisposition",
+        "contract",
+        "designAmendment",
+        "goldenVectors",
+        "implementationAuthorization",
+        "machinePayloadDigestSha256",
+        "machineSchema",
+        "negativeExpectations",
+        "ownerDependenciesRecordedNotClosed",
+        "ownerRowsNotClosed",
+        "productionGo",
+        "r1HolesAddressedInDesignCandidate",
+        "registryIntegration",
+        "rowId",
+        "schemaVersion",
+        "xgRowsNotDecided"
+      ],
+      "type": "object"
+    },
+    "rootNullability": "no root field may be null",
+    "schemaVersion": "em7p-sup-machine-schema.v2",
+    "unknownFields": "fail-closed at root, canonicalization, closureAdapter, registryIntegration, negativeExpectations entries, and every object inside contractShape; validators must not ignore unknown keys"
+  },
   "negativeExpectations": [
     {
       "expectedFailure": "machine-payload-digest-mismatch",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-DIGEST",
-      "mutation": "change payload bytes without recomputing digest"
+      "mutation": "change payload bytes without recomputing digest",
+      "mutationPatch": [
+        {
+          "op": "append",
+          "path": [
+            "r1HolesAddressedInDesignCandidate"
+          ],
+          "value": "NEGATIVE-MUTATION"
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": false,
+      "validatorOutcome": "invalid-exact-singleton"
     },
     {
       "expectedFailure": "enum-violation",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-ENUM",
-      "mutation": "set a closed enum to an unknown token"
+      "mutation": "",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "measurementBinding",
+            "measurementStatusEnum",
+            0
+          ],
+          "value": "BAD"
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": true,
+      "validatorOutcome": "invalid-exact-singleton"
     },
     {
       "expectedFailure": "mixed-cadence-aggregation-forbidden",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-MIXED-CADENCE",
-      "mutation": "aggregate compatibility and consolidated evidence as one fact"
+      "mutation": "",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "measurementBinding",
+            "mixingRule"
+          ],
+          "value": "aggregation allowed"
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": true,
+      "validatorOutcome": "invalid-exact-singleton"
     },
     {
       "expectedFailure": "proxy-not-measured",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-PROXY-AS-MEASURED",
-      "mutation": "upgrade query-plan proxy result to MEASURED"
+      "mutation": "",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "measurementBinding",
+            "proxyMayBePromotedToMeasured"
+          ],
+          "value": true
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": true,
+      "validatorOutcome": "invalid-exact-singleton"
     },
     {
       "expectedFailure": "scale-required-class-missing",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-SCALE-REQUIRED-CLASS-MISSING",
-      "mutation": "omit a required largest-scale or archive-complement measurement cell"
+      "mutation": "",
+      "mutationPatch": [
+        {
+          "key": "scale",
+          "match": {
+            "scale": 1000000
+          },
+          "op": "set-in-matching",
+          "path": [
+            "contract",
+            "scaleMeasurementPlan",
+            "reducedOrderMatrix"
+          ],
+          "value": 999999
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": true,
+      "validatorOutcome": "invalid-exact-singleton"
     },
     {
       "expectedFailure": "owner-cadence-selection-overclaim",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
       "id": "NEG-OWNER-CADENCE-OVERCLAIM",
-      "mutation": "treat consolidated cadence as production-selected without owner decision"
+      "mutation": "",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "evidenceCadenceSchema",
+            "productionSelectionState"
+          ],
+          "value": "owner-selected"
+        }
+      ],
+      "positiveNegativeDisjointness": "positive object must pass with zero failures; after applying exactly this patch the validator must produce exactly the singleton expectedFailure and no positive interpretation",
+      "recomputeDigestAfterMutation": true,
+      "validatorOutcome": "invalid-exact-singleton"
     }
   ],
   "ownerDependenciesRecordedNotClosed": [
@@ -485,25 +1623,48 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     "EM7P-SUP-07B"
   ],
   "productionGo": false,
-  "r1HolesClosed": [
+  "r1HolesAddressedInDesignCandidate": [
     "E7R1-10-schema-portion",
     "E7R1-11",
     "E7R1-14",
     "E7R1-15"
   ],
+  "registryIntegration": {
+    "artifactVersion": "r1-templatefix-2026-12",
+    "canonicalizationDialectRegistration": "em7plus-canonical-json-r2 is proposed by this amendment family but is not registered in registry v1; registry artifact-row enrollment requires explicit dialect amendment",
+    "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
+    "enrollmentModel": "dependency-document-not-registry-artifact-row",
+    "mediaTypeDisposition": "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope",
+    "registryRevalidationPath": [
+      "classify redesign semantic movement as amendment candidate",
+      "update dependency manifest redesign pin to evaluated final git blob digest in a registry lane",
+      "record five em7p-sup markdown paths as added dependency paths with external blob digests at the evaluated commit",
+      "run registry candidate revalidation executor and transcript",
+      "keep em7plus-proposal-formats deferred-out-of-scope until owner/ratified registry upgrade",
+      "do not silently upgrade normalization state or family effects"
+    ],
+    "revisionEffect": "amend-document-in-place; add-row none; supersedes absent; supersededBy absent",
+    "selfEmbeddedDigestException": "explicit template exception: self-exclusion is root-only machinePayloadDigestSha256 for logical payload validation; it does not satisfy or replace registry external content identity"
+  },
   "rowId": "EM7P-SUP-02",
-  "schemaVersion": "em7p-sup02-evidence-cadence.v1",
+  "schemaVersion": "em7p-sup02-evidence-cadence.v2",
   "xgRowsNotDecided": "XG-01..XG-28"
 }
 ```
 
 ## Canonicalization dan golden evidence
 
-Golden-vector bytes adalah tepat isi satu baris `canonicalBytes`; tidak ada LF dalam payload. Digest machine payload adalah SHA-256 atas canonical JSON object dengan field `machinePayloadDigestSha256` absent. Formula domain-separated exact didefinisikan dan dieksekusi oleh unified strict validator pada consistency sweep terkonsolidasi di redesign doc; validator duplikatif sengaja tidak dibuat per file agar tidak drift.
+Canonicalization authority adalah `em7plus-canonical-json-r2` sesuai object machine di atas. Digest logical payload exact:
 
-## Negative validator expectations enumerable
+`SHA256(UTF8("em7plus/amendment-payload/v2" || 0x00) || canonicalJsonBytes(root object dengan root field machinePayloadDigestSha256 absent))`
 
-Semua `negativeExpectations` pada machine object bersifat executable oleh unified strict validator. Failure token harus exact, bukan prose umum. Positive artifact wajib pass; setiap mutation negative wajib fail dengan token yang dinyatakan.
+Exclusion hanya root field `machinePayloadDigestSha256`; field digest nested tidak pernah dikecualikan. Tidak ada trailing LF/padding/domain tambahan sesudah canonical bytes. `machinePayloadDigestSha256` adalah validation self-digest logical payload, bukan registry `artifactContentId`.
+
+Digest dokumen amendment untuk closure/registry adapter adalah SHA-256 lowercase hex atas git blob content bytes file markdown ini. Digest itu external dan dihitung validator/transcript; ia tidak ditanam di dalam file karena circular.
+
+Golden-vector bytes adalah tepat isi satu baris `canonicalBytes`; tidak ada LF dalam payload. Positive/negative fixture machine-enumerable berada pada `negativeExpectations[].mutationPatch`; semantic negative menormalkan digest setelah mutation hanya bila `recomputeDigestAfterMutation=true`, sedangkan `NEG-DIGEST` sengaja tidak menormalkan digest. Validator sentral harus menolak vocabulary `CLOSED*` pada artifact sendiri bila digest/schema/golden/negative tidak pass.
+
+Registry integration model: file ini dependency-document git-tracked, bukan registry artifact row canonical JSON. `em7plus-canonical-json-r2` belum registered di registry v1; amendment/revalidation path exact ada pada `registryIntegration.registryRevalidationPath` dan tidak diam-diam meng-upgrade family/registry state.
 
 ## Dependencies yang sengaja tidak ditutup
 
@@ -511,4 +1672,4 @@ EM7P-SUP-05/06/07B tetap OWNER rows; XG-01..XG-28 tetap undecided. Artefak ini t
 
 ## Verdict row
 
-`CLOSED-CONTRACT-CANDIDATE-NOT-IMPLEMENTATION-AUTHORIZATION`.
+`CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING`.

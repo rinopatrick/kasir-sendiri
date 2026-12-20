@@ -55,10 +55,25 @@ def committed(commit):
   p=run_in_cwd(base)
   return verdict('committed',commit,p,blobs[REDESIGN],blobs[VALIDATOR])
 
+def negative():
+ rb=(ROOT/REDESIGN).read_bytes();tb=transcript_bytes(rb);base=run_in_cwd(ROOT)
+ cases=[
+  {'expected':'reject','id':'NEGREP-EXTRA-TERMINAL-LF','pass':base.stdout!=tb+b'\n'},
+  {'expected':'reject','id':'NEGREP-MISSING-TERMINAL-LF','pass':base.stdout!=tb[:-1]}]
+ with tempfile.TemporaryDirectory(prefix='em7p-negative-') as td:
+  root=Path(td)
+  for path in INPUTS:
+   q=root/path;q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes((ROOT/path).read_bytes())
+  mutated=(ROOT/VALIDATOR).read_bytes()+b'\n'
+  (root/VALIDATOR).write_bytes(mutated)
+  mp=run_in_cwd(root)
+  cases.append({'expected':'reject','id':'NEGREP-VALIDATOR-BYTE-MUTATION','mutatedValidatorSha256':hashlib.sha256(mutated).hexdigest(),'pass':mp.returncode==0 and not mp.stderr and mp.stdout!=tb})
+ return {'baselineExitCode':base.returncode,'baselineStderrBytes':len(base.stderr),'cases':cases,'mode':'negative-reproduction','pass':base.returncode==0 and not base.stderr and all(x['pass'] for x in cases)}
+
 def main():
  mode=sys.argv[1] if len(sys.argv)>1 else 'working'
  commit=sys.argv[2] if len(sys.argv)>2 else 'HEAD'
- try:r=working() if mode=='working' else committed(commit) if mode=='committed' else {'pass':False,'error':'mode-unknown'}
+ try:r=working() if mode=='working' else committed(commit) if mode=='committed' else negative() if mode=='negative' else {'pass':False,'error':'mode-unknown'}
  except Exception as e:
   print(json.dumps({'error':str(e),'mode':mode,'pass':False},sort_keys=True,separators=(',',':')))
   return 2

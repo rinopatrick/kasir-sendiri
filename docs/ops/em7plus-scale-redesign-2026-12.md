@@ -768,6 +768,12 @@ Committed-byte authority:
 python docs/ops/em7p-sup/em7p-sup-validation-executor-r1.py committed HEAD
 ```
 
+Negative reproduction self-test:
+
+```text
+python docs/ops/em7p-sup/em7p-sup-validation-executor-r1.py negative
+```
+
 Committed mode materializes exact `git show <commit>:<path>` bytes for validator, canonical spec, fixture catalog, redesign, and all five subject artifacts into a temporary mirror, then executes the validator bytes from that mirror. The validator writes exactly one JSON line plus exactly one terminal LF to stdout. The embedded transcript below is exactly the bytes between the transcript fences, including exactly one terminal LF and no additional blank line. Reproduction passes only if stdout is byte-equal to those extracted transcript bytes; there is no stripping, normalization, tolerance mode, or terminal-LF exception. Any extra or missing byte is transcript mismatch.
 
 Negative reproduction rule: raw extraction with an extra/missing terminal LF, a validator byte mismatch, a nonzero stderr byte, or a nonzero validator exit must fail reproduction. The executor reports byte counts and SHA-256 digests for validator, stdout, stderr, and transcript.

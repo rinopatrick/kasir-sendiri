@@ -291,19 +291,21 @@ Kontrak berikut adalah rekomendasi desain yang harus diratifikasi owner sebelum 
 11. **Boundary-aware.** Pada mode copy-forward, invariant full-table lama diganti selection-aware/baseline-aware invariant. Tidak boleh menganggap archive-only rows hilang sebagai corruption.
 12. **Numeric production thresholds tetap owner gate.** Measurement wajib lengkap, tetapi angka accepted/final-lock/WAL/downtime hanya owner yang menetapkan sesuai XG-07 dan gate program.
 
-### 5.2 Model fisik yang direkomendasikan
+### 5.2 Model fisik shadow-target/blue-green — authority EM7P-SUP-01
 
-Production-scale path yang direkomendasikan adalah **shadow-target/blue-green derived artifact**:
+Production-scale design-authoritative path adalah **shadow-target/blue-green derived artifact** sesuai machine contract `docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md` (`em7p-sup01-shadow-target-architecture.v1`). Section ini hanya ringkasan non-authoritative; file amendment itu adalah authority tunggal untuk state machine, placement shadow rows, open barrier, compatibility commitments, dan failure rules.
+
+Konsekuensi operasional yang tetap normatif di dokumen ini:
 
 1. input production atau copy-forward target dibuka read-only/immutable snapshot;
 2. exact migration target dibangun sebagai file/artifact turunan yang belum authoritative;
-3. setiap stage menulis shadow objects/rows dalam target migration-only dengan batch checkpoint;
-4. final verification membaca ulang target dan evidence archive streaming;
-5. artifact pair `(target sqlite + external evidence manifest)` di-seal;
-6. operational cutover mengaktifkan artifact pair itu melalui runbook/owner gate terpisah;
+3. shadow objects/rows berada di derived target file, tidak pernah di source;
+4. partial target tidak pernah menjadi operational database;
+5. artifact pair `(target sqlite + external evidence manifest)` harus sealed sebelum operational cutover;
+6. activation blue/green adalah owner-gated operational cutover di luar migration write transaction;
 7. rollback pre-cutover adalah discard/quarantine derived artifact, bukan reverse SQL; rollback post-cutover tetap restore/continuity lane owner-approved.
 
-Direct in-place production mutation bukan path yang direkomendasikan untuk production scale. Bila owner ingin mempertahankan in-place fallback, implementation harus membuktikan prebuild/shadow/final-lock strategy terpisah dan owner harus menilai measurement-nya. Dokumen ini tidak melarang penelitian itu, tetapi tidak boleh dianggap equivalent tanpa evidence.
+Direct in-place production mutation bukan path equivalent. Bila owner ingin mempertahankan in-place fallback, implementation harus membuktikan prebuild/shadow/final-lock strategy terpisah dan owner harus menilai measurement-nya. Dokumen ini tidak melarang penelitian itu, tetapi tidak boleh dianggap equivalent tanpa evidence.
 
 ### 5.3 Common workspace/evidence artifacts proposal
 

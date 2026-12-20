@@ -296,7 +296,7 @@ function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
   // failure here means an internal boundary was bypassed — it is a server-side
   // integrity error, never caller validation. Genuinely unvalued movements
   // (unitCost null since the caller) are unaffected.
-  if (!isExactMoneyEm10RetirementComplete(db) && movement.unitCost != null && unitCostMinorUnits === null) {
+  if (movement.unitCost != null && unitCostMinorUnits === null) {
     throw new Error('exact movement cost evidence cannot be represented');
   }
   if (isExactMoneyEm10RetirementComplete(db)) {

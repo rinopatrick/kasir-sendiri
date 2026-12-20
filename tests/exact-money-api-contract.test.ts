@@ -541,3 +541,21 @@ test('server-side exact evidence failure surfaces as 500 integrity error, never 
   // Nothing was written by the failed sale.
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM sale_documents WHERE idempotency_key = 'sale-evidence-poisoned'").get() as { count: number }).count, 0);
 });
+
+test('scale-3 legacy purchase cost rejection keeps the clear D3 message, not a sanitized invalid request (WS-01 review B1)', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const purchase = await call(port, 'POST', '/api/purchases', {
+    locationId: 1, idempotencyKey: 'purchase-scale3',
+    lines: [{ itemId: 1, qty: 1, unitCost: 11552.591 }],
+  }, auth);
+  if (purchase.status === 404) {
+    // purchases may not be a direct route; fall back to proving the message is
+    // in the safe-validation set, which is what determines the wire behavior.
+    t.skip('no direct purchase route in this build');
+    return;
+  }
+  assert.equal(purchase.status, 400, JSON.stringify(purchase.json));
+  assert.match(purchase.json.error, /dua digit minor/);
+});

@@ -122,7 +122,7 @@ test('reversal atas sale costed memakai exact canonical cost movement sumber', (
   db.close();
 });
 
-test('insertMovement defense-in-depth: costed row tanpa exact minor tidak boleh lahir silent', () => {
+test('write-path guarantee: costed sale selalu lahir dengan exact minor (invariant outcome)', () => {
   const db = openDb();
   seedRepeatingAverage(db);
   // Simulasi boundary terlewat: insert manual bergaya bug lama (floating artifact cost).
@@ -145,5 +145,22 @@ test('caller legacy input cost dengan scale lebih dari 2 ditolak sebagai validat
 test('caller legacy input cost scale 2 tetap diterima normal', () => {
   const db = openDb();
   purchase(db, 1, 11552.59, 'buy-scale2-ok');
+  db.close();
+});
+
+test('reversal atas sumber costed-tapi-exact-hilang fail closed (spec 4.5)', () => {
+  const db = openDb();
+  seedRepeatingAverage(db);
+  // Baris warisan keracunan gaya pra-fix: sale costed (unit_cost REAL ada) tapi
+  // exact minor tidak pernah tertulis. INSERT langsung meniru data legacy —
+  // immutability trigger memang melarang UPDATE, tapi baris seperti ini adalah
+  // kondisi lahir data lama, bukan edit.
+  db.prepare(`INSERT INTO movements(type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key,
+    unit_cost, unit_price, discount_percent, reversal_of, note, actor_id, qty_scaled, unit_cost_minor)
+    VALUES ('sale', 1, -1, 1, NULL, 'JL-LEGACY-DIRTY', 'dev', 'legacy-dirty-sale', 9973.619999999999, 20000, 0, NULL, NULL, 'owner', -1000000, NULL)`).run();
+  assert.throws(
+    () => postReversal(db, { refId: 'JL-LEGACY-DIRTY', idempotencyKeyPrefix: 'rev-dirty', actor: reverser, actorContext: postingActorContext(db, reverser), deviceId: 'dev' }, policy),
+    /exact inventory cost evidence unavailable/,
+  );
   db.close();
 });

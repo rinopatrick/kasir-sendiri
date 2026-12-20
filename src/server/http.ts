@@ -420,6 +420,7 @@ const SAFE_VALIDATION_MESSAGES = new Set([
   'discount percent must be between 0 and 100',
   'price override validation limited for this item',
   'password or pin is required',
+  'unit cost harus maksimal dua digit minor; gunakan exact input contract untuk presisi lebih',
 ]);
 
 const SAFE_VALIDATION_PATTERNS = [
@@ -616,7 +617,7 @@ function validationError(error: unknown): never {
     // conditions, never caller input shape errors: the cashier's input was fine,
     // and signalling 400 would wrongly tell them to fix their input. The client
     // message stays generic — no SQL, rows, artifact paths, or hashes.
-    if (/exact .*evidence (unavailable|cannot be represented)|exact quantity evidence required/.test(error.message)) {
+    if (/exact .*evidence (unavailable|cannot be represented|invalid|missing)|exact quantity evidence required|legacy_precision_unsupported|not exact evidence/.test(error.message)) {
       throw new ApiError(500, 'evidence_integrity_error', 'inventory cost evidence is being repaired; contact owner');
     }
     throw new ApiError(400, 'validation', safeValidationMessage(error.message));

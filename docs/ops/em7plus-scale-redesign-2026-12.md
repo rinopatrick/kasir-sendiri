@@ -307,19 +307,11 @@ Konsekuensi operasional yang tetap normatif di dokumen ini:
 
 Direct in-place production mutation bukan path equivalent. Bila owner ingin mempertahankan in-place fallback, implementation harus membuktikan prebuild/shadow/final-lock strategy terpisah dan owner harus menilai measurement-nya. Dokumen ini tidak melarang penelitian itu, tetapi tidak boleh dianggap equivalent tanpa evidence.
 
-### 5.3 Common workspace/evidence artifacts proposal
+### 5.3 Common workspace/evidence artifacts — authority EM7P-SUP-03
 
-Nama-nama berikut proposal dan harus diratifikasi/amendemen sebelum implementation:
+Machine authority untuk artifact/format names, versioned registry matrix, canonical artifact rows, producer/consumer, cardinality/ordering, digest binding, archive equations, invariant equation matrix, dan enrollment mechanics adalah `docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md` (`em7p-sup03-artifact-format-registry.v1`). Section ini hanya ringkasan non-authoritative; tidak ada proposal terpisah di dokumen ini yang boleh dibaca sebagai authority kedua.
 
-| artifact/format | isi minimum |
-|---|---|
-| `em7plus-input-inventory/v1` | slice id, schema before/after, migration mode, input database/content binding, copy-forward artifact hashes atau fallback proof, predecessor report hash, artifact package hashes, runtime/SQLite/driver/platform versions, algorithm labels |
-| `em7plus-execution-contract/v1` | immutable scan/rebuild contract: ordering, batch class, source binding, projected counts bila deterministic, initial precondition/execution binding hash, fence/writer-stop epoch |
-| `em7plus-stage-workspace/v1` | SQLite workspace migration-only berisi state machine, checkpoints, validation outcomes, batch manifests, lookup indexes, sequence counters |
-| `em7plus-stage-archive/v1` | chunked row/validation evidence gzip JSONL plus canonical small sidecars; byte hash dan logical hash dipisah |
-| `em7plus-stage-archive-manifest/v1` | chunk descriptors, counts, byte totals, logical/artifact/whole-payload chain, sidecar hashes, zero-row exact shape |
-| `exact-money-chain-evidence-manifest/v1` | ordered slice chain EM6–EM10: schema transitions, report hashes, artifact root hashes, predecessor links, mode, environment, measurement refs |
-| `em7plus-scale-measurement/v1` | machine-readable scale/fixture/environment/metrics/resume/failure evidence |
+Artifact family minimum meliputi input inventory, execution contract, workspace descriptor, stage archive rows/chunks/manifest, chain evidence manifest, evidence cadence, orchestrator result, scale measurement, schema inventory, publication plan, runtime writer inventory, migration-state cleanup evidence, validation transcript, dan canonicalization suite. Matrix enrollment-ready tersebut sengaja tetap `deferred-out-of-scope` sampai registry revision/owner-ratified revalidation aktual; artifact ini tidak mengklaim enrollment sudah terjadi.
 
 Artifact ini additive terhadap artifact owner/current. Ia tidak menggantikan semantic snapshot, serial lock, drill bundle, export digest, atau migration reports kecuali owner meratifikasi versioning baru.
 
@@ -489,18 +481,11 @@ Sampai owner memilih cadence production, implementation tidak boleh mengklaim co
 
 Tidak ada mode campuran. Bila copy-forward artifact absent pada copy-forward mode, fail closed. Bila fallback dipakai, chain tidak boleh berpura-pura menjadi archive-cutoff; complement archive-only harus explicit kosong/full-coverage.
 
-### 7.2 Boundary-aware invariant algebra
+### 7.2 Boundary-aware invariant algebra — authority EM7P-SUP-03
 
-Invariant lama yang membandingkan full production tables tidak valid pada copy-forward target. Replacement invariant harus membuktikan:
+Machine-checkable invariant equation matrix adalah authority `EM7P-SUP-03` (`boundaryInvariantMatrix`). Section ini hanya ringkasan non-authoritative. Matrix exact mencakup archive complement, copied exact-once, inventory, receivable, cash, journal, sale/payment allocation, movement lineage, reference-copy non-authority, fallback full-coverage equations, failure codes, dan negative oracle IDs.
 
-1. setiap copied fact exact once di target exact;
-2. reference-copy rows tidak dimutasi sebagai economic authority baru;
-3. archive-only rows tidak physically required di target, tetapi complement count/digest cocok manifest;
-4. baseline effect pada `E0` direpresentasikan exactly once;
-5. opening inventory/receivable/cash/journal state reconcile ke baseline equations;
-6. tidak ada double-count/gap seperti oracle canonical `+10`, backdated `-4`, post-cutoff `-2` => final qty `4`;
-7. movement ordinal/highwater dan logical identities tidak direwrite;
-8. first-write allocator proof downstream dimulai pada highwater+1, tetapi proof runtime tetap gate terpisah.
+Invariant lama yang membandingkan full production tables tidak valid pada copy-forward target. Replacement invariant wajib dieksekusi terhadap equation matrix itu, termasuk oracle canonical `+10/-4/-2 => 4`, bukan terhadap prose checklist informal.
 
 ### 7.3 Federated bridge constraints
 

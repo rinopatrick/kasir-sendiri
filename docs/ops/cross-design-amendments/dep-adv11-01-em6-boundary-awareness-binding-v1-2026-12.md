@@ -78,6 +78,7 @@ The following canonical validation bundle is executable input. Its evidence obje
 | `ND-ADV11-006` | `REQUIRED_INPUT_REF_ABSENT:owner-decision` |
 | `ND-ADV11-007` | `BOUNDARY_MANIFEST_DIGEST_MISMATCH` |
 | `ND-ADV11-008` | `OWNER_DECISION_MODE_MISMATCH` |
+| `RED-ADV11-NESTED-COUNT-NOT-DECIMAL` | `EVIDENCE_ARTIFACT_INVALID:boundary-manifest` |
 
 A validator accepting any fixture, returning a different error for the stated fixture class, treating prose as schema, or passing when required typed evidence is absent/stale is invalid.
 

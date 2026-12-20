@@ -445,7 +445,7 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 
 **Pilihan owner dan consequence exact:**
 
-- [ ] **A — ratifikasi EM6 R3 termasuk renewal, fence/writer-stop boundary, sidecar/trust chain, dan WS-01 coupling.** Consequence: WS-02 boleh dispatch hanya dalam scope XG-01 dan setelah XG-03 terpenuhi; bukan production GO.
+- [x] **A — ratifikasi EM6 R3 termasuk renewal, fence/writer-stop boundary, sidecar/trust chain, dan WS-01 coupling.** Consequence: WS-02 boleh dispatch hanya dalam scope XG-01 dan setelah XG-03 terpenuhi; bukan production GO.
 - [ ] **B — tolak EM6 R3.** Consequence: WS-02 tidak dispatch; migration chain tetap NO-GO karena monolitik current tidak feasible.
 - [ ] **C — minta amendment EM6.** Consequence: WS-02 STOP sampai amendment versioned; digest v2/perubahan evidence-chain tidak boleh dipakai tanpa owner approval explicit.
 
@@ -455,15 +455,15 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 
 **Rekomendasi desain (bukan keputusan owner):** initial scan-validation model dan digest v1 byte-exact dipilih desain untuk menjaga compatibility evidence chain.
 
-**Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+**Isian owner:** pilihan `A`; decision ref `XG-04-owner-decision-2026-12-20`; tanggal `2026-12-20`; evidence refs `PENDING machine-computation`; catatan `Ratifikasi EM6 R3 didiktekan langsung owner Patrick dalam percakapan tercatat 2026-12-20 ("setuju" atas pertanyaan ratifikasi digest byte-exact tetap, writer-stop boundary, trust chain), disalin verbatim oleh agent sebagai juru ketik; owner tetap satu-satunya pemutus. Digest v1 byte-exact tetap — tidak ada amendment v2. Field digest mesin menyusul.`
 - decisionClosureVersion: `xg-decision-closure-v2`
 - technicalVerdict: `________`
-- ownerDisposition: `________`
+- ownerDisposition: `ACCEPT`
 - structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
 - numericMeasurements: `[]`
-- decisionStatus: `UNDECIDED`
-- chosenOptionId: `________`
+- decisionStatus: `DECIDED`
+- chosenOptionId: `A`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`

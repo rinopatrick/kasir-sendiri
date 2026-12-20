@@ -52,6 +52,14 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
       "sha256": "59b271ae1bbcb1d31d41929817f4b16fb439eb4f31520b5ad1d5ce98920a7138"
     }
   ],
+  "negativeBlobDigestVectors": [
+    {
+      "contentBytes": "abc",
+      "id": "BV-N1-digest-mismatch",
+      "incorrectSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "rejectReason": "blob-digest-mismatch"
+    }
+  ],
   "negativeVectors": [
     {
       "id": "CV-N1-duplicate-key",

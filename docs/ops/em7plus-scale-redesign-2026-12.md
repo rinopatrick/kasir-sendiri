@@ -1078,6 +1078,8 @@ def main():
    vectorResults.append({'id':v['id'],'expected':'reject','pass':bad})
   for v in spec['blobDigestVectors']:
    vectorResults.append({'id':v['id'],'expected':'accept','pass':hashlib.sha256(v['contentBytes'].encode()).hexdigest()==v['sha256']})
+  for v in spec.get('negativeBlobDigestVectors',[]):
+   vectorResults.append({'id':v['id'],'expected':'reject','pass':hashlib.sha256(v['contentBytes'].encode()).hexdigest()!=v['incorrectSha256']})
  except Exception as e:specFail.append('canonical-spec-invalid')
  fixtures=[];fixtureLoadFailures=[]
  try:fixtures=strict_json_bytes((ROOT/FIXTURE_PATH).read_bytes())['fixtures']

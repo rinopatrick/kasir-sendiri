@@ -5495,14 +5495,14 @@ Matrix ini adalah fail-closed dispatch/acceptance boundary. Ia membedakan pekerj
 | Dependency ID | Authoritative artifact/amendment required | Blocks storage-schema implementation | Blocks semantic storage drill | Blocks WS-04 rehearsal | Blocks production signing | Blocks production GO | Current status | Permissible temporary fixture scope | Exact STOP output |
 |---|---|---|---|---|---|---|---|---|---|
 | DEP-REG-01 / ADV-05/06 | ratified `crossdesign-artifact-registry` machine artifact + closure matrix ADV/XG, schema versions, producer/consumer, digest, invalidation edges, retention/dependency-order dimensions | yes untuk artifact-specific rows absent/partial/blocked | yes untuk semantic/oracle drills | yes | yes | yes | candidate R5 exists but non-authoritative/pre-review/upstream-moving; artifact-CAS family deferred-out-of-scope; R2/R3 digest movement triggers refresh requirement | generic CAS primitives + synthetic fixture inventory only | `STOP_CROSSDESIGN_REGISTRY_NOT_RATIFIED_OR_STALE` |
-| DEP-ENV-01 | `artifact-envelope-transport.v1`: payload disposition, byte-count/digest, detached pairing, publish/recovery matrix | yes untuk detached artifact-specific envelopes | yes untuk detached tamper/relocation oracle | yes | yes | yes | unresolved cross-design `payloadBytes` collision | embedded synthetic fixture only | `STOP_UNRESOLVED_DETACHED_ENVELOPE_TRANSPORT` |
-| DEP-TAX-01 | canonical environment/dataClass/copyRole/mutationOverlay mapping registry | partial: triplet dapat enforced; copyRole/mutationOverlay artifact-specific blocked | yes untuk controlled-clone substitution oracle | yes | yes | yes | WS-04 B2 + enum mismatch unresolved | triplet negative tests on synthetic fixtures | `STOP_UNRESOLVED_ENVIRONMENT_TAXONOMY_MAPPING` |
-| DEP-ADV11-01 / ADV-11 | EM6 boundary-awareness amendment/owner-frozen binding | yes untuk EM6 boundary-dependent artifact enforcement | yes | yes (R6) | yes | yes | open | generic hash/relocation fixture only | `STOP_ADV11_EM6_BOUNDARY_AWARENESS_ABSENT` |
-| DEP-ADV12-01 / ADV-12 | `movement-cost-reconstruction-proof.v1` schema/algorithm/digest chain + WS-01→WS-03 interface | yes untuk cost-proof artifact schema/inventory | yes untuk baseline/cost proof drill | yes (R3) | yes | yes | absent-pending-amendment | WS-01 artifact fixture byte/hash validation only, no baseline proof claim | `STOP_ADV12_COST_RECONSTRUCTION_INTERFACE_ABSENT` |
-| DEP-ADV1314-01 / ADV-13/14/C-16 | `_cf_session` faithful export amendment: pre-drop canonical streaming digests, combined control-plane digest, recovery/drop semantics, `_cf_session` binding | yes untuk `_cf_*` control export artifact-specific implementation | yes | yes | yes | yes | unresolved; `controlExportFaithfulness` harus tetap `UNRESOLVED-ADV14` | export byte/hash preservation fixture only, no faithfulness claim | `STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED` |
-| DEP-ADV15-01 / ADV-15 | canonical `exactGenesisDigest` / `migrationArtifactSha256` registry invariant and exact-lineage binding | yes untuk lineage/genesis artifact enforcement | yes untuk first-write continuity oracle | yes (R7) | yes | yes | local WS-04 correction exists but merged registry invariant absent | synthetic lineage fixtures only | `STOP_ADV15_GENESIS_DIGEST_BINDING_ABSENT` |
-| DEP-ADV17-01 / ADV-17 | route-constraint proof artifact/validator | yes untuk route-constraint artifact storage enforcement | yes untuk bridge/router oracle drill | yes (R7) | yes | yes | open | generic evidence fixture only | `STOP_ADV17_ROUTE_CONSTRAINT_PROOF_ABSENT` |
-| DEP-ADV19-01 / ADV-19 | canonical movement ordering/ordinal family amendment + proof artifacts | yes untuk ordering artifact enforcement | yes untuk baseline/copy/reconcile oracle | yes (R3/R5) | yes | yes | open | synthetic ordering fixtures only | `STOP_ADV19_MOVEMENT_ORDERING_UNRESOLVED` |
+| DEP-ENV-01 | `artifact-envelope-transport.v1`: payload disposition, byte-count/digest, detached pairing, publish/recovery matrix | yes untuk detached artifact-specific envelopes | yes untuk detached tamper/relocation oracle | yes | yes | yes | design amendment candidate `dep-env-01-artifact-envelope-transport-v1-2026-12.md` satisfiable-at-design-level; STOP active pending owner registry ratification/runtime proof | embedded synthetic fixture only | `STOP_UNRESOLVED_DETACHED_ENVELOPE_TRANSPORT` |
+| DEP-TAX-01 | canonical environment/dataClass/copyRole/mutationOverlay mapping registry | partial: triplet dapat enforced; copyRole/mutationOverlay artifact-specific blocked | yes untuk controlled-clone substitution oracle | yes | yes | yes | design amendment candidate `dep-tax-01-environment-taxonomy-mapping-v1-2026-12.md` satisfiable-at-design-level; STOP active pending owner registry ratification/runtime proof | triplet negative tests on synthetic fixtures | `STOP_UNRESOLVED_ENVIRONMENT_TAXONOMY_MAPPING` |
+| DEP-ADV11-01 / ADV-11 | EM6 boundary-awareness amendment/owner-frozen binding | yes untuk EM6 boundary-dependent artifact enforcement | yes | yes (R6) | yes | yes | owner mode decision absent; binding amendment candidate `dep-adv11-01-em6-boundary-awareness-binding-v1-2026-12.md` exists; STOP active | generic hash/relocation fixture only | `STOP_ADV11_EM6_BOUNDARY_AWARENESS_ABSENT` |
+| DEP-ADV12-01 / ADV-12 | `movement-cost-reconstruction-proof.v1` schema/algorithm/digest chain + WS-01→WS-03 interface | yes untuk cost-proof artifact schema/inventory | yes untuk baseline/cost proof drill | yes (R3) | yes | yes | design amendment candidate `dep-adv12-01-movement-cost-reconstruction-proof-v1-2026-12.md` satisfiable-at-design-level; STOP active pending ratification/runtime proof | WS-01 artifact fixture byte/hash validation only, no baseline proof claim | `STOP_ADV12_COST_RECONSTRUCTION_INTERFACE_ABSENT` |
+| DEP-ADV1314-01 / ADV-13/14/C-16 | `_cf_session` faithful export amendment: pre-drop canonical streaming digests, combined control-plane digest, recovery/drop semantics, `_cf_session` binding | yes untuk `_cf_*` control export artifact-specific implementation | yes | yes | yes | yes | design amendment candidate `dep-adv1314-01-copyforward-control-export-predrop-digest-v1-2026-12.md` satisfiable-at-design-level; `controlExportFaithfulness` tetap `UNRESOLVED-ADV14`; STOP active | export byte/hash preservation fixture only, no faithfulness claim | `STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED` |
+| DEP-ADV15-01 / ADV-15 | canonical `exactGenesisDigest` / `migrationArtifactSha256` registry invariant and exact-lineage binding | yes untuk lineage/genesis artifact enforcement | yes untuk first-write continuity oracle | yes (R7) | yes | yes | design amendment candidate `dep-adv15-01-exact-genesis-digest-invariant-v1-2026-12.md` satisfiable-at-design-level; STOP active pending ratification/runtime proof | synthetic lineage fixtures only | `STOP_ADV15_GENESIS_DIGEST_BINDING_ABSENT` |
+| DEP-ADV17-01 / ADV-17 | route-constraint proof artifact/validator | yes untuk route-constraint artifact storage enforcement | yes untuk bridge/router oracle drill | yes (R7) | yes | yes | design amendment candidate `dep-adv17-01-report-constraint-proof-v1-2026-12.md` satisfiable-at-design-level; STOP active pending ratification/runtime proof | generic evidence fixture only | `STOP_ADV17_ROUTE_CONSTRAINT_PROOF_ABSENT` |
+| DEP-ADV19-01 / ADV-19 | canonical movement ordering/ordinal family amendment + proof artifacts | yes untuk ordering artifact enforcement | yes untuk baseline/copy/reconcile oracle | yes (R3/R5) | yes | yes | design amendment candidate `dep-adv19-01-copyforward-movement-ordering-proof-v1-2026-12.md` satisfiable-at-design-level; STOP active pending ratification/runtime proof | synthetic ordering fixtures only | `STOP_ADV19_MOVEMENT_ORDERING_UNRESOLVED` |
 | DEP-XG25-01 | XG-25 owner custody decisions/packet + Lane-25 R2-B10 executable hard-gate/verifier/vectors; R2-B01..R2-B09 satisfied hanya pada docs-contract trust round-15 READY-INTEGRATE | yes untuk trust-custody semantic enforcement | yes untuk custody negative oracle | yes | yes | yes | owner gate open; trust round-15 docs-contract READY-INTEGRATE; R2-B10 executable machine hard gate tetap open | retain/replicate public custody fixture bytes dengan dual-identity seam binding; no production verification claim | `STOP_XG25_CUSTODY_CONTRACT_OR_DECISION_ABSENT` |
 | DEP-EM7P-01 | EM7+ proposal ratification untuk rows `proposal-pending-ratification` (stage workspace/scale measurement/audit chain artifacts) | yes untuk proposal artifact classes | yes | yes bila phase memakai class itu | yes | yes | proposal-pending-ratification | existing EM6 fixture classes only | `STOP_EM7PLUS_PROPOSAL_UNRATIFIED` |
 | DEP-XM-ANCHOR-01 | authoritative schema/validator for `xm-anchor-binding-manifest` required by section 1.4 | yes untuk F-XM composite enforcement | yes untuk composite loss drill pass/fail final | yes untuk composite readiness evidence | yes | yes | design floor chosen here, exact schema upstream absent | report `bytesAvailable` on synthetic package only | `STOP_XM_ANCHOR_BINDING_SCHEMA_ABSENT` |
@@ -5569,7 +5569,7 @@ Dependency entry fields exact, semuanya required:
 | `exactStopToken` | const `"NONE"` atau one STOP token exact section 15; `"NONE"` wajib exactly bila `finalReportStatus="CLOSED"`; row `STILL_BLOCKED` wajib memakai STOP token exact, bukan `"NONE"` atau synthetic token lain |
 | `finalReportStatus` | enum `CLOSED`, `STILL_BLOCKED` computed oleh section D |
 
-Closed status enum v1: `CLOSED_MACHINE_EXACT`, `CORRECT_STORAGE_FLOOR_ONLY`, `CONDITIONAL_DEFERRED_UPSTREAM_MOVING`, `HONESTLY_BLOCKED_UPSTREAM`, `OWNER_DECISION_ABSENT`, `MEASUREMENT_EVIDENCE_ABSENT`, `SCHEMA_OR_VALIDATOR_ABSENT`, `NOT_APPLICABLE`. Closed proofKind enum: `RATIFIED_AMENDMENT`, `OWNER_DECISION_RECORD`, `VALIDATOR_PASS_ARTIFACT`, `GOLDEN_VECTOR_PASS_ARTIFACT`, `MEASUREMENT_EVIDENCE_ARTIFACT`, `INDEPENDENT_REVIEW_ACCEPTANCE`, `ABSENCE_PROOF`, `NONE`. `proofKinds` array sorted unique; non-empty proof evidence harus konsisten dengan kinds yang dideklarasikan.
+Closed status enum v1: `CLOSED_MACHINE_EXACT`, `CORRECT_STORAGE_FLOOR_ONLY`, `CONDITIONAL_DEFERRED_UPSTREAM_MOVING`, `HONESTLY_BLOCKED_UPSTREAM`, `OWNER_DECISION_ABSENT`, `MEASUREMENT_EVIDENCE_ABSENT`, `SCHEMA_OR_VALIDATOR_ABSENT`, `DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE`, `NOT_APPLICABLE`. Closed proofKind enum: `RATIFIED_AMENDMENT`, `DESIGN_AMENDMENT_CANDIDATE`, `OWNER_DECISION_RECORD`, `VALIDATOR_PASS_ARTIFACT`, `GOLDEN_VECTOR_PASS_ARTIFACT`, `MEASUREMENT_EVIDENCE_ARTIFACT`, `INDEPENDENT_REVIEW_ACCEPTANCE`, `ABSENCE_PROOF`, `NONE`. `DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE` means a byte-exact design amendment candidate exists and the dependency is satisfiable at design level; it is never a closure status and always computes `STILL_BLOCKED` until owner-ratified registry/schema plus required runtime evidence exist. `DESIGN_AMENDMENT_CANDIDATE` proof refs use `schemaName="cross-design-amendment-document"`, `schemaVersion="crossdesign-amendment-r1"`, exact amendment path, and sha256 over committed git blob bytes; they are candidate provenance only, never `RATIFIED_AMENDMENT`. `proofKinds` array sorted unique; non-empty proof evidence harus konsisten dengan kinds yang dideklarasikan.
 
 #### C. Canonical transitive closure digest algorithm exact
 
@@ -5599,10 +5599,10 @@ R5/R6/R7 validation-vector foundation exact. Canonical valid input `C` adalah by
 
 | vector | exact mutation dari `C` | expected result |
 |---|---|---|
-| `ND-DIG-BLANK-001` | concat(`H`, one LF, `R1`, ..., `R15`) (insert one LF immediately after header) | sha256 `5c7871d8ccdbfb474c0edcca6658840d2756ad6992a33a2620b0d2d3f7c036d9` (length `648`), must mismatch valid digest |
-| `ND-DIG-NOFINALNL-001` | remove exactly the final LF byte dari `C` | sha256 `c1afabe7c3ad16f4b9564b52a1a03ade0f29b5690bf168e5972e3f575f963de6` (length `646`), must mismatch valid digest |
-| `ND-DIG-CRLF-001` | replace every LF byte `0x0a` with two bytes CRLF `0x0d0a` | sha256 `518d8bd1c15bff8fee37ecf22ed201d1e1a963dcc951cc2977492f168467eef3` (length `708`), must mismatch valid digest |
-| `ND-DIG-ORDER-001` | concat(`H`, `R2`, `R1`, `R3`, ..., `R15`) (swap first two complete four-line dependency entry records) | sha256 `a319eef62613d2e1004cee795c472c188e510d03faa83b6aa1e14c2c21ee22b3` (length `647`), must mismatch valid digest |
+| `ND-DIG-BLANK-001` | concat(`H`, one LF, `R1`, ..., `R15`) (insert one LF immediately after header) | sha256 `f7ac50bf649a4d75b9e0a149e25f5dd21642534499820cd254b5b23fd133949a` (length `734`), must mismatch valid digest |
+| `ND-DIG-NOFINALNL-001` | remove exactly the final LF byte dari `C` | sha256 `30344cc3bebc0dcdc483aeefbce830d115a57996ed9a2050255ff5bcfc48410f` (length `732`), must mismatch valid digest |
+| `ND-DIG-CRLF-001` | replace every LF byte `0x0a` with two bytes CRLF `0x0d0a` | sha256 `16fa943a24ae261ba2f02c57ed2ed1df782c2db43c2e0b1ef2cf00f5e9bf1df9` (length `794`), must mismatch valid digest |
+| `ND-DIG-ORDER-001` | concat(`H`, `R2`, `R1`, `R3`, ..., `R15`) (swap first two complete four-line dependency entry records) | sha256 `366814e1273e10529ac09352558095792f0788d6138518a51771c6bab3785895` (length `733`), must mismatch valid digest |
 
 Canonical-JSON machine vectors memakai test schema kecil dengan exact keys lowercase `a` dan `b`, integer decimal strings, no insignificant whitespace, key order sorted, dan no trailing newline. Valid baseline object bytes adalah hex `7b2261223a2231222c2262223a2232227d` (UTF-8 text `{"a":"1","b":"2"}`, length `17`, sha256 `21f76dfbfe6dfe21f762080ef484112cf2952974cef30741fd1931e1c6d92112`). Negative vector exact:
 
@@ -5617,7 +5617,7 @@ Digest values di atas dihitung atas mutated bytes persis; valid validator tidak 
 
 Namespace/closure semantics exact: closure graph hanya berisi `DEP-*` entries. `upstreamRequirementIds[]` dan `sourceFindings[]` adalah provenance/evidence obligations yang dimiliki oleh dependency entry tersebut; mereka tidak membentuk recursive node tambahan. Requirement upstream dianggap `SATISFIED` untuk satu dependency hanya bila dependency owner-nya `CLOSED` dengan proof artifacts yang coverage-nya menyebut requirement id itu; selain itu `BLOCKED`. Karena semua proof coverage refs tetap object refs typed, tidak ada evaluasi prose. `sourceFindings[]` encoding exact adalah id individual uppercase/lowercase stable token; range notation seperti `WS04-B1..B10` dilarang dalam machine object dan harus sudah diexpand sebelum serialization.
 
-Algorithm validation: duplicate dependency id invalid; duplicate id dalam satu array invalid; unsorted array dinormalisasi hanya untuk digest setelah object shape validation, tetapi artifact serialization wajib sudah sorted; id `DEP-*` yang hilang dari entries invalid; requirement upstream non-`DEP-*` tidak dianggap hilang tetapi tetap masuk digest. Digest output lowercase hex64. Embedded golden vector di section G mempunyai expected digest exact `2e1ab8dbfa3091d0efb3df2dd1280ac2eff0c33d4d1b5746c16f813b9b502117`; validator yang menghasilkan nilai lain untuk object itu invalid.
+Algorithm validation: duplicate dependency id invalid; duplicate id dalam satu array invalid; unsorted array dinormalisasi hanya untuk digest setelah object shape validation, tetapi artifact serialization wajib sudah sorted; id `DEP-*` yang hilang dari entries invalid; requirement upstream non-`DEP-*` tidak dianggap hilang tetapi tetap masuk digest. Digest output lowercase hex64. Embedded golden vector di section G mempunyai expected digest exact `dfdcb70b5615ba5a03b734456c0c430cd3035034799baa8dc8b81ba1421e84ff`; validator yang menghasilkan nilai lain untuk object itu invalid.
 
 #### D. Final-report closure computation exact
 
@@ -6048,8 +6048,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
   },
   "registryReference": {
     "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
-    "gitObject": "2740b7a9e9a8d445e7d5df1993bea95955b8bbd8",
-    "blobSha256": "90311bb9337e0528672ad9e64d0afcde4f0851ce27dc11d3086544b3276f9dc5",
+    "gitObject": "315b948c369963a1031315e9dd6c6f71a8542998",
+    "blobSha256": "dbd2ed94fc2432619822c3f2f4ae5496a9504a25494aa7e754f2f077b7cb5433",
     "authorityState": "AMENDMENT_CANDIDATE_NON_AUTHORITATIVE"
   },
   "dependencies": [
@@ -6063,8 +6063,15 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       ],
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
-      "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofArtifacts": [],
+      "status": "OWNER_DECISION_ABSENT",
+      "proofArtifacts": [
+        {
+          "schemaName": "cross-design-amendment-document",
+          "schemaVersion": "crossdesign-amendment-r1",
+          "objectRef": "docs/ops/cross-design-amendments/dep-adv11-01-em6-boundary-awareness-binding-v1-2026-12.md",
+          "sha256": "a07a4d7e3372a0388727b216c99222ec0c7afe0d9bccc3dcc89c3343b47ea79c"
+        }
+      ],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
@@ -6087,7 +6094,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "exactStopToken": "STOP_ADV11_EM6_BOUNDARY_AWARENESS_ABSENT",
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
-        "NONE"
+        "DESIGN_AMENDMENT_CANDIDATE"
       ],
       "upstreamRequirementIds": [],
       "upstreamProofCoverage": []
@@ -6102,8 +6109,15 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       ],
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
-      "status": "SCHEMA_OR_VALIDATOR_ABSENT",
-      "proofArtifacts": [],
+      "status": "DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE",
+      "proofArtifacts": [
+        {
+          "schemaName": "cross-design-amendment-document",
+          "schemaVersion": "crossdesign-amendment-r1",
+          "objectRef": "docs/ops/cross-design-amendments/dep-adv12-01-movement-cost-reconstruction-proof-v1-2026-12.md",
+          "sha256": "a6cbaa7b3b32cbef84fd9edf618b0bb549ddf6533f493e5b8e06a69cc3483c24"
+        }
+      ],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
@@ -6126,7 +6140,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "exactStopToken": "STOP_ADV12_COST_RECONSTRUCTION_INTERFACE_ABSENT",
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
-        "NONE"
+        "DESIGN_AMENDMENT_CANDIDATE"
       ],
       "upstreamRequirementIds": [],
       "upstreamProofCoverage": []
@@ -6143,8 +6157,15 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       ],
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
-      "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofArtifacts": [],
+      "status": "DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE",
+      "proofArtifacts": [
+        {
+          "schemaName": "cross-design-amendment-document",
+          "schemaVersion": "crossdesign-amendment-r1",
+          "objectRef": "docs/ops/cross-design-amendments/dep-adv1314-01-copyforward-control-export-predrop-digest-v1-2026-12.md",
+          "sha256": "9ac628c67828dc0204605bdf1a064feabf405311020dcbca7287ff874afe7da3"
+        }
+      ],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
@@ -6167,7 +6188,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "exactStopToken": "STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED",
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
-        "NONE"
+        "DESIGN_AMENDMENT_CANDIDATE"
       ],
       "upstreamRequirementIds": [],
       "upstreamProofCoverage": []
@@ -6182,8 +6203,15 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       ],
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
-      "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofArtifacts": [],
+      "status": "DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE",
+      "proofArtifacts": [
+        {
+          "schemaName": "cross-design-amendment-document",
+          "schemaVersion": "crossdesign-amendment-r1",
+          "objectRef": "docs/ops/cross-design-amendments/dep-adv15-01-exact-genesis-digest-invariant-v1-2026-12.md",
+          "sha256": "15c680530100484d9c40c652072f0c94032ee9a5702e6c71bb24ee7bd4283024"
+        }
+      ],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
@@ -6206,7 +6234,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "exactStopToken": "STOP_ADV15_GENESIS_DIGEST_BINDING_ABSENT",
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
-        "NONE"
+        "DESIGN_AMENDMENT_CANDIDATE"
       ],
       "upstreamRequirementIds": [],
       "upstreamProofCoverage": []
@@ -6221,8 +6249,15 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       ],
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
-      "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofArtifacts": [],
+      "status": "DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE",
+      "proofArtifacts": [
+        {
+          "schemaName": "cross-design-amendment-document",
+          "schemaVersion": "crossdesign-amendment-r1",
+          "objectRef": "docs/ops/cross-design-amendments/dep-adv17-01-report-constraint-proof-v1-2026-12.md",
+          "sha256": "87100db60b3fbf5e4242bc17893f2a4e69cbbec8ad9a7897c4255d47b408a987"
+        }
+      ],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
@@ -6245,7 +6280,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "exactStopToken": "STOP_ADV17_ROUTE_CONSTRAINT_PROOF_ABSENT",
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
-        "NONE"
+        "DESIGN_AMENDMENT_CANDIDATE"
       ],
       "upstreamRequirementIds": [],
       "upstreamProofCoverage": []
@@ -6260,8 +6295,15 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       ],
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
-      "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofArtifacts": [],
+      "status": "DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE",
+      "proofArtifacts": [
+        {
+          "schemaName": "cross-design-amendment-document",
+          "schemaVersion": "crossdesign-amendment-r1",
+          "objectRef": "docs/ops/cross-design-amendments/dep-adv19-01-copyforward-movement-ordering-proof-v1-2026-12.md",
+          "sha256": "01064a952be8b7093a765597ef32e02c59392bfdcf0a9c8f9b4068ba8c0964a2"
+        }
+      ],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
@@ -6284,7 +6326,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "exactStopToken": "STOP_ADV19_MOVEMENT_ORDERING_UNRESOLVED",
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
-        "NONE"
+        "DESIGN_AMENDMENT_CANDIDATE"
       ],
       "upstreamRequirementIds": [],
       "upstreamProofCoverage": []
@@ -6377,8 +6419,15 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       ],
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
-      "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofArtifacts": [],
+      "status": "DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE",
+      "proofArtifacts": [
+        {
+          "schemaName": "cross-design-amendment-document",
+          "schemaVersion": "crossdesign-amendment-r1",
+          "objectRef": "docs/ops/cross-design-amendments/dep-env-01-artifact-envelope-transport-v1-2026-12.md",
+          "sha256": "9c0718eaad468131067417178c23bc221167122708729b71d80ba11a26bafcb1"
+        }
+      ],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
@@ -6401,7 +6450,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "exactStopToken": "STOP_UNRESOLVED_DETACHED_ENVELOPE_TRANSPORT",
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
-        "NONE"
+        "DESIGN_AMENDMENT_CANDIDATE"
       ],
       "upstreamRequirementIds": [],
       "upstreamProofCoverage": []
@@ -6524,8 +6573,15 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       ],
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
-      "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofArtifacts": [],
+      "status": "DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE",
+      "proofArtifacts": [
+        {
+          "schemaName": "cross-design-amendment-document",
+          "schemaVersion": "crossdesign-amendment-r1",
+          "objectRef": "docs/ops/cross-design-amendments/dep-tax-01-environment-taxonomy-mapping-v1-2026-12.md",
+          "sha256": "c23f886519882c1427536e0c35d110650a014c8ba9253013d525dde781625c7b"
+        }
+      ],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
@@ -6548,7 +6604,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "exactStopToken": "STOP_UNRESOLVED_ENVIRONMENT_TAXONOMY_MAPPING",
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
-        "NONE"
+        "DESIGN_AMENDMENT_CANDIDATE"
       ],
       "upstreamRequirementIds": [],
       "upstreamProofCoverage": []
@@ -7024,7 +7080,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "upstreamProofCoverage": []
     }
   ],
-  "transitiveClosureDigest": "2e1ab8dbfa3091d0efb3df2dd1280ac2eff0c33d4d1b5746c16f813b9b502117",
+  "transitiveClosureDigest": "dfdcb70b5615ba5a03b734456c0c430cd3035034799baa8dc8b81ba1421e84ff",
   "overallFixtureOutput": {
     "schema": "artifact-cas-fixture-output.v1",
     "coverageState": "UPSTREAM_BLOCKED",
@@ -7069,6 +7125,32 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
     "testEvidenceRefs": []
   }
 }
+```
+
+#### G1. Round-1 cross-design amendment propagation evidence (byte-exact)
+
+Row digest rule: prose-row sha256 is SHA-256 over exact UTF-8 bytes of the single markdown table row without trailing newline. Machine-row sha256 is SHA-256 over canonical compact JSON bytes of the dependency entry (UTF-16 key ordering, no whitespace). These digests prove decisive before/after row movement; they are not closure evidence. Amendment sha256 is over committed git blob bytes.
+
+| dependency | prose row before sha256 | prose row after sha256 | machine row before sha256 | machine row after sha256 | amendment blob sha256 |
+|---|---|---|---|---|---|
+| `DEP-ENV-01` | `2f866d342730d91b80c71048cbeeded0c260ef79d59ac6241fd572c7ffca0896` | `d927737d4b10a16a0631b9135cf2bca6bfcad6a18faf4f0c78e4bec31c8ff9f1` | `b714ed3293fcd77d65a14925cf1094cd27c4fc3fd55534a009252263e7d93123` | `bf60a28c252cffaf7c14e2748640f79359360d34bf77a5a242b68efa71fa5960` | `9c0718eaad468131067417178c23bc221167122708729b71d80ba11a26bafcb1` |
+| `DEP-TAX-01` | `c2a62f604c6ae9cf1f97f35949a8dbb510bf634381e6c952450903626d00a0f7` | `6a395f5ee089a98645bb89778771045b9009888b7dec6a0e3d4ffa2b2dd93f77` | `cab9a74affa1edeeca60312e8d1cff114f296ea5b906092f967aacd352b35a95` | `5d96ca4151d65b04b16ee70ff585f6bfdbcfdc1ce787f9439aee7505e1df7e07` | `c23f886519882c1427536e0c35d110650a014c8ba9253013d525dde781625c7b` |
+| `DEP-ADV11-01` | `db06d740b50b147cb8363648f65f369aa3ef3d92338ae5ef39fabcc5631cec59` | `4f05d1959f5507b737a5da03860b7dcf10b95d7466c92ef7cdd6a328bf97e1ca` | `720eb4b862eea9a6cef6518d2f694fab6715dad43012d6ecc9ad907381ece71d` | `de2937837a94ad350890e7fc0f48c1394bca6f2c3a07f0bb6ec6e783f2b971ac` | `a07a4d7e3372a0388727b216c99222ec0c7afe0d9bccc3dcc89c3343b47ea79c` |
+| `DEP-ADV12-01` | `3e19142b5b30d5cafc37a8e08a7a4eca9027c9d17983e3e470a6e102007b7987` | `29e2535bdbe6a0f6fc638b4c58e8d681c974991511300d220b9df2302fb68427` | `556648902a7e382954c3faa8fa8adfdb671c77ef4ddea51e98b377d916427c60` | `937bfb8bdc9bafc61ecf325d7d60c3157d7d96f0cad54970401416c14a42dcde` | `a6cbaa7b3b32cbef84fd9edf618b0bb549ddf6533f493e5b8e06a69cc3483c24` |
+| `DEP-ADV1314-01` | `2b2be40c00368529f4ff74ce268eb82dbc3f03ea19bdb913a0022982880885f7` | `edd0de1244000a05e10d3b81bef4165d3d341b6aaaffda1a84e0150f46dd34b8` | `9009414879ad8b9e40da602ebe5f3da47e0177c8137e4d403e8f774653b38359` | `f68f3995ef984fdc0a11967a9a5929c8e2e0446b4d615509fc9c869985ebe6a0` | `9ac628c67828dc0204605bdf1a064feabf405311020dcbca7287ff874afe7da3` |
+| `DEP-ADV15-01` | `dc62b67867d89ec9a9c88a202be0e51a00a7e2d1b434fceff77ec7b75b9f4a4e` | `9a8175c767322a5cf1170cb31ed3959ff6061fc54533acbb7e1c3e2bc27766a0` | `dffa16b7e9fc4ca2c73894d374cc78a9d2b0a48cdfe9a2dd871f06bda397a93c` | `aaa476da724827c1f1bacf8df4a8cd2dc883a2e98a5a02075589d945db44cb75` | `15c680530100484d9c40c652072f0c94032ee9a5702e6c71bb24ee7bd4283024` |
+| `DEP-ADV17-01` | `034258296c5beaeb87a98613000f134354a6b5510993046d6e0e11a0aa62ba61` | `345e6da81549c678b48d153a431c7b33f116c7893f41c73632f66949ac539d77` | `1769c1e84c396d3a35d1bb56f396f3e6dec85a850721476e6e6bbe26071db2fc` | `10f9a428c563e4ce404498837051849c54ba3e713a3e115238065478e519e269` | `87100db60b3fbf5e4242bc17893f2a4e69cbbec8ad9a7897c4255d47b408a987` |
+| `DEP-ADV19-01` | `632074e9ada5fbbe13f8110146100db8176557f80e44917d3fcbec60cb2c624a` | `84cbc6fb50a5e2e63df5e396519fd7a15f0e53c625fe3efe550e2773c960ae96` | `c1b04be9fa23bc81d5381dc566ff927e62fbed8416890421b185f81e031778c7` | `eb7ac4d980aa4a56a3eb8ec5dd7224d3c50b4999bbbf6d17fbc81d235bf91683` | `01064a952be8b7093a765597ef32e02c59392bfdcf0a9c8f9b4068ba8c0964a2` |
+
+Machine propagation effect exact: eight rows now carry `proofKinds=["DESIGN_AMENDMENT_CANDIDATE"]` and one typed candidate amendment ref. Seven rows use status `DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE`; `DEP-ADV11-01` uses `OWNER_DECISION_ABSENT` because the owner mode choice is still undecided. Every row keeps its original exact STOP token and `finalReportStatus="STILL_BLOCKED"`; applicability expansion still blocks all fifteen rows. `DEP-REG-01` remains owner/upstream STOP and this propagation does not ratify the registry. Updated closure digest `dfdcb70b5615ba5a03b734456c0c430cd3035034799baa8dc8b81ba1421e84ff` is computed from the modified status bytes exactly by section C; all negative digest vectors in section C were recomputed against the same byte grammar.
+
+
+#### G2. Round-1 propagation consistency sweep transcript
+
+Sweep ini dieksekusi terhadap working tree propagation sebelum commit final: embedded validator setiap amendment diekstrak strict dan dijalankan; stop token teks amendment dicocokkan dengan machine rows; object refs dicocokkan dengan committed git blob bytes; scope file diverifikasi. Transcript adalah evidence consistency docs-only, bukan independent review dan bukan closure proof.
+
+```json
+{"allDependencyRowsStillBlocked":true,"dependencyClosureDigest":"dfdcb70b5615ba5a03b734456c0c430cd3035034799baa8dc8b81ba1421e84ff","dependencyRowCount":"15","embeddedValidatorExtractionPassCount":"8","fileScope":{"allowed":true,"files":["docs/ops/artifact-cas-retention-contract-2026-12.md","docs/ops/cross-design-amendments/dep-adv11-01-em6-boundary-awareness-binding-v1-2026-12.md","docs/ops/cross-design-amendments/dep-adv12-01-movement-cost-reconstruction-proof-v1-2026-12.md","docs/ops/cross-design-amendments/dep-adv1314-01-copyforward-control-export-predrop-digest-v1-2026-12.md","docs/ops/cross-design-amendments/dep-adv15-01-exact-genesis-digest-invariant-v1-2026-12.md","docs/ops/cross-design-amendments/dep-adv17-01-report-constraint-proof-v1-2026-12.md","docs/ops/cross-design-amendments/dep-adv19-01-copyforward-movement-ordering-proof-v1-2026-12.md","docs/ops/cross-design-amendments/dep-env-01-artifact-envelope-transport-v1-2026-12.md","docs/ops/cross-design-amendments/dep-tax-01-environment-taxonomy-mapping-v1-2026-12.md"]},"generatedAtUtcMicros":"0","nonClaims":["NOT_REGISTRY_RATIFICATION","NOT_INDEPENDENT_ACCEPTANCE","NOT_RUNTIME_EVIDENCE","NOT_PRODUCTION_GO"],"propagatedRowCount":"8","rows":[{"amendmentPath":"docs/ops/cross-design-amendments/dep-adv11-01-em6-boundary-awareness-binding-v1-2026-12.md","dependencyId":"DEP-ADV11-01","embeddedValidatorExtraction":"PASS","stopTokenPresent":true},{"amendmentPath":"docs/ops/cross-design-amendments/dep-adv12-01-movement-cost-reconstruction-proof-v1-2026-12.md","dependencyId":"DEP-ADV12-01","embeddedValidatorExtraction":"PASS","stopTokenPresent":true},{"amendmentPath":"docs/ops/cross-design-amendments/dep-adv1314-01-copyforward-control-export-predrop-digest-v1-2026-12.md","dependencyId":"DEP-ADV1314-01","embeddedValidatorExtraction":"PASS","stopTokenPresent":true},{"amendmentPath":"docs/ops/cross-design-amendments/dep-adv15-01-exact-genesis-digest-invariant-v1-2026-12.md","dependencyId":"DEP-ADV15-01","embeddedValidatorExtraction":"PASS","stopTokenPresent":true},{"amendmentPath":"docs/ops/cross-design-amendments/dep-adv17-01-report-constraint-proof-v1-2026-12.md","dependencyId":"DEP-ADV17-01","embeddedValidatorExtraction":"PASS","stopTokenPresent":true},{"amendmentPath":"docs/ops/cross-design-amendments/dep-adv19-01-copyforward-movement-ordering-proof-v1-2026-12.md","dependencyId":"DEP-ADV19-01","embeddedValidatorExtraction":"PASS","stopTokenPresent":true},{"amendmentPath":"docs/ops/cross-design-amendments/dep-env-01-artifact-envelope-transport-v1-2026-12.md","dependencyId":"DEP-ENV-01","embeddedValidatorExtraction":"PASS","stopTokenPresent":true},{"amendmentPath":"docs/ops/cross-design-amendments/dep-tax-01-environment-taxonomy-mapping-v1-2026-12.md","dependencyId":"DEP-TAX-01","embeddedValidatorExtraction":"PASS","stopTokenPresent":true}],"schema":"crossdesign-amendment-propagation-sweep.v1","stopTokenTextMatchPassCount":"8"}
 ```
 
 DEP-XG25-01 proof coverage resolution exact (XCSEAM-R1-03 remediation): `LANE25-R2-B01..B09` coverage entries menunjuk typed coverage artifact `kasir-sendiri.lane25-r2-docs-contract-coverage.v1` (canonical digest `603f0a5cfea5a7ebc9fe13810cdc4bee2b61f3c9cb7c8609117e85148da8930f`, embedded machine object di `docs/ops/trust-cas-cross-contract-seam-r1-2026-12.md` section 3.6A). Artifact itu memetakan setiap exact requirement id ke digest-pinned trust runbook evidence tokens + round-15 review ref, sehingga coverage machine-resolvable per requirement — bukan prose verdict. Status artifact `SATISFIED_DOCS_CONTRACT` adalah docs-contract coverage saja dengan non-claims eksplisit (`NOT_EXECUTABLE_VERIFICATION`/`NOT_PRODUCTION_GO`/`NOT_REGISTRY_RATIFIED`); ia tidak mengubah `OWNER_DECISION_ABSENT`/`STILL_BLOCKED` status dependency ini, dan `LANE25-R2-B10`/`XG-25` tetap `BLOCKED` tanpa proof ref.

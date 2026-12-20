@@ -274,7 +274,7 @@ ADR 0025/0026 sudah menutup canonical serializer/export object-size blockers his
 
 ## 5. Target architecture contract EM7+
 
-Kontrak berikut adalah rekomendasi desain yang harus diratifikasi owner sebelum implementation freeze dibuka. Label artifact/format di sini bersifat proposal versioned contract, bukan authority final.
+Kontrak berikut adalah design contract candidates yang harus diratifikasi owner sebelum implementation freeze dibuka. Untuk topik yang sudah diamendemen, machine authority design-level berada pada artifacts EM7P-SUP-01/02/03/04/07A yang dirujuk; authority tersebut bukan owner ratification dan bukan final production authority.
 
 ### 5.1 Prinsip non-negotiable
 

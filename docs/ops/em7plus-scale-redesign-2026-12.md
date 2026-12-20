@@ -742,7 +742,7 @@ fail 0
 cancelled 0
 skipped 0
 todo 0
-duration_ms 86959.6607
+duration_ms 56183.4151
 ```
 
 Karena lane ini docs-only, verify membuktikan baseline repo/test suite tetap hijau; ia bukan bukti implementation EM7–EM10 streaming.

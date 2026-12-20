@@ -344,7 +344,7 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 
 **Pilihan owner dan consequence exact:**
 
-- [ ] **A — setujui policy exact moving-average cost + unfreeze sempit WS-01 + rehearsal/runbook diulang.** Consequence: WS-01 boleh dikerjakan sesuai XG-01; rehearsal lama invalid karena migration semantics berubah; ini bukan izin WS-02.
+- [x] **A — setujui policy exact moving-average cost + unfreeze sempit WS-01 + rehearsal/runbook diulang.** Consequence: WS-01 boleh dikerjakan sesuai XG-01; rehearsal lama invalid karena migration semantics berubah; ini bukan izin WS-02.
 - [ ] **B — tolak policy/perbaikan WS-01.** Consequence: WS-01 STOP; cost self-poisoning tetap blocker; migration production tetap NO-GO.
 - [ ] **C — minta amendment policy.** Consequence: WS-01 STOP sampai amendment tertulis; implementer tidak boleh memilih variant cost sendiri.
 
@@ -354,15 +354,15 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 
 **Rekomendasi desain (bukan keputusan owner):** gunakan exact integer authority di semua mode transisional; floating compatibility REAL bukan sumber kebenaran.
 
-**Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+**Isian owner:** pilihan `A`; decision ref `XG-02-owner-decision-2026-12-20`; tanggal `2026-12-20`; evidence refs `PENDING machine-computation`; catatan `Keputusan owner Patrick didiktekan langsung dalam percakapan tercatat 2026-12-20, disalin verbatim oleh agent sebagai juru ketik atas perintah owner. Owner menyetujui policy unified system-derived moving-average cost memakai exact integer arithmetic; floating compatibility REAL bukan sumber kebenaran di mode transisional manapun. Field digest mesin menyusul — dihitung dengan tool.`.
 - decisionClosureVersion: `xg-decision-closure-v2`
-- technicalVerdict: `________`
-- ownerDisposition: `________`
+- technicalVerdict: `NOT_APPLICABLE`
+- ownerDisposition: `ACCEPT`
 - structuredAnswers: `[]`
 - compositeAnswersDigestSha256: `________`
 - numericMeasurements: `[]`
-- decisionStatus: `UNDECIDED`
-- chosenOptionId: `________`
+- decisionStatus: `DECIDED`
+- chosenOptionId: `A`
 - chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
@@ -380,7 +380,7 @@ Rows ini tetap undecided/amendment-required. Tabel membuat dependency, consequen
 - closureEvidenceComplete: `________`
 - blockingExceptions: `________`
 - closedAtUtc: `________`
-- [ ] Owner menutup disposition XG-02 secara tertulis. Paraf owner `________`; saksi `________`
+- [ ] Owner menutup disposition XG-02 secara tertulis. Paraf owner `Patrick (didiktekan, menunggu paraf fisik)`; saksi `BELUM ADA — owner perlu menunjuk saksi`
 
 ---
 

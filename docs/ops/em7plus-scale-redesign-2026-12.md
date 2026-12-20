@@ -729,20 +729,17 @@ Perintah wajib lane ini: `npm run verify`.
 
 Worktree fresh awalnya tidak mempunyai `node_modules`, sehingga remediasi environment dilakukan dengan `npm ci --ignore-scripts`. Output: 27 packages ditambahkan, 28 packages diaudit, 0 vulnerabilities. Perintah ini tidak mengubah `package.json` atau `package-lock.json`.
 
-Run final `npm run verify` **PASS**. Angka `duration_ms` disalin sebagai bookkeeping setelah run; bookkeeping ini tidak mengubah kontrak/design/lane yang diverifikasi:
+Verifikasi lane ini dijalankan berulang dan dilaporkan tanpa cherry-pick. Run pertama setelah consistency sweep **PASS** (`duration_ms 56183.4151`, 1941/1941). Run kedua pada HEAD validator-exactness `bbf9bdf` **FAIL satu performance smoke wall-clock**: `tests/accounting-performance.test.ts` melaporkan `gl p95 324.2817ms exceeds 250ms memory-db smoke bound`, dengan 1940/1941 pass. Test file yang sama kemudian dijalankan isolated 3/3 **PASS**. Run ketiga full `npm run verify` pada HEAD `bbf9bdf` **PASS** (`duration_ms 54195.9602`, 1941/1941). Interpretasi honest: typecheck/static/functional suite hijau pada run pass, tetapi performance smoke tersebut timing-sensitive terhadap full-suite parallel load; satu failure environmental/timing tidak disembunyikan dan bukan bukti regression dari lane docs-only.
 
 ```text
-npm run typecheck                 PASS (tsc --noEmit)
-npm run check:exact-money-static  PASS (hanya baselined debt existing)
-npm test                          PASS
-tests 1941
-suites 0
-pass 1941
-fail 0
-cancelled 0
-skipped 0
-todo 0
-duration_ms 56183.4151
+npm run typecheck                 PASS pada run full yang pass (tsc --noEmit)
+npm run check:exact-money-static  PASS pada run full yang pass (hanya baselined debt existing)
+npm test                          PASS 2/3 full runs; FAIL 1/3 hanya accounting-performance wall-clock smoke
+tests per run                     1941
+full pass counts                  1941/1941, 1940/1941, 1941/1941
+isolated accounting-performance   PASS 3/3
+pass-run durations                56183.4151 ms; 54195.9602 ms
+failing observation               gl p95 324.2817ms > 250ms
 ```
 
 Karena lane ini docs-only, verify membuktikan baseline repo/test suite tetap hijau; ia bukan bukti implementation EM7–EM10 streaming.

@@ -612,6 +612,13 @@ function validationError(error: unknown): never {
     if (/idempotency key conflict|already exists|already reversed/i.test(error.message)) {
       throw new ApiError(409, 'conflict', safeConflictMessage(error.message));
     }
+    // Exact-money evidence integrity failures are server-side migration-state
+    // conditions, never caller input shape errors: the cashier's input was fine,
+    // and signalling 400 would wrongly tell them to fix their input. The client
+    // message stays generic — no SQL, rows, artifact paths, or hashes.
+    if (/exact .*evidence (unavailable|cannot be represented)|exact quantity evidence required/.test(error.message)) {
+      throw new ApiError(500, 'evidence_integrity_error', 'inventory cost evidence is being repaired; contact owner');
+    }
     throw new ApiError(400, 'validation', safeValidationMessage(error.message));
   }
   throw new ApiError(400, 'validation', 'invalid request');

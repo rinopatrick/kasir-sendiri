@@ -291,6 +291,14 @@ function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
   const unitCostMinorUnits = movement.unitCostMinorUnits !== undefined ? movement.unitCostMinorUnits : exactMoneyUnitsOrNull(movement.unitCost);
   const unitPriceMinorUnits = movement.unitPriceMinorUnits !== undefined ? movement.unitPriceMinorUnits : exactMoneyUnitsOrNull(movement.unitPrice);
   const discountPercentScaledUnits = movement.discountPercentScaledUnits !== undefined ? movement.discountPercentScaledUnits : exactPercentUnitsOrNull(movement.discountPercent);
+  // Defense-in-depth (D2): no new costed row may be born with a silent NULL exact
+  // cost in any schema mode that carries the exact cost channel. A conversion
+  // failure here means an internal boundary was bypassed — it is a server-side
+  // integrity error, never caller validation. Genuinely unvalued movements
+  // (unitCost null since the caller) are unaffected.
+  if (!isExactMoneyEm10RetirementComplete(db) && movement.unitCost != null && unitCostMinorUnits === null) {
+    throw new Error('exact movement cost evidence cannot be represented');
+  }
   if (isExactMoneyEm10RetirementComplete(db)) {
     if (qtyScaledUnits === null) throw new Error('exact quantity evidence required after EM-10 retirement');
     const result = db.prepare(`
@@ -536,6 +544,18 @@ function exactMinorAsLegacyNumber(units: bigint, label: string): number {
   return Number(units) / 100;
 }
 
+/**
+ * Unified system-derived moving-average cost (D1): exact integer authority in
+ * every schema mode. `costMinorUnits` is the canonical exact cost;
+ * `legacyCost` is only its compatibility projection, never a floating
+ * aggregate. Fails closed on dirty historical evidence via exactAverageCost —
+ * runtime must never guess legacy data.
+ */
+function derivedExactMovementCost(db: DatabaseSync, itemId: number, label: string): { costMinorUnits: bigint; legacyCost: number } {
+  const costMinorUnits = exactAverageCostMinorUnits(db, itemId);
+  return { costMinorUnits, legacyCost: exactMinorAsLegacyNumber(costMinorUnits, label) };
+}
+
 function exactPurchaseInputValues(input: PurchasePosting, required: boolean): { qtyUnits: bigint; unitCostMinorUnits: bigint } | undefined {
   if (input.exactInput === undefined) {
     if (required) throw new Error('exact purchase input required after EM-10 retirement');
@@ -688,6 +708,18 @@ function priceOverrideFloorLimiter(db: DatabaseSync): PriceOverrideFloorLimiter 
   priceOverrideFloorLimiters.set(db, created);
   return created;
 }
+/**
+ * Caller input boundary for legacy REAL cost (D3): a caller-supplied cost must
+ * round-trip to at most money scale 2 in shortest-round-trip evidence, or the
+ * caller must use the exact input contract. This rejects both true scale-3+
+ * inputs and binary floating artifacts before they can birth non-migratable
+ * rows. `parseExactDecimal` on a number uses the shortest round-trip
+ * representation, so 11552.59 stored as its nearest float stays valid.
+ */
+function assertLegacyInputCostScale2(unitCost: number): void {
+  if (parseExactDecimal(unitCost).scale > 2) throw new Error('unit cost harus maksimal dua digit minor; gunakan exact input contract untuk presisi lebih');
+}
+
 export function postPurchase(db: DatabaseSync, input: PurchasePosting): PostingResult {
   assertBase(input); assertId(input.locationId, 'locationId'); assertPositiveQty(input.qty); assertFinite(input.unitCost, 'unitCost');
   assertFullActorContext(input.actorContext); assertPurchaseSettlement(input.settlement);
@@ -695,6 +727,7 @@ export function postPurchase(db: DatabaseSync, input: PurchasePosting): PostingR
   requirePostingPermission(input.actor, 'inventory.purchase.create');
   const retired = isExactMoneyEm10RetirementComplete(db);
   const exactValues = exactPurchaseInputValues(input, retired);
+  if (exactValues === undefined) assertLegacyInputCostScale2(input.unitCost);
   return executePosting(db, input.idempotencyKey, { op: 'purchase', input: canonicalActorPayloadInput(input) }, () => {
     const movementId = insertMovement(db, {
       type: 'purchase', itemId: input.itemId, qty: input.qty, fromLoc: null, toLoc: input.locationId,
@@ -762,17 +795,21 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     if (exactValues !== undefined) {
       const exactCost = exactAverageCost(db, input.itemId);
       if (exactValues.effectiveUnitPriceMinorUnits * exactCost.denominator < exactCost.numerator) throw new Error('effective price below cost');
-      if (retired) {
-        exactCostMinorUnits = roundHalfUpToMinorUnits(exactCost, 0);
-        cost = exactMinorAsLegacyNumber(exactCostMinorUnits, 'exact sale cost');
-      } else {
-        cost = averageCost(db, input.itemId);
-      }
+      exactCostMinorUnits = roundHalfUpToMinorUnits(exactCost, 0);
+      cost = exactMinorAsLegacyNumber(exactCostMinorUnits, 'exact sale cost');
     } else {
-      const legacyCost = averageCostEvidence(db, input.itemId);
-      cost = legacyCost.cost;
-      const scaleDenominator = 10n ** BigInt(effectivePriceExact.scale);
-      if (effectivePriceExact.coefficient * legacyCost.exactCost.denominator < legacyCost.exactCost.numerator * scaleDenominator) throw new Error('effective price below cost');
+      // Unified policy D1: the legacy-only path derives cost from the same
+      // exact authority as the exact-input path. The ratio is scanned once
+      // and serves both the floor check and the canonical rounded cost.
+      const exactCost = exactAverageCost(db, input.itemId);
+      // exactCost is a minor-per-unit ratio; effectivePriceExact is a major-unit
+      // decimal. Convert the price to minor units through exact-decimal
+      // multiplication so the cross-multiplied comparison stays exact.
+      const effectivePriceMinorExact = multiplyExactDecimal(effectivePriceExact, parseExactDecimal('100'));
+      const scaleDenominator = 10n ** BigInt(effectivePriceMinorExact.scale);
+      if (effectivePriceMinorExact.coefficient * exactCost.denominator < exactCost.numerator * scaleDenominator) throw new Error('effective price below cost');
+      exactCostMinorUnits = roundHalfUpToMinorUnits(exactCost, 0);
+      cost = exactMinorAsLegacyNumber(exactCostMinorUnits, 'legacy sale cost');
     }
     const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor, exactValues?.qtyUnits);
     const movementId = insertMovement(db, {
@@ -796,20 +833,24 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
     const retired = isExactMoneyEm10RetirementComplete(db);
     const exactQtyUnits = exactTransferQtyUnits(input, retired);
     const negativeOverride = assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy, input.actor, exactQtyUnits);
-    const exactCostMinorUnits = retired ? exactAverageCostMinorUnits(db, input.itemId) : null;
-    const cost = exactCostMinorUnits === null ? averageCost(db, input.itemId) : exactMinorAsLegacyNumber(exactCostMinorUnits, 'exact transfer cost');
+    // Transfers are always system-derived exact cost in every mode (D1): both
+    // rows of the pair write the identical canonical minor cost and the same
+    // compatibility projection.
+    const derived = derivedExactMovementCost(db, input.itemId, 'exact transfer cost');
+    const exactCostMinorUnits = derived.costMinorUnits;
+    const cost = derived.legacyCost;
     const refId = input.refId ?? nextDocumentRef(db, 'TR', input.fromLocationId);
     const outId = insertMovement(db, {
       type: 'transfer', itemId: input.itemId, qty: -input.qty, fromLoc: input.fromLocationId, toLoc: input.toLocationId,
       refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:out`, actorId: input.actor.id, unitCost: cost, note: input.note,
       ...(exactQtyUnits === undefined ? {} : { qtyScaledUnits: -exactQtyUnits }),
-      ...(exactCostMinorUnits === null ? {} : { unitCostMinorUnits: exactCostMinorUnits }),
+      unitCostMinorUnits: exactCostMinorUnits,
     });
     const inId = insertMovement(db, {
       type: 'transfer', itemId: input.itemId, qty: input.qty, fromLoc: input.fromLocationId, toLoc: input.toLocationId,
       refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:in`, actorId: input.actor.id, unitCost: cost, note: input.note,
       ...(exactQtyUnits === undefined ? {} : { qtyScaledUnits: exactQtyUnits }),
-      ...(exactCostMinorUnits === null ? {} : { unitCostMinorUnits: exactCostMinorUnits }),
+      unitCostMinorUnits: exactCostMinorUnits,
     });
     if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'transfer', negativeOverride, auditContext);
     postTransferInventoryJournal(db, {
@@ -843,15 +884,16 @@ export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: Posti
         exactUnitCostMinorUnits = exactInputValues.unitCostMinorUnits;
       } else if (retired) {
         throw new Error('exact unit cost evidence required after EM-10 retirement');
+      } else {
+        assertLegacyInputCostScale2(unitCost);
       }
     } else {
       negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, -input.qty, policy, input.actor, exactQtyUnits === undefined ? undefined : -exactQtyUnits);
-      if (retired) {
-        exactUnitCostMinorUnits = exactAverageCostMinorUnits(db, input.itemId);
-        unitCost = exactMinorAsLegacyNumber(exactUnitCostMinorUnits, 'exact adjustment cost');
-      } else {
-        unitCost = averageCost(db, input.itemId);
-      }
+      // Negative adjustments are system-derived exact cost in every mode (D1),
+      // not only after retirement.
+      const derived = derivedExactMovementCost(db, input.itemId, 'exact adjustment cost');
+      exactUnitCostMinorUnits = derived.costMinorUnits;
+      unitCost = derived.legacyCost;
     }
     const negative = input.qty < 0;
     const movementId = insertMovement(db, {
@@ -906,7 +948,8 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
       SELECT id, type, item_id, qty_scaled, from_loc, to_loc, unit_cost_minor, unit_price_minor, discount_percent_scaled
       FROM movements WHERE ref_id = ? AND reversal_of IS NULL ORDER BY id
     ` : `
-      SELECT id, type, item_id, qty, from_loc, to_loc, unit_cost, unit_price, discount_percent
+      SELECT id, type, item_id, qty, from_loc, to_loc, unit_cost, unit_price, discount_percent,
+        qty_scaled, unit_cost_minor
       FROM movements WHERE ref_id = ? AND reversal_of IS NULL ORDER BY id
     `);
     if (retired) originalsStatement.setReadBigInts(true);
@@ -931,13 +974,25 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
     };
     const originalValues = originals.map((original) => {
       const exact = exactOriginal(original);
+      // Non-retired transitional cost resolution (spec 4.5): a costed source
+      // movement is reversed at its canonical exact minor cost, never by copying
+      // a potentially dirty REAL. Costed-but-exact-missing fails closed instead
+      // of fabricating a valid-looking row; genuinely unvalued sources stay unvalued.
+      let transitionalUnitCost: number | null = original.unit_cost;
+      let transitionalUnitCostMinor: bigint | null | undefined;
+      if (exact === null && original.unit_cost !== null && original.unit_cost !== undefined) {
+        if (original.unit_cost_minor === null || original.unit_cost_minor === undefined) throw new Error('exact inventory cost evidence unavailable');
+        const minor = sqliteIntegerUnits(original.unit_cost_minor, 'reversal unit cost');
+        transitionalUnitCostMinor = minor;
+        transitionalUnitCost = exactMinorAsLegacyNumber(minor, 'reversal unit cost');
+      }
       return {
         qty: exact?.qty ?? (original.qty as number),
-        unitCost: exact === null ? original.unit_cost : exactMinorAsLegacyNumberOrNull(exact.unitCost),
+        unitCost: exact === null ? transitionalUnitCost : exactMinorAsLegacyNumberOrNull(exact.unitCost),
         unitPrice: exact === null ? original.unit_price : exactMinorAsLegacyNumberOrNull(exact.unitPrice),
         discountPercent: exact === null ? original.discount_percent : percentUnitsAsLegacyNumberOrNull(exact.discountPercent),
         qtyUnits: exact?.qtyUnits,
-        unitCostMinor: exact?.unitCost,
+        unitCostMinor: exact === null ? transitionalUnitCostMinor : exact.unitCost,
         unitPriceMinor: exact?.unitPrice,
         discountPercentScaled: exact?.discountPercent,
       };

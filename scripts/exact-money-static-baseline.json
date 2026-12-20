@@ -587,8 +587,8 @@
     {
       "rule": "no-em10-retired-column-reference",
       "path": "src/posting.ts",
-      "fingerprint": "43c79a533da03cccb928ff52e9be02dd8bc8a1ab",
-      "snippet": "movements.qty+unit_cost+unit_price+discount_percent retired in EM10 [sql 67642ccf3ff7 occurrence 1]: ` : `",
+      "fingerprint": "df573d5eca3ba7323b12318e26956d6d094b9b78",
+      "snippet": "movements.qty+unit_cost+unit_price+discount_percent retired in EM10 [sql 6ce5a37f108d occurrence 1]: ` : `",
       "owner": "patrick",
       "reason": "Dual-mode branches dari fix lanes EM10 (opname/retur/reversal): referensi kolom legacy hanya di cabang non-retired yang wajib ada selama schema baseline produksi masih aktif; cabang retired memakai kolom exact. Diverifikasi manual per-occurrence oleh orchestrator, semua ternary isExactMoneyEm10RetirementComplete. Debt hilang saat migrasi EM10 selesai dan compat baseline dibuang.",
       "issue": "em10-wide-audit-clusters",

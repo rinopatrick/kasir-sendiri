@@ -165,9 +165,9 @@ test('archive-cutoff characterization: moving-average convergence is fixture-dep
     const firstMovementBelowOneRupiah = deltas.findIndex((delta) => delta < 1) + 1;
     assert.equal(firstMovementBelowOneRupiah, 28);
     assert.deepEqual(deltas.slice(0, 8).map((delta) => Number(delta.toFixed(6))), [1000, 600, 600, 360, 360, 216, 216, 129.6]);
-    assert.equal(roundedDeltaAt(26), 1.306069);
-    assert.equal(roundedDeltaAt(27), 1.306069);
-    assert.equal(roundedDeltaAt(28), 0.783642);
+    assert.equal(roundedDeltaAt(26), 1.304);
+    assert.equal(roundedDeltaAt(27), 1.306667);
+    assert.equal(roundedDeltaAt(28), 0.784);
   } finally {
     db.close();
   }

@@ -53,10 +53,10 @@ test('stock card saldo awal includes movements before selected period', () => {
   db.exec("INSERT INTO locations(id, name) VALUES (1, 'utama'), (2, 'cabang'), (3, 'gudang')");
   db.exec("INSERT INTO items(id, sku, name, price) VALUES (1, 'SP-59', 'rautan kenko besar SP-59', 12000)");
   db.prepare(`
-    INSERT INTO movements(type, item_id, qty, from_loc, to_loc, ref_id, created_at, device_id, idempotency_key, actor_id, unit_cost)
+    INSERT INTO movements(type, item_id, qty, from_loc, to_loc, ref_id, created_at, device_id, idempotency_key, actor_id, unit_cost, qty_scaled, unit_cost_minor)
     VALUES
-      ('purchase', 1, 5, NULL, 1, 'old-buy', '2025-01-05T00:00:00.000Z', 'dev', 'old-buy-key', 'owner', 8000),
-      ('sale', 1, -2, 1, NULL, 'old-sale', '2025-01-06T00:00:00.000Z', 'dev', 'old-sale-key', 'kasir-pagi', 8000)
+      ('purchase', 1, 5, NULL, 1, 'old-buy', '2025-01-05T00:00:00.000Z', 'dev', 'old-buy-key', 'owner', 8000, 5000000, 800000),
+      ('sale', 1, -2, 1, NULL, 'old-sale', '2025-01-06T00:00:00.000Z', 'dev', 'old-sale-key', 'kasir-pagi', 8000, -2000000, 800000)
   `).run();
   postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser,
     actorContext: postingActorContext(db, purchaser),

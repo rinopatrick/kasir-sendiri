@@ -512,3 +512,32 @@ test('sale override approval exact payload agrees with legacy hash and consumes 
   assert.equal(posted.status, 201, JSON.stringify(posted.json));
   assert.equal(posted.json.totalMinor, '2750000');
 });
+
+test('server-side exact evidence failure surfaces as 500 integrity error, never a 400 validation signal (WS-01 section 6)', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await openDrawer(port, auth, 'evidence-integrity-open', 100000);
+  // Reproduce the pre-fix poisoned state directly in storage: a costed
+  // purchase movement whose exact cost evidence was never written. A cashier
+  // selling this item did nothing wrong — the failure is server-side
+  // migration/repair state and must never be reported as caller input error.
+  const actorRow = db.prepare("SELECT actor_id AS actorId FROM movements WHERE actor_id IS NOT NULL LIMIT 1").get() as { actorId: string } | undefined;
+  db.prepare(`INSERT INTO movements(
+    type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key,
+    unit_cost, unit_price, discount_percent, reversal_of, note, actor_id,
+    qty_scaled, unit_cost_minor
+  ) VALUES ('purchase', 1, 5, NULL, 1, 'poisoned-legacy-ref', 'api-test-device', 'poisoned-legacy-movement', 8000, NULL, NULL, NULL, NULL, ?, NULL, NULL)`).run(actorRow?.actorId ?? 'owner');
+  const sale = await call(port, 'POST', '/api/sales', {
+    locationId: 1, cashSessionId: opened.sessionId, idempotencyKey: 'sale-evidence-poisoned',
+    lines: [{ itemId: 1, qty: 0.5, unitPrice: 12000, discountPercent: 0 }],
+    payments: [{ channelCode: 'cash', amount: 6000 }],
+  }, auth);
+  assert.equal(sale.status, 500, JSON.stringify(sale.json));
+  assert.equal(sale.json.code, 'evidence_integrity_error');
+  assert.equal(sale.json.error, 'inventory cost evidence is being repaired; contact owner');
+  // No internals leak: no SQL, row ids, artifact paths, or hashes.
+  assert.doesNotMatch(JSON.stringify(sale.json), /SELECT|INSERT|UPDATE|movements|unit_cost|\.sqlite|sha-?256|[0-9a-f]{40}/i);
+  // Nothing was written by the failed sale.
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM sale_documents WHERE idempotency_key = 'sale-evidence-poisoned'").get() as { count: number }).count, 0);
+});

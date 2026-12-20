@@ -1882,9 +1882,13 @@ test('validation responses sanitize internal domain details', async (t) => {
     lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }],
     payments: [{ channelCode: 'cash', amount: 12000 }],
   });
-  assert.equal(sale.status, 400);
+  // WS-01 section 6: missing exact evidence is a server-side integrity
+  // condition, never a cashier input error — but the sanitization contract is
+  // unchanged: no domain internals, SQL, or storage details leak to the client.
+  assert.equal(sale.status, 500);
+  assert.equal(sale.json.code, 'evidence_integrity_error');
   assert.equal(sale.text.includes('cost unknown'), false);
   assert.equal(sale.text.includes('unvalued stock'), false);
   assert.equal(/sqlite|constraint|database/i.test(sale.text), false);
-  assert.match(sale.json.error, /invalid request|validation/i);
+  assert.equal(sale.json.error, 'inventory cost evidence is being repaired; contact owner');
 });

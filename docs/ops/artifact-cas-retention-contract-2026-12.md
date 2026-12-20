@@ -6067,9 +6067,9 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofArtifacts": [
         {
           "schemaName": "cross-design-amendment-document",
-          "schemaVersion": "crossdesign-amendment-r1",
+          "schemaVersion": "crossdesign-amendment-r2",
           "objectRef": "docs/ops/cross-design-amendments/dep-adv11-01-em6-boundary-awareness-binding-v1-2026-12.md",
-          "sha256": "a07a4d7e3372a0388727b216c99222ec0c7afe0d9bccc3dcc89c3343b47ea79c"
+          "sha256": "1ecce42bb3b453740cfc7fe7f61e8c746d4f8479260ed51902b38accaa207a4b"
         }
       ],
       "ownerDecisionRefs": [],
@@ -6113,9 +6113,9 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofArtifacts": [
         {
           "schemaName": "cross-design-amendment-document",
-          "schemaVersion": "crossdesign-amendment-r1",
+          "schemaVersion": "crossdesign-amendment-r2",
           "objectRef": "docs/ops/cross-design-amendments/dep-adv12-01-movement-cost-reconstruction-proof-v1-2026-12.md",
-          "sha256": "a6cbaa7b3b32cbef84fd9edf618b0bb549ddf6533f493e5b8e06a69cc3483c24"
+          "sha256": "5d1fa47fe72ea1a9cb07f055a9859f5c6db35272ef833e7c3512588ed29e56c3"
         }
       ],
       "ownerDecisionRefs": [],
@@ -6161,9 +6161,9 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofArtifacts": [
         {
           "schemaName": "cross-design-amendment-document",
-          "schemaVersion": "crossdesign-amendment-r1",
+          "schemaVersion": "crossdesign-amendment-r2",
           "objectRef": "docs/ops/cross-design-amendments/dep-adv1314-01-copyforward-control-export-predrop-digest-v1-2026-12.md",
-          "sha256": "9ac628c67828dc0204605bdf1a064feabf405311020dcbca7287ff874afe7da3"
+          "sha256": "fda9e27082b3d3d6a179e6bb200cb2156fffa5924bcc4989eda17df173fac23e"
         }
       ],
       "ownerDecisionRefs": [],
@@ -6207,9 +6207,9 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofArtifacts": [
         {
           "schemaName": "cross-design-amendment-document",
-          "schemaVersion": "crossdesign-amendment-r1",
+          "schemaVersion": "crossdesign-amendment-r2",
           "objectRef": "docs/ops/cross-design-amendments/dep-adv15-01-exact-genesis-digest-invariant-v1-2026-12.md",
-          "sha256": "15c680530100484d9c40c652072f0c94032ee9a5702e6c71bb24ee7bd4283024"
+          "sha256": "7fb74b05e3a0e4902bd8aca511b1ea2c7777ba46ec2b1ca6fc923f358f633e17"
         }
       ],
       "ownerDecisionRefs": [],
@@ -6253,9 +6253,9 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofArtifacts": [
         {
           "schemaName": "cross-design-amendment-document",
-          "schemaVersion": "crossdesign-amendment-r1",
+          "schemaVersion": "crossdesign-amendment-r2",
           "objectRef": "docs/ops/cross-design-amendments/dep-adv17-01-report-constraint-proof-v1-2026-12.md",
-          "sha256": "87100db60b3fbf5e4242bc17893f2a4e69cbbec8ad9a7897c4255d47b408a987"
+          "sha256": "a3c2c11b91ed8c6d690aea509aedac2235285ce7880eab8c71190b37538d20d2"
         }
       ],
       "ownerDecisionRefs": [],
@@ -6299,9 +6299,9 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofArtifacts": [
         {
           "schemaName": "cross-design-amendment-document",
-          "schemaVersion": "crossdesign-amendment-r1",
+          "schemaVersion": "crossdesign-amendment-r2",
           "objectRef": "docs/ops/cross-design-amendments/dep-adv19-01-copyforward-movement-ordering-proof-v1-2026-12.md",
-          "sha256": "01064a952be8b7093a765597ef32e02c59392bfdcf0a9c8f9b4068ba8c0964a2"
+          "sha256": "3f62f1b089386fa60cc5ed56b234e4a0d9901529db9d5a615fadd5ca3e3dcda7"
         }
       ],
       "ownerDecisionRefs": [],
@@ -6423,9 +6423,9 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofArtifacts": [
         {
           "schemaName": "cross-design-amendment-document",
-          "schemaVersion": "crossdesign-amendment-r1",
+          "schemaVersion": "crossdesign-amendment-r2",
           "objectRef": "docs/ops/cross-design-amendments/dep-env-01-artifact-envelope-transport-v1-2026-12.md",
-          "sha256": "9c0718eaad468131067417178c23bc221167122708729b71d80ba11a26bafcb1"
+          "sha256": "ce2b4fc61a06f5231ef110414022b3caba58896f2af32755ab107014f391166c"
         }
       ],
       "ownerDecisionRefs": [],
@@ -6577,9 +6577,9 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "proofArtifacts": [
         {
           "schemaName": "cross-design-amendment-document",
-          "schemaVersion": "crossdesign-amendment-r1",
+          "schemaVersion": "crossdesign-amendment-r2",
           "objectRef": "docs/ops/cross-design-amendments/dep-tax-01-environment-taxonomy-mapping-v1-2026-12.md",
-          "sha256": "c23f886519882c1427536e0c35d110650a014c8ba9253013d525dde781625c7b"
+          "sha256": "e176c46db6c2582ebd35b345d84c93a085d62daead7d4ec6710a76a14e72365c"
         }
       ],
       "ownerDecisionRefs": [],
@@ -7127,25 +7127,25 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
 }
 ```
 
-#### G1. Round-1 cross-design amendment propagation evidence (byte-exact)
+#### G1. Round-2 cross-design amendment propagation evidence (byte-exact)
 
 Row digest rule: prose-row sha256 is SHA-256 over exact UTF-8 bytes of the single markdown table row without trailing newline. Machine-row sha256 is SHA-256 over canonical compact JSON bytes of the dependency entry (UTF-16 key ordering, no whitespace). These digests prove decisive before/after row movement; they are not closure evidence. Amendment sha256 is over committed git blob bytes.
 
 | dependency | prose row before sha256 | prose row after sha256 | machine row before sha256 | machine row after sha256 | amendment blob sha256 |
 |---|---|---|---|---|---|
-| `DEP-ENV-01` | `2f866d342730d91b80c71048cbeeded0c260ef79d59ac6241fd572c7ffca0896` | `d927737d4b10a16a0631b9135cf2bca6bfcad6a18faf4f0c78e4bec31c8ff9f1` | `b714ed3293fcd77d65a14925cf1094cd27c4fc3fd55534a009252263e7d93123` | `bf60a28c252cffaf7c14e2748640f79359360d34bf77a5a242b68efa71fa5960` | `9c0718eaad468131067417178c23bc221167122708729b71d80ba11a26bafcb1` |
-| `DEP-TAX-01` | `c2a62f604c6ae9cf1f97f35949a8dbb510bf634381e6c952450903626d00a0f7` | `6a395f5ee089a98645bb89778771045b9009888b7dec6a0e3d4ffa2b2dd93f77` | `cab9a74affa1edeeca60312e8d1cff114f296ea5b906092f967aacd352b35a95` | `5d96ca4151d65b04b16ee70ff585f6bfdbcfdc1ce787f9439aee7505e1df7e07` | `c23f886519882c1427536e0c35d110650a014c8ba9253013d525dde781625c7b` |
-| `DEP-ADV11-01` | `db06d740b50b147cb8363648f65f369aa3ef3d92338ae5ef39fabcc5631cec59` | `4f05d1959f5507b737a5da03860b7dcf10b95d7466c92ef7cdd6a328bf97e1ca` | `720eb4b862eea9a6cef6518d2f694fab6715dad43012d6ecc9ad907381ece71d` | `de2937837a94ad350890e7fc0f48c1394bca6f2c3a07f0bb6ec6e783f2b971ac` | `a07a4d7e3372a0388727b216c99222ec0c7afe0d9bccc3dcc89c3343b47ea79c` |
-| `DEP-ADV12-01` | `3e19142b5b30d5cafc37a8e08a7a4eca9027c9d17983e3e470a6e102007b7987` | `29e2535bdbe6a0f6fc638b4c58e8d681c974991511300d220b9df2302fb68427` | `556648902a7e382954c3faa8fa8adfdb671c77ef4ddea51e98b377d916427c60` | `937bfb8bdc9bafc61ecf325d7d60c3157d7d96f0cad54970401416c14a42dcde` | `a6cbaa7b3b32cbef84fd9edf618b0bb549ddf6533f493e5b8e06a69cc3483c24` |
-| `DEP-ADV1314-01` | `2b2be40c00368529f4ff74ce268eb82dbc3f03ea19bdb913a0022982880885f7` | `edd0de1244000a05e10d3b81bef4165d3d341b6aaaffda1a84e0150f46dd34b8` | `9009414879ad8b9e40da602ebe5f3da47e0177c8137e4d403e8f774653b38359` | `f68f3995ef984fdc0a11967a9a5929c8e2e0446b4d615509fc9c869985ebe6a0` | `9ac628c67828dc0204605bdf1a064feabf405311020dcbca7287ff874afe7da3` |
-| `DEP-ADV15-01` | `dc62b67867d89ec9a9c88a202be0e51a00a7e2d1b434fceff77ec7b75b9f4a4e` | `9a8175c767322a5cf1170cb31ed3959ff6061fc54533acbb7e1c3e2bc27766a0` | `dffa16b7e9fc4ca2c73894d374cc78a9d2b0a48cdfe9a2dd871f06bda397a93c` | `aaa476da724827c1f1bacf8df4a8cd2dc883a2e98a5a02075589d945db44cb75` | `15c680530100484d9c40c652072f0c94032ee9a5702e6c71bb24ee7bd4283024` |
-| `DEP-ADV17-01` | `034258296c5beaeb87a98613000f134354a6b5510993046d6e0e11a0aa62ba61` | `345e6da81549c678b48d153a431c7b33f116c7893f41c73632f66949ac539d77` | `1769c1e84c396d3a35d1bb56f396f3e6dec85a850721476e6e6bbe26071db2fc` | `10f9a428c563e4ce404498837051849c54ba3e713a3e115238065478e519e269` | `87100db60b3fbf5e4242bc17893f2a4e69cbbec8ad9a7897c4255d47b408a987` |
-| `DEP-ADV19-01` | `632074e9ada5fbbe13f8110146100db8176557f80e44917d3fcbec60cb2c624a` | `84cbc6fb50a5e2e63df5e396519fd7a15f0e53c625fe3efe550e2773c960ae96` | `c1b04be9fa23bc81d5381dc566ff927e62fbed8416890421b185f81e031778c7` | `eb7ac4d980aa4a56a3eb8ec5dd7224d3c50b4999bbbf6d17fbc81d235bf91683` | `01064a952be8b7093a765597ef32e02c59392bfdcf0a9c8f9b4068ba8c0964a2` |
+| `DEP-ENV-01` | `d927737d4b10a16a0631b9135cf2bca6bfcad6a18faf4f0c78e4bec31c8ff9f1` | `d927737d4b10a16a0631b9135cf2bca6bfcad6a18faf4f0c78e4bec31c8ff9f1` | `bf60a28c252cffaf7c14e2748640f79359360d34bf77a5a242b68efa71fa5960` | `3a311732f5e062a2f5f82aa8dbcbe0985a0d9c11feb48c305b2a46cc4d843a29` | `ce2b4fc61a06f5231ef110414022b3caba58896f2af32755ab107014f391166c` |
+| `DEP-TAX-01` | `6a395f5ee089a98645bb89778771045b9009888b7dec6a0e3d4ffa2b2dd93f77` | `6a395f5ee089a98645bb89778771045b9009888b7dec6a0e3d4ffa2b2dd93f77` | `5d96ca4151d65b04b16ee70ff585f6bfdbcfdc1ce787f9439aee7505e1df7e07` | `918dc2cb9507009baeb8b601089d068387a2d859dd84fef49a8c19898482271e` | `e176c46db6c2582ebd35b345d84c93a085d62daead7d4ec6710a76a14e72365c` |
+| `DEP-ADV11-01` | `4f05d1959f5507b737a5da03860b7dcf10b95d7466c92ef7cdd6a328bf97e1ca` | `4f05d1959f5507b737a5da03860b7dcf10b95d7466c92ef7cdd6a328bf97e1ca` | `de2937837a94ad350890e7fc0f48c1394bca6f2c3a07f0bb6ec6e783f2b971ac` | `43af2d956e72061f50951683e25dcdad34f239c730e6ee0eb0c1b93fb6ef0c97` | `1ecce42bb3b453740cfc7fe7f61e8c746d4f8479260ed51902b38accaa207a4b` |
+| `DEP-ADV12-01` | `29e2535bdbe6a0f6fc638b4c58e8d681c974991511300d220b9df2302fb68427` | `29e2535bdbe6a0f6fc638b4c58e8d681c974991511300d220b9df2302fb68427` | `937bfb8bdc9bafc61ecf325d7d60c3157d7d96f0cad54970401416c14a42dcde` | `a27c4aa5084b34f77c4f02520d5b61165c586a11f19a3d29d1166eb2f9af6c8d` | `5d1fa47fe72ea1a9cb07f055a9859f5c6db35272ef833e7c3512588ed29e56c3` |
+| `DEP-ADV1314-01` | `edd0de1244000a05e10d3b81bef4165d3d341b6aaaffda1a84e0150f46dd34b8` | `edd0de1244000a05e10d3b81bef4165d3d341b6aaaffda1a84e0150f46dd34b8` | `f68f3995ef984fdc0a11967a9a5929c8e2e0446b4d615509fc9c869985ebe6a0` | `4d470e1dfb1df0261a346ec1740a42f0550ec9b49b10be993ed91bee11a05d67` | `fda9e27082b3d3d6a179e6bb200cb2156fffa5924bcc4989eda17df173fac23e` |
+| `DEP-ADV15-01` | `9a8175c767322a5cf1170cb31ed3959ff6061fc54533acbb7e1c3e2bc27766a0` | `9a8175c767322a5cf1170cb31ed3959ff6061fc54533acbb7e1c3e2bc27766a0` | `aaa476da724827c1f1bacf8df4a8cd2dc883a2e98a5a02075589d945db44cb75` | `f171f61baaea7b55065689a7db5a49578f05421dcb875212388ab413f69a7f6f` | `7fb74b05e3a0e4902bd8aca511b1ea2c7777ba46ec2b1ca6fc923f358f633e17` |
+| `DEP-ADV17-01` | `345e6da81549c678b48d153a431c7b33f116c7893f41c73632f66949ac539d77` | `345e6da81549c678b48d153a431c7b33f116c7893f41c73632f66949ac539d77` | `10f9a428c563e4ce404498837051849c54ba3e713a3e115238065478e519e269` | `38056df9c482247cab1e8db5381a9928a7d851491bbcc9a223afcfb9eae95707` | `a3c2c11b91ed8c6d690aea509aedac2235285ce7880eab8c71190b37538d20d2` |
+| `DEP-ADV19-01` | `84cbc6fb50a5e2e63df5e396519fd7a15f0e53c625fe3efe550e2773c960ae96` | `84cbc6fb50a5e2e63df5e396519fd7a15f0e53c625fe3efe550e2773c960ae96` | `eb7ac4d980aa4a56a3eb8ec5dd7224d3c50b4999bbbf6d17fbc81d235bf91683` | `f6dedbfdb07a4f61022882f242650101346f482e750cfc5ee08e1a5484e9b752` | `3f62f1b089386fa60cc5ed56b234e4a0d9901529db9d5a615fadd5ca3e3dcda7` |
 
 Machine propagation effect exact: eight rows now carry `proofKinds=["DESIGN_AMENDMENT_CANDIDATE"]` and one typed candidate amendment ref. Seven rows use status `DESIGN_AMENDMENT_CANDIDATE_SATISFIABLE`; `DEP-ADV11-01` uses `OWNER_DECISION_ABSENT` because the owner mode choice is still undecided. Every row keeps its original exact STOP token and `finalReportStatus="STILL_BLOCKED"`; applicability expansion still blocks all fifteen rows. `DEP-REG-01` remains owner/upstream STOP and this propagation does not ratify the registry. Updated closure digest `dfdcb70b5615ba5a03b734456c0c430cd3035034799baa8dc8b81ba1421e84ff` is computed from the modified status bytes exactly by section C; all negative digest vectors in section C were recomputed against the same byte grammar.
 
 
-#### G2. Round-1 propagation consistency sweep transcript
+#### G2. Round-2 propagation consistency sweep transcript
 
 Sweep ini dieksekusi terhadap working tree propagation sebelum commit final: embedded validator setiap amendment diekstrak strict dan dijalankan; stop token teks amendment dicocokkan dengan machine rows; object refs dicocokkan dengan committed git blob bytes; scope file diverifikasi. Transcript adalah evidence consistency docs-only, bukan independent review dan bukan closure proof.
 

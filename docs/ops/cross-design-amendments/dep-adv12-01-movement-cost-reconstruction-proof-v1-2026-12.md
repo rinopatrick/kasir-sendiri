@@ -1,6 +1,6 @@
 # DEP-ADV12-01 — movement-cost-reconstruction-proof.v1 schema and digest-chain amendment
 
-Status: ROUND-1 DESIGN AMENDMENT CANDIDATE — non-authoritative, docs-only, no implementation readiness, no production GO. Dependency `DEP-ADV12-01`, STOP `STOP_ADV12_COST_RECONSTRUCTION_PROOF_ABSENT`.
+Status: ROUND-1 DESIGN AMENDMENT CANDIDATE — non-authoritative, docs-only, no implementation readiness, no production GO. Dependency `DEP-ADV12-01`, STOP `STOP_ADV12_COST_RECONSTRUCTION_INTERFACE_ABSENT`.
 
 ## 1. Authority boundary and canonical bytes
 
@@ -164,7 +164,7 @@ Registry authority evaluated byte-exact: path `docs/ops/cross-design-artifact-re
 
 Supplies the missing proof schema, exact integer rounding algorithm, digest chain, and WS-01/WS-03 interface binding while preserving the canonical artifact spelling.
 
-STOP token `STOP_ADV12_COST_RECONSTRUCTION_PROOF_ABSENT` remains active. This amendment makes the dependency SATISFIABLE-AT-DESIGN-LEVEL, not satisfied/closed: registry ratification is owner/upstream, runtime artifacts do not yet exist, independent acceptance is absent, measurement evidence is absent, and `DEP-REG-01` remains STOP. No implementation-ready, rehearsal, production-shaped, signing, or production-GO claim is made.
+STOP token `STOP_ADV12_COST_RECONSTRUCTION_INTERFACE_ABSENT` remains active. This amendment makes the dependency SATISFIABLE-AT-DESIGN-LEVEL, not satisfied/closed: registry ratification is owner/upstream, runtime artifacts do not yet exist, independent acceptance is absent, measurement evidence is absent, and `DEP-REG-01` remains STOP. No implementation-ready, rehearsal, production-shaped, signing, or production-GO claim is made.
 
 ## 9. Round-1 final report row
 

@@ -1,6 +1,6 @@
 # DEP-ADV15-01 — exactGenesisDigest/migrationArtifactSha256 registry invariant amendment
 
-Status: ROUND-1 DESIGN AMENDMENT CANDIDATE — non-authoritative, docs-only, no implementation readiness, no production GO. Dependency `DEP-ADV15-01`, STOP `STOP_ADV15_EXACT_GENESIS_DIGEST_BINDING_ABSENT`.
+Status: ROUND-1 DESIGN AMENDMENT CANDIDATE — non-authoritative, docs-only, no implementation readiness, no production GO. Dependency `DEP-ADV15-01`, STOP `STOP_ADV15_GENESIS_DIGEST_BINDING_ABSENT`.
 
 ## 1. Authority boundary and canonical bytes
 
@@ -153,7 +153,7 @@ Registry authority evaluated byte-exact: path `docs/ops/cross-design-artifact-re
 
 Makes the registry invariant and exact-lineage binding machine-checkable while respecting migration-input as sole migration artifact root.
 
-STOP token `STOP_ADV15_EXACT_GENESIS_DIGEST_BINDING_ABSENT` remains active. This amendment makes the dependency SATISFIABLE-AT-DESIGN-LEVEL, not satisfied/closed: registry ratification is owner/upstream, runtime artifacts do not yet exist, independent acceptance is absent, measurement evidence is absent, and `DEP-REG-01` remains STOP. No implementation-ready, rehearsal, production-shaped, signing, or production-GO claim is made.
+STOP token `STOP_ADV15_GENESIS_DIGEST_BINDING_ABSENT` remains active. This amendment makes the dependency SATISFIABLE-AT-DESIGN-LEVEL, not satisfied/closed: registry ratification is owner/upstream, runtime artifacts do not yet exist, independent acceptance is absent, measurement evidence is absent, and `DEP-REG-01` remains STOP. No implementation-ready, rehearsal, production-shaped, signing, or production-GO claim is made.
 
 ## 9. Round-1 final report row
 

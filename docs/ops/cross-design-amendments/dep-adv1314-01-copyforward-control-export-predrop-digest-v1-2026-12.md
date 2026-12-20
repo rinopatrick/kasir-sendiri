@@ -1,6 +1,6 @@
 # DEP-ADV1314-01 — cf_session faithful export and pre-drop control-plane digest amendment
 
-Status: ROUND-1 DESIGN AMENDMENT CANDIDATE — non-authoritative, docs-only, no implementation readiness, no production GO. Dependency `DEP-ADV1314-01`, STOP `STOP_ADV13_ADV14_COPYFORWARD_FAITHFULNESS_UNRESOLVED`.
+Status: ROUND-1 DESIGN AMENDMENT CANDIDATE — non-authoritative, docs-only, no implementation readiness, no production GO. Dependency `DEP-ADV1314-01`, STOP `STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED`.
 
 ## 1. Authority boundary and canonical bytes
 
@@ -153,7 +153,7 @@ Registry authority evaluated byte-exact: path `docs/ops/cross-design-artifact-re
 
 Defines C-16 faithful export and combined pre-drop digest machine-exactly without falsely upgrading upstream faithfulness status.
 
-STOP token `STOP_ADV13_ADV14_COPYFORWARD_FAITHFULNESS_UNRESOLVED` remains active. This amendment makes the dependency SATISFIABLE-AT-DESIGN-LEVEL, not satisfied/closed: registry ratification is owner/upstream, runtime artifacts do not yet exist, independent acceptance is absent, measurement evidence is absent, and `DEP-REG-01` remains STOP. No implementation-ready, rehearsal, production-shaped, signing, or production-GO claim is made.
+STOP token `STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED` remains active. This amendment makes the dependency SATISFIABLE-AT-DESIGN-LEVEL, not satisfied/closed: registry ratification is owner/upstream, runtime artifacts do not yet exist, independent acceptance is absent, measurement evidence is absent, and `DEP-REG-01` remains STOP. No implementation-ready, rehearsal, production-shaped, signing, or production-GO claim is made.
 
 ## 9. Round-1 final report row
 

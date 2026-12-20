@@ -26,29 +26,30 @@ This is the single consolidated design candidate for this dependency in this lan
 | `payloadDisposition` | `enum:detached` | required; no omission |
 | `payloadByteCount` | `decimal` | required; no omission |
 | `payloadSha256` | `hex64` | required; no omission |
-| `payloadLocatorPresent` | `bool` | required; no omission |
+| `payloadLocatorClass` | `enum:same-container-sibling|content-addressed-store|filesystem-companion|external-custody` | required; no omission |
+| `payloadLocatorHint` | `token` | required; no omission |
 | `pairingDigest` | `hex64` | required; no omission |
 
 Arrays typed `refs` are sorted by `(schemaName,schemaVersion,objectRef,sha256)` and duplicate exact rows are invalid. Token/enum arrays are sorted byte-lexicographically and unique. Nested object exact shapes are constrained by the semantic rules in section 3 and executable validator below.
 
 ## 3. Domain contract exact
 
-`payloadBytes` in copy-forward/exact artifact envelopes is a canonical decimal byte count, never embedded bytes nor locator. Archive digest formulas may use a local byte-length variable of the same name but it is not a wire field. This artifact uses `payloadByteCount`, `payloadSha256`, disposition `detached`, and pairing digest SHA-256 over seven LF-terminated lines: version literal, envelope digest, envelope count, payload digest, payload count, disposition, and a final empty line. Publish order is envelope temp -> payload temp -> pair verify -> atomic publish. Recovery matrix: envelope-only or payload-only temp is discarded; both-temp unverified is rehashed; published envelope with missing payload, count mismatch, digest mismatch, or wrong locator is fail-closed; orphan payload is discarded; no inference by sibling filename or monotonic timestamp.
+`payloadBytes` in copy-forward/exact artifact envelopes is a canonical decimal byte count, never embedded bytes nor locator. Archive digest formulas may use a local byte-length variable of the same name but it is not a wire field. This artifact uses `payloadByteCount`, `payloadSha256`, disposition `detached`, and pairing digest SHA-256 over seven LF-terminated lines: version literal, envelope digest, envelope count, payload digest, payload count, disposition, and a final empty line. Publish order is envelope temp -> payload temp -> pair verify -> atomic publish. Recovery matrix: envelope-only or payload-only temp is discarded; both-temp unverified is rehashed; published envelope with missing payload, count mismatch, digest mismatch, or wrong locator is fail-closed; orphan payload is discarded; locator classes are closed exactly: same-container-sibling, content-addressed-store, filesystem-companion, external-custody; `payloadLocatorHint` is non-authoritative addressing metadata while digest/count pairing is authoritative. No inference by sibling filename or monotonic timestamp.
 
 ## 4. Embedded golden vector machine bytes
 
 Canonical UTF-8 object bytes (one line; no trailing newline inside object):
 
 ```json
-{"algorithmVersion":"envelope-payload-pairing-sha256-bytecount.v1","artifactVersion":"1","consumers":["artifact-cas-validator"],"createdAtUtcMicros":"0","envelopeArtifactSchema":"exact-federation-artifact-envelope.v1","envelopeByteCount":"733","envelopeCanonicalBytesSha256":"a51cd23b00f59dfe149a28b7e8abab53d6081917e17f172c531f33325332ce00","environment":"fixture","inputRefs":[{"objectRef":"fixture/envelope.json","schemaName":"synthetic-input.v1","schemaVersion":"1","sha256":"ad6b09e17d15c165af4261be2bb352731be57fcee77cd75d3675f6afc1490227"}],"outputDigest":"d3d4eecc895e01b894713746cdf0b0bd417a85f7ad4b69b1e040c82d3a9a8d47","pairingDigest":"80abe0b56c861cc3185e3737d637ed22cacba596ef918655646ad1a8503457a7","payloadByteCount":"0","payloadDisposition":"detached","payloadLocatorPresent":true,"payloadSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","producer":"crossdesign-amendment-fixture","proofId":"GV-ENV-001","schema":"artifact-envelope-transport.v1"}
+{"algorithmVersion":"envelope-payload-pairing-sha256-bytecount.v1","artifactVersion":"1","consumers":["artifact-cas-validator"],"createdAtUtcMicros":"0","envelopeArtifactSchema":"exact-federation-artifact-envelope.v1","envelopeByteCount":"733","envelopeCanonicalBytesSha256":"a51cd23b00f59dfe149a28b7e8abab53d6081917e17f172c531f33325332ce00","environment":"fixture","inputRefs":[{"objectRef":"fixture/envelope.json","schemaName":"synthetic-input.v1","schemaVersion":"1","sha256":"ad6b09e17d15c165af4261be2bb352731be57fcee77cd75d3675f6afc1490227"}],"outputDigest":"feaf17162f5a917d95db1a38606fa8d9fc6810a57fc2ce408a8f9311b8cb9750","pairingDigest":"80abe0b56c861cc3185e3737d637ed22cacba596ef918655646ad1a8503457a7","payloadByteCount":"0","payloadDisposition":"detached","payloadLocatorClass":"content-addressed-store","payloadLocatorHint":"cas:sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","payloadSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","producer":"crossdesign-amendment-fixture","proofId":"GV-ENV-001","schema":"artifact-envelope-transport.v1"}
 ```
 
-- canonical byte length: `988`
-- canonical sha256: `dd4d05f929493d028dca9e25683bee892a38ac4b978432dd289ffe41af3a0d8e`
+- canonical byte length: `1106`
+- canonical sha256: `a22bdcbffc76af99b42d783c0277578eeff226fe765f84ea00dbdf8b8ac038e9`
 - canonical bytes hex:
 
 ```text
-7b22616c676f726974686d56657273696f6e223a22656e76656c6f70652d7061796c6f61642d70616972696e672d7368613235362d62797465636f756e742e7631222c22617274696661637456657273696f6e223a2231222c22636f6e73756d657273223a5b2261727469666163742d6361732d76616c696461746f72225d2c226372656174656441745574634d6963726f73223a2230222c22656e76656c6f70654172746966616374536368656d61223a2265786163742d66656465726174696f6e2d61727469666163742d656e76656c6f70652e7631222c22656e76656c6f706542797465436f756e74223a22373333222c22656e76656c6f706543616e6f6e6963616c4279746573536861323536223a2261353163643233623030663539646665313439613238623765386162616235336436303831393137653137663137326335333166333333323533333263653030222c22656e7669726f6e6d656e74223a2266697874757265222c22696e70757452656673223a5b7b226f626a656374526566223a22666978747572652f656e76656c6f70652e6a736f6e222c22736368656d614e616d65223a2273796e7468657469632d696e7075742e7631222c22736368656d6156657273696f6e223a2231222c22736861323536223a2261643662303965313764313563313635616634323631626532626233353237333162653537666365653737636437356433363735663661666331343930323237227d5d2c226f7574707574446967657374223a2264336434656563633839356530316238393437313337343663646630623062643431376138356637616434623639623165303430633832643361396138643437222c2270616972696e67446967657374223a2238306162653062353663383631636333313835653337333764363337656432326361636261353936656639313836353536343661643161383530333435376137222c227061796c6f616442797465436f756e74223a2230222c227061796c6f6164446973706f736974696f6e223a226465746163686564222c227061796c6f61644c6f6361746f7250726573656e74223a747275652c227061796c6f6164536861323536223a2265336230633434323938666331633134396166626634633839393666623932343237616534316534363439623933346361343935393931623738353262383535222c2270726f6475636572223a2263726f737364657369676e2d616d656e646d656e742d66697874757265222c2270726f6f664964223a2247562d454e562d303031222c22736368656d61223a2261727469666163742d656e76656c6f70652d7472616e73706f72742e7631227d
+7b22616c676f726974686d56657273696f6e223a22656e76656c6f70652d7061796c6f61642d70616972696e672d7368613235362d62797465636f756e742e7631222c22617274696661637456657273696f6e223a2231222c22636f6e73756d657273223a5b2261727469666163742d6361732d76616c696461746f72225d2c226372656174656441745574634d6963726f73223a2230222c22656e76656c6f70654172746966616374536368656d61223a2265786163742d66656465726174696f6e2d61727469666163742d656e76656c6f70652e7631222c22656e76656c6f706542797465436f756e74223a22373333222c22656e76656c6f706543616e6f6e6963616c4279746573536861323536223a2261353163643233623030663539646665313439613238623765386162616235336436303831393137653137663137326335333166333333323533333263653030222c22656e7669726f6e6d656e74223a2266697874757265222c22696e70757452656673223a5b7b226f626a656374526566223a22666978747572652f656e76656c6f70652e6a736f6e222c22736368656d614e616d65223a2273796e7468657469632d696e7075742e7631222c22736368656d6156657273696f6e223a2231222c22736861323536223a2261643662303965313764313563313635616634323631626532626233353237333162653537666365653737636437356433363735663661666331343930323237227d5d2c226f7574707574446967657374223a2266656166313731363266356139313764393564623161333836303666613864396663363831306135376663326365343038613866393331316238636239373530222c2270616972696e67446967657374223a2238306162653062353663383631636333313835653337333764363337656432326361636261353936656639313836353536343661643161383530333435376137222c227061796c6f616442797465436f756e74223a2230222c227061796c6f6164446973706f736974696f6e223a226465746163686564222c227061796c6f61644c6f6361746f72436c617373223a22636f6e74656e742d6164647265737365642d73746f7265222c227061796c6f61644c6f6361746f7248696e74223a226361733a7368613235363a65336230633434323938666331633134396166626634633839393666623932343237616534316534363439623933346361343935393931623738353262383535222c227061796c6f6164536861323536223a2265336230633434323938666331633134396166626634633839393666623932343237616534316534363439623933346361343935393931623738353262383535222c2270726f6475636572223a2263726f737364657369676e2d616d656e646d656e742d66697874757265222c2270726f6f664964223a2247562d454e562d303031222c22736368656d61223a2261727469666163742d656e76656c6f70652d7472616e73706f72742e7631227d
 ```
 
 ## 5. Enumerable negative validator expectations
@@ -56,7 +57,7 @@ Canonical UTF-8 object bytes (one line; no trailing newline inside object):
 | vector | mutation path | expected exact result |
 |---|---|---|
 | `ND-ENV-001` | `['payloadByteCount']` | `PAIRING_DIGEST_MISMATCH` |
-| `ND-ENV-002` | `['payloadLocatorPresent']` | `DETACHED_LOCATOR_ABSENT` |
+| `ND-ENV-002` | `['payloadLocatorHint']` | `MISSING_FIELD:payloadLocatorHint` |
 | `ND-ENV-003` | `['payloadSha256']` | `BAD_FIELD:payloadSha256` |
 | `ND-ENV-004` | `['x-new']` | `UNKNOWN_FIELD:x-new` |
 
@@ -79,7 +80,7 @@ def canon(v):
  if isinstance(v,dict):return '{'+','.join(esc(k)+':'+canon(v[k]) for k in sorted(v,key=lambda x:x.encode('utf-16-be')))+'}'
  raise TypeError('numeric forbidden')
 def sha(s):return hashlib.sha256(s.encode()).hexdigest()
-F={'schema': 'const:artifact-envelope-transport.v1', 'artifactVersion': 'const:1', 'proofId': 'token', 'environment': 'enum:fixture|rehearsal|production', 'algorithmVersion': 'const:envelope-payload-pairing-sha256-bytecount.v1', 'inputRefs': 'refs', 'outputDigest': 'hex64', 'producer': 'token', 'consumers': 'array-token', 'createdAtUtcMicros': 'decimal', 'envelopeArtifactSchema': 'enum:copyforward-artifact-envelope.v1|exact-federation-artifact-envelope.v1', 'envelopeCanonicalBytesSha256': 'hex64', 'envelopeByteCount': 'decimal', 'payloadDisposition': 'enum:detached', 'payloadByteCount': 'decimal', 'payloadSha256': 'hex64', 'payloadLocatorPresent': 'bool', 'pairingDigest': 'hex64'}
+F={'schema': 'const:artifact-envelope-transport.v1', 'artifactVersion': 'const:1', 'proofId': 'token', 'environment': 'enum:fixture|rehearsal|production', 'algorithmVersion': 'const:envelope-payload-pairing-sha256-bytecount.v1', 'inputRefs': 'refs', 'outputDigest': 'hex64', 'producer': 'token', 'consumers': 'array-token', 'createdAtUtcMicros': 'decimal', 'envelopeArtifactSchema': 'enum:copyforward-artifact-envelope.v1|exact-federation-artifact-envelope.v1', 'envelopeCanonicalBytesSha256': 'hex64', 'envelopeByteCount': 'decimal', 'payloadDisposition': 'enum:detached', 'payloadByteCount': 'decimal', 'payloadSha256': 'hex64', 'payloadLocatorClass': 'enum:same-container-sibling|content-addressed-store|filesystem-companion|external-custody', 'payloadLocatorHint': 'token', 'pairingDigest': 'hex64'}
 def one(v,r):
  if r.startswith('const:'):return v==r[6:]
  if r=='hex64':return isinstance(v,str) and bool(HEX.fullmatch(v))
@@ -104,7 +105,7 @@ def one(v,r):
   return len(q)==len(set(q)) and q==sorted(q)
  return False
 def semantic(o):
- if not o['payloadLocatorPresent']:return 'DETACHED_LOCATOR_ABSENT'
+ if o['payloadDisposition']=='detached' and not o['payloadLocatorHint']:return 'DETACHED_LOCATOR_ABSENT'
  body='\n'.join(['artifact-envelope-payload-pairing/v1',o['envelopeCanonicalBytesSha256'],o['envelopeByteCount'],o['payloadSha256'],o['payloadByteCount'],o['payloadDisposition'],''])+'\n'
  if sha(body)!=o['pairingDigest']:return 'PAIRING_DIGEST_MISMATCH'
  return 'PASS'
@@ -121,14 +122,14 @@ def valid(o):
   x=dict(o);want=x.pop('outputDigest')
   if sha(canon(x))!=want:return 'OUTPUT_DIGEST_MISMATCH'
  return 'PASS'
-P={'schema': 'artifact-envelope-transport.v1', 'artifactVersion': '1', 'proofId': 'GV-ENV-001', 'environment': 'fixture', 'algorithmVersion': 'envelope-payload-pairing-sha256-bytecount.v1', 'inputRefs': [{'schemaName': 'synthetic-input.v1', 'schemaVersion': '1', 'objectRef': 'fixture/envelope.json', 'sha256': 'ad6b09e17d15c165af4261be2bb352731be57fcee77cd75d3675f6afc1490227'}], 'outputDigest': 'd3d4eecc895e01b894713746cdf0b0bd417a85f7ad4b69b1e040c82d3a9a8d47', 'producer': 'crossdesign-amendment-fixture', 'consumers': ['artifact-cas-validator'], 'createdAtUtcMicros': '0', 'envelopeArtifactSchema': 'exact-federation-artifact-envelope.v1', 'envelopeCanonicalBytesSha256': 'a51cd23b00f59dfe149a28b7e8abab53d6081917e17f172c531f33325332ce00', 'envelopeByteCount': '733', 'payloadDisposition': 'detached', 'payloadByteCount': '0', 'payloadSha256': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'payloadLocatorPresent': True, 'pairingDigest': '80abe0b56c861cc3185e3737d637ed22cacba596ef918655646ad1a8503457a7'}
+P={'schema': 'artifact-envelope-transport.v1', 'artifactVersion': '1', 'proofId': 'GV-ENV-001', 'environment': 'fixture', 'algorithmVersion': 'envelope-payload-pairing-sha256-bytecount.v1', 'inputRefs': [{'schemaName': 'synthetic-input.v1', 'schemaVersion': '1', 'objectRef': 'fixture/envelope.json', 'sha256': 'ad6b09e17d15c165af4261be2bb352731be57fcee77cd75d3675f6afc1490227'}], 'outputDigest': 'feaf17162f5a917d95db1a38606fa8d9fc6810a57fc2ce408a8f9311b8cb9750', 'producer': 'crossdesign-amendment-fixture', 'consumers': ['artifact-cas-validator'], 'createdAtUtcMicros': '0', 'envelopeArtifactSchema': 'exact-federation-artifact-envelope.v1', 'envelopeCanonicalBytesSha256': 'a51cd23b00f59dfe149a28b7e8abab53d6081917e17f172c531f33325332ce00', 'envelopeByteCount': '733', 'payloadDisposition': 'detached', 'payloadByteCount': '0', 'payloadSha256': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'payloadLocatorClass': 'content-addressed-store', 'payloadLocatorHint': 'cas:sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'pairingDigest': '80abe0b56c861cc3185e3737d637ed22cacba596ef918655646ad1a8503457a7'}
 def mut(o,path,val):
  x=copy.deepcopy(o);cur=x
  for p in path[:-1]:cur=cur[p]
  if val=='<DROP>':cur.pop(path[-1])
  else:cur[path[-1]]=val
  return x
-N=[('ND-ENV-001', ['payloadByteCount'], '1', 'PAIRING_DIGEST_MISMATCH'), ('ND-ENV-002', ['payloadLocatorPresent'], False, 'DETACHED_LOCATOR_ABSENT'), ('ND-ENV-003', ['payloadSha256'], '2D711642B726B04401627CA9FBAC32F5C8530FB1903CC4DB02258717921A4881', 'BAD_FIELD:payloadSha256'), ('ND-ENV-004', ['x-new'], 'x', 'UNKNOWN_FIELD:x-new')]
+N=[('ND-ENV-001', ['payloadByteCount'], '1', 'PAIRING_DIGEST_MISMATCH'), ('ND-ENV-002', ['payloadLocatorHint'], '<DROP>', 'MISSING_FIELD:payloadLocatorHint'), ('ND-ENV-003', ['payloadSha256'], '2D711642B726B04401627CA9FBAC32F5C8530FB1903CC4DB02258717921A4881', 'BAD_FIELD:payloadSha256'), ('ND-ENV-004', ['x-new'], 'x', 'UNKNOWN_FIELD:x-new')]
 rr=[]
 for i,p,v,e in N:
  got=valid(mut(P,p,v));rr.append({'id':i,'expected':e,'actual':got,'pass':got==e})
@@ -140,7 +141,7 @@ print(json.dumps(out,sort_keys=True,separators=(',',':')))
 Committed transcript JSON:
 
 ```json
-{"allNegativePass":true,"negativeResults":[{"actual":"PAIRING_DIGEST_MISMATCH","expected":"PAIRING_DIGEST_MISMATCH","id":"ND-ENV-001","pass":true},{"actual":"DETACHED_LOCATOR_ABSENT","expected":"DETACHED_LOCATOR_ABSENT","id":"ND-ENV-002","pass":true},{"actual":"BAD_FIELD:payloadSha256","expected":"BAD_FIELD:payloadSha256","id":"ND-ENV-003","pass":true},{"actual":"UNKNOWN_FIELD:x-new","expected":"UNKNOWN_FIELD:x-new","id":"ND-ENV-004","pass":true}],"positiveLength":988,"positiveSha256":"dd4d05f929493d028dca9e25683bee892a38ac4b978432dd289ffe41af3a0d8e","positiveValid":"PASS","schema":"embedded-validator-transcript.v1","validatorFor":"embedded-positive-object","verdict":"PASS"}
+{"allNegativePass":true,"negativeResults":[{"actual":"PAIRING_DIGEST_MISMATCH","expected":"PAIRING_DIGEST_MISMATCH","id":"ND-ENV-001","pass":true},{"actual":"MISSING_FIELD:payloadLocatorHint","expected":"MISSING_FIELD:payloadLocatorHint","id":"ND-ENV-002","pass":true},{"actual":"BAD_FIELD:payloadSha256","expected":"BAD_FIELD:payloadSha256","id":"ND-ENV-003","pass":true},{"actual":"UNKNOWN_FIELD:x-new","expected":"UNKNOWN_FIELD:x-new","id":"ND-ENV-004","pass":true}],"positiveLength":1106,"positiveSha256":"a22bdcbffc76af99b42d783c0277578eeff226fe765f84ea00dbdf8b8ac038e9","positiveValid":"PASS","schema":"embedded-validator-transcript.v1","validatorFor":"embedded-positive-object","verdict":"PASS"}
 ```
 
 ## 7. Registry enrollment mapping exact

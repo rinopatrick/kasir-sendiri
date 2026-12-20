@@ -145,6 +145,7 @@ Registry authority evaluated byte-exact: path `docs/ops/cross-design-artifact-re
 | enrollment item | exact effect |
 |---|---|
 | registry row | add `EXACT-GENESIS-DIGEST-INVARIANT-V1` / schema same / familyId `xg22-exact-federation` / registrySection `2.4` / custodyFamily `exact-federation` / artifactRole `genesis-digest-invariant` / matrixRoleText `genesis-digest-invariant HOUT` / annotations `["HOUT"]` |
+| `custody-family-assignment.v1` exactMap | add `exact-genesis-digest-invariant.v1` -> `exact-federation` before prefix fallback |
 | revision effect | owner/ratifying registry lane must increment `registryCandidateRevision` `r14` -> `r15`; this lane does not ratify |
 | dependency manifest | this amendment markdown must be pinned in the next registry revision semantic-authority manifest; because it is outside the r14 independent-review universe, adding the file alone does not change r14 `lagWindow.addedPaths` |
 | authority | candidate only; registry remains `amendment-candidate-not-authoritative` until owner ratification |

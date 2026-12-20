@@ -339,8 +339,14 @@ def apply_patches(o,patches):
   elif op=='reorder-keys':
    d=tgt[last];keys=p['keys']
    if set(keys)!=set(d):raise ValueError('mutation-reorder-keyset-invalid')
+   if list(d.keys())==keys:raise ValueError('mutation-reorder-noop')
    vals={k:d[k] for k in keys};d.clear()
    for k in keys:d[k]=vals[k]
+  elif op=='wrap-in-arrays':
+   if not isinstance(p.get('count'),int) or isinstance(p.get('count'),bool) or p['count']<1:raise ValueError('mutation-wrap-count-invalid')
+   x=tgt[last]
+   for _ in range(p['count']):x=[x]
+   tgt[last]=x
   else:raise ValueError('mutation-op-unknown')
  return o
 
@@ -426,8 +432,6 @@ def core_errors(row,obj,blobsha):
   return False
  if scan_forbidden(obj):return ['closure-vocabulary-overclaim']
  if obj.get('machinePayloadDigestSha256')!=digest_payload(obj):return ['machine-payload-digest-mismatch']
- da=obj['designAmendment']
- if da.get('baselineRedesignGitBlobSha256')!=BASELINES[row] or da.get('baselineBlobContentDigestRule')!='sha256-over-git-blob-content-bytes':return ['baseline-digest-mismatch']
  ms=obj.get('machineSchema',{})
  try:schemaLock=digest_machine_schema(ms)
  except Exception:return ['machine-schema-lock-violation']
@@ -440,8 +444,10 @@ def core_errors(row,obj,blobsha):
  if e0:return [schema_failure_token(e0)]
  for k,n in ms.get('envelopeShapes',{}).items():
   if k not in obj:return ['schema-keyset-violation:$']
-  ex=shape_err_detail(obj[k],n)
+  ex=shape_err_detail(obj[k],n,'$.'+k)
   if ex:return [schema_failure_token(ex)]
+ da=obj['designAmendment']
+ if da.get('baselineRedesignGitBlobSha256')!=BASELINES[row] or da.get('baselineBlobContentDigestRule')!='sha256-over-git-blob-content-bytes':return ['baseline-digest-mismatch']
  ae=acceptance_error(obj)
  if ae:return [ae]
  c=obj['canonicalization']
@@ -528,8 +534,16 @@ def mutate_validate(row,base,patch):
  # external adversarial fixtures emulate resealing with the lane digest function unless explicitly disabled
  return core_errors(row,o,hashlib.sha256(b'').hexdigest())
 
+def mutated_parse(base,patch):
+ o=json.loads(json.dumps(base))
+ try:apply_patches(o,patch)
+ except ValueError:return None,'fixture-mutation-invalid'
+ raw=json.dumps(o,ensure_ascii=False,separators=(',',':')).encode('utf8')
+ try:return strict_json_bytes(raw),None
+ except ValueError as e:return None,str(e)
 def execute_fixture(row,base,fx):
- o=json.loads(json.dumps(base));apply_patches(o,fx['mutationPatch']);o=normalize_order(o)
+ o,parseFailure=mutated_parse(base,fx['mutationPatch'])
+ if parseFailure:return [parseFailure]
  if fx.get('recomputeDigestAfterMutation',True):o['machinePayloadDigestSha256']=digest_payload(o)
  return core_errors(row,o,'fixture')
 
@@ -567,15 +581,17 @@ def main():
    failures=core_errors(row,obj,hashlib.sha256(blob).hexdigest())
   except ValueError as e:
    msg=str(e)
-   failures=['machine-extraction-invalid' if 'fence' in msg else 'canonical-scalar-out-of-domain']
+   failures=['machine-extraction-invalid' if 'fence' in msg else msg]
   except Exception:failures=['artifact-read-failed']
   bases[row]=obj
   artifactResults.append({'artifactId':row,'blobSha256':hashlib.sha256(blob).hexdigest() if blob else None,'failures':failures,'path':path,'pass':not failures})
   if obj:
    for neg in obj.get('negativeExpectations',[]):
-    mo=json.loads(json.dumps(obj));apply_patches(mo,neg['mutationPatch']);mo=normalize_order(mo)
-    if neg.get('recomputeDigestAfterMutation',True):mo['machinePayloadDigestSha256']=digest_payload(mo)
-    obs=core_errors(row,mo,'negative')
+    mo,parseFailure=mutated_parse(obj,neg['mutationPatch'])
+    if parseFailure:obs=[parseFailure]
+    else:
+     if neg.get('recomputeDigestAfterMutation',True):mo['machinePayloadDigestSha256']=digest_payload(mo)
+     obs=core_errors(row,mo,'negative')
     ok=obs==[neg['expectedFailure']]
     internal.append({'artifactId':row,'id':neg['id'],'expectedFailure':neg['expectedFailure'],'observedFailures':obs,'pass':ok})
  for fx in fixtures:

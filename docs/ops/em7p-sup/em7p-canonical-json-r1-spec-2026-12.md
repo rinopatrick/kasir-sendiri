@@ -26,7 +26,7 @@ For every finite byte sequence, exactly one disposition is produced by applying 
 10. `digest-root-not-object` reject only for payload-digest verification if the accepted root JSON value is not an object. This does not make arrays invalid JSON input generally; it makes them outside payload-digest domain.
 11. Otherwise the input is accepted exactly once as a JSON value and canonicalized below. Boolean literals are exactly lowercase `true` and `false`; null literal is exactly `null`.
 
-Depth oracle note: vector `CV-P9-max-nesting-depth-256` is the deepest accepted boundary input; vectors `CV-N16-nesting-depth-257-exceeded` and `CV-N17-reviewer-depth-498` must reject exact `nesting-depth-out-of-domain`. Deep positive vector entries may omit `object` because embedding the object would make this vector document itself exceed the bounded depth; parse acceptance, canonical bytes, and payload digest remain exact oracle.
+Depth oracle note: vector `CV-P9-max-nesting-depth-256` is the deepest accepted boundary input; vectors `CV-N16-nesting-depth-257-exceeded` and `CV-N17-reviewer-498-array-nesting` must reject exact `nesting-depth-out-of-domain`. The reviewer probe nests 498 arrays inside a root object; because this specification counts the root object as depth 1, its total high-water depth is 499. Deep positive vector entries may omit `object` because embedding the object would make this vector document itself exceed the bounded depth; parse acceptance, canonical bytes, and payload digest remain exact oracle.
 
 Overlap oracle note: vectors `CV-N10` through `CV-N15` are exact duplicate-key/number-domain overlap probes. They all must reject as `duplicate-key` because rule 6 precedes rule 9. Positive controls `CV-P7`/`CV-P8` prove that repeated values and maximum-safe integers under distinct keys remain accepted.
 
@@ -165,7 +165,7 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
       "rejectReason": "nesting-depth-out-of-domain"
     },
     {
-      "id": "CV-N17-reviewer-depth-498",
+      "id": "CV-N17-reviewer-498-array-nesting",
       "inputBytes": "{\"a\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
       "rejectReason": "nesting-depth-out-of-domain"
     }
@@ -257,6 +257,16 @@ Domain separator byte sequence hex: `656d37706c75732f616d656e646d656e742d7061796
       "id": "CV-P9-max-nesting-depth-256",
       "inputBytes": "{\"a\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
       "payloadDigestSha256": "88843b3610f5261cc61aad4a2c18612512205a048dae7351ff465f31c9116e92"
+    },
+    {
+      "canonicalBytes": "{\"a\":true,\"b\":1}",
+      "id": "CV-P10-object-member-order-insignificant",
+      "inputBytes": "{\"b\":1,\"a\":true}",
+      "object": {
+        "a": true,
+        "b": 1
+      },
+      "payloadDigestSha256": "8fc7e395d81ed5759bb2c370c8cb29ae6a1a8b6c6d0ca0dcb288f44692908f47"
     }
   ],
   "schema": "em7plus-canonicalization-vectors.v2",

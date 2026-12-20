@@ -480,7 +480,7 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "0890226e5250b645177ca2eae013887b499b94020cd03b1c0f87207f61560b92",
+  "machinePayloadDigestSha256": "aabec99851b92922390332dbc914d448e44527546b35aaa1467d3eaf8ce7abde",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -2665,8 +2665,8 @@ Cadence production memerlukan `ownerSelectionRef` sebelum implementation use. Du
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
     "enrollmentModel": "dependency-documents-plus-disjoint-deferred-artifact-rows",
     "mediaTypeDisposition": "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope",
-    "registryAmendmentRef": "EM7P-SUP-03 contract.registryEnrollment.registryAmendmentDraft",
-    "registryRevalidationArtifactRef": "EM7P-SUP-03 contract.registryEnrollment.registryRevalidationArtifactDraft",
+    "registryAmendmentRef": "docs/ops/em7p-sup/em7p-sup-registry-amendment-draft-r1-2026-12.json",
+    "registryRevalidationArtifactRef": "docs/ops/em7p-sup/em7p-sup-registry-revalidation-r1-2026-12.json",
     "registryRevalidationPath": [
       "classify redesign semantic movement as amendment candidate",
       "update dependency manifest redesign pin to evaluated final git blob digest in a registry lane",

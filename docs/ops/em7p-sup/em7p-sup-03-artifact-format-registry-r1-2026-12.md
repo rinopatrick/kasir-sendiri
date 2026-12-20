@@ -1097,7 +1097,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "068c8ada59d23aa3c7c193fb3d42616e4d24cdb664849769a9fd66692507e64e",
+  "machinePayloadDigestSha256": "ea13d2fa7d2013c94db8311487461171468bef51f807cffb701227a2aec2ad21",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -3489,8 +3489,8 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
     "enrollmentModel": "dependency-documents-plus-disjoint-deferred-artifact-rows",
     "mediaTypeDisposition": "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope",
-    "registryAmendmentRef": "EM7P-SUP-03 contract.registryEnrollment.registryAmendmentDraft",
-    "registryRevalidationArtifactRef": "EM7P-SUP-03 contract.registryEnrollment.registryRevalidationArtifactDraft",
+    "registryAmendmentRef": "docs/ops/em7p-sup/em7p-sup-registry-amendment-draft-r1-2026-12.json",
+    "registryRevalidationArtifactRef": "docs/ops/em7p-sup/em7p-sup-registry-revalidation-r1-2026-12.json",
     "registryRevalidationPath": [
       "classify redesign semantic movement as amendment candidate",
       "update dependency manifest redesign pin to evaluated final git blob digest in a registry lane",

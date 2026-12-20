@@ -403,7 +403,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "bd46ae5a352308626ff1155fd9f8e7cc9fe8e56b356aebdb71d682b6ffd6bac3",
+  "machinePayloadDigestSha256": "b61842648f5549be80dfeff92cee4cb37813ef89aa660f3dd831164e92b15301",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -2030,8 +2030,8 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
     "enrollmentModel": "dependency-documents-plus-disjoint-deferred-artifact-rows",
     "mediaTypeDisposition": "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope",
-    "registryAmendmentRef": "EM7P-SUP-03 contract.registryEnrollment.registryAmendmentDraft",
-    "registryRevalidationArtifactRef": "EM7P-SUP-03 contract.registryEnrollment.registryRevalidationArtifactDraft",
+    "registryAmendmentRef": "docs/ops/em7p-sup/em7p-sup-registry-amendment-draft-r1-2026-12.json",
+    "registryRevalidationArtifactRef": "docs/ops/em7p-sup/em7p-sup-registry-revalidation-r1-2026-12.json",
     "registryRevalidationPath": [
       "classify redesign semantic movement as amendment candidate",
       "update dependency manifest redesign pin to evaluated final git blob digest in a registry lane",

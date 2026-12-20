@@ -20,11 +20,11 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
     "arrays": "ordered and significant; no implicit sorting",
     "charset": "UTF-8 without BOM; malformed UTF-8 fail-closed",
     "literals": "true, false, null lowercase exact; null is meaningful only where recursive shape type is null",
-    "mediaType": "application/vnd.em7plus.canonical-json-v2",
+    "mediaType": "application/vnd.em7plus.canonical-json-v1",
     "newline": "no LF or CR bytes are produced inside canonical JSON payload; digest pre-image has no trailing LF",
     "numbers": "JSON integers only in range [-(2^53)+1,(2^53)-1], no leading zero, negative zero forbidden; non-integer/measured decimals must be decimal strings; NaN/Infinity invalid",
     "objectKeys": "ASCII keys only; sorted ascending by UTF-8 bytes (equivalently Unicode scalar order for ASCII); duplicate keys fail-closed at parse",
-    "profile": "em7plus-canonical-json-r2",
+    "profile": "em7plus-canonical-json-r1",
     "strings": "Unicode scalar values encoded literally as UTF-8 except quotation mark, reverse solidus, and U+0000..U+001F; solidus is not escaped; shortest escaping exact: quote/backslash escaped; backspace/tab/LF/formfeed/CR use shorthand escapes; other controls use lowercase \\u00xx; unpaired surrogates invalid",
     "trailingBytes": "none after closing root brace",
     "whitespace": "no insignificant whitespace: exactly one canonical byte form using separators comma/colon with no spaces"
@@ -215,7 +215,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "04dc6fb43aff0c6dbb18204ca5c3faef8310de4df821f6d4b3df9a1722071526",
+  "machinePayloadDigestSha256": "c010b31a156f88ae2bb7908a0c6ad9a31dcdffff5fe30928309bfcf8a93df2e7",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -443,7 +443,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
       ]
     },
     "enumVersions": {
-      "canonicalization": "em7plus-canonical-json-r2",
+      "canonicalization": "em7plus-canonical-json-r1",
       "closureDisposition": "em7p-sup-closure-disposition.v2",
       "failureTokens": "em7p-sup-failure-tokens.v2",
       "machineSchema": "em7p-sup-machine-schema.v2",
@@ -598,7 +598,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
   ],
   "registryIntegration": {
     "artifactVersion": "r1-templatefix-2026-12",
-    "canonicalizationDialectRegistration": "em7plus-canonical-json-r2 is proposed by this amendment family but is not registered in registry v1; registry artifact-row enrollment requires explicit dialect amendment",
+    "canonicalizationDialectRegistration": "em7plus-canonical-json-r1 is proposed by this amendment family but is not registered in registry v1; registry artifact-row enrollment requires explicit dialect amendment",
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
     "enrollmentModel": "dependency-document-not-registry-artifact-row",
     "mediaTypeDisposition": "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope",
@@ -621,7 +621,7 @@ Detail physical publication object-level adalah authority `EM7P-SUP-04`; workspa
 
 ## Canonicalization dan golden evidence
 
-Canonicalization authority adalah `em7plus-canonical-json-r2` sesuai object machine di atas. Digest logical payload exact:
+Canonicalization authority adalah `em7plus-canonical-json-r1` sesuai object machine di atas. Digest logical payload exact:
 
 `SHA256(UTF8("em7plus/amendment-payload/v2" || 0x00) || canonicalJsonBytes(root object dengan root field machinePayloadDigestSha256 absent))`
 
@@ -631,7 +631,7 @@ Digest dokumen amendment untuk closure/registry adapter adalah SHA-256 lowercase
 
 Golden-vector bytes adalah tepat isi satu baris `canonicalBytes`; tidak ada LF dalam payload. Positive/negative fixture machine-enumerable berada pada `negativeExpectations[].mutationPatch`; semantic negative menormalkan digest setelah mutation hanya bila `recomputeDigestAfterMutation=true`, sedangkan `NEG-DIGEST` sengaja tidak menormalkan digest. Validator sentral harus menolak vocabulary `CLOSED*` pada artifact sendiri bila digest/schema/golden/negative tidak pass.
 
-Registry integration model: file ini dependency-document git-tracked, bukan registry artifact row canonical JSON. `em7plus-canonical-json-r2` belum registered di registry v1; amendment/revalidation path exact ada pada `registryIntegration.registryRevalidationPath` dan tidak diam-diam meng-upgrade family/registry state.
+Registry integration model: file ini dependency-document git-tracked, bukan registry artifact row canonical JSON. `em7plus-canonical-json-r1` belum registered di registry v1; amendment/revalidation path exact ada pada `registryIntegration.registryRevalidationPath` dan tidak diam-diam meng-upgrade family/registry state.
 
 ## Dependencies yang sengaja tidak ditutup
 

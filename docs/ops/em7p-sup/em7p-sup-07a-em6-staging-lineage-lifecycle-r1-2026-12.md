@@ -15,24 +15,34 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
 
 ## Machine contract authoritative
 
-```json-machine
+```json-contract
 {
   "authorityClass": "DESIGN-AUTHORITATIVE",
   "canonicalization": {
     "arrays": "ordered and significant; no implicit sorting",
     "charset": "UTF-8 without BOM; malformed UTF-8 fail-closed",
+    "digestAlgorithm": "em7plus-amendment-payload-digest-v2",
+    "digestDomainSeparator": "em7plus/amendment-payload/v2\\0",
+    "digestDomainSeparatorHex": "656d37706c75732f616d656e646d656e742d7061796c6f61642f763200",
+    "digestOutput": "lowercase-hex-sha256-64-chars",
+    "digestPreimage": "SHA256(UTF8(domain-label) || 0x00 || canonical root bytes with root-only machinePayloadDigestSha256 exclusion)",
+    "duplicateKeys": "reject-first-error",
     "literals": "true, false, null lowercase exact; null is meaningful only where recursive shape type is null",
     "mediaType": "application/vnd.em7plus.canonical-json-v1",
     "newline": "no LF or CR bytes are produced inside canonical JSON payload; digest pre-image has no trailing LF",
+    "numberDomain": "integer-only-json-safe-range",
     "numbers": "JSON integers only in range [-(2^53)+1,(2^53)-1], no leading zero, negative zero forbidden; non-integer/measured decimals must be decimal strings; NaN/Infinity invalid",
-    "objectKeys": "ASCII keys only; sorted ascending by UTF-8 bytes (equivalently Unicode scalar order for ASCII); duplicate keys fail-closed at parse",
+    "objectKeys": "ASCII keys only; sorted ascending by UTF-16 code-unit order; duplicate keys fail-closed at parse",
     "profile": "em7plus-canonical-json-r1",
+    "rootDigestExclusion": "machinePayloadDigestSha256-root-only",
+    "specificationArtifactRef": "docs/ops/em7p-sup/em7p-canonical-json-r1-spec-2026-12.md",
+    "stringEncoding": "utf8-literal-nonascii-minimal-control-escapes",
     "strings": "Unicode scalar values encoded literally as UTF-8 except quotation mark, reverse solidus, and U+0000..U+001F; solidus is not escaped; shortest escaping exact: quote/backslash escaped; backspace/tab/LF/formfeed/CR use shorthand escapes; other controls use lowercase \\u00xx; unpaired surrogates invalid",
-    "trailingBytes": "none after closing root brace",
+    "trailingBytes": "none",
     "whitespace": "no insignificant whitespace: exactly one canonical byte form using separators comma/colon with no spaces"
   },
   "closureAdapter": {
-    "adapterSchema": "em7p-sup-closure-adapter.v2",
+    "adapterSchema": "em7p-sup-closure-adapter.v3",
     "artifactClass": "design-authoritative-amendment-document",
     "artifactPurpose": "design-contract-validation-evidence",
     "artifactRefScheme": "git-path artifactRef exact amendmentArtifactPath",
@@ -46,7 +56,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     "environment": "fixture",
     "environmentSemantics": "fixture/synthetic design validation only; not runtime evidence, rehearsal evidence, production-copy evidence, or production evidence"
   },
-  "closureDisposition": "CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING",
+  "closureDisposition": "PARTIAL-DESIGN-CANDIDATE-CLOSURE-EVIDENCE-INCOMPLETE",
   "contract": {
     "cleanupEvidenceSchema": {
       "artifactSchema": "em7plus-migration-state-cleanup-evidence.v1",
@@ -163,6 +173,10 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
       "em6 external evidence package/archive descriptors"
     ],
     "stageAttemptStateMachine": {
+      "initialState": "CREATED",
+      "stageSuccessStates": [
+        "EVIDENCE-SEALED"
+      ],
       "states": [
         "CREATED",
         "INPUT-BOUND",
@@ -177,10 +191,8 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
         "QUARANTINED",
         "DISCARDED"
       ],
+      "terminalSemanticsExact": "terminalStates means no outgoing machine transitions. EVIDENCE-SEALED is successful stage completion but not terminal because retention authority may explicitly discard sealed evidence; FAILED-CLOSED and QUARANTINED are containment states with explicit escalation paths.",
       "terminalStates": [
-        "EVIDENCE-SEALED",
-        "FAILED-CLOSED",
-        "QUARANTINED",
         "DISCARDED"
       ],
       "unknownStateRule": "unknown state or transition fail-closed",
@@ -317,6 +329,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
       "artifactSchema": "em7plus-stage-workspace-descriptor.v1",
       "chainRunIdRule": "stable across one EM6 through EM10 chain attempt family",
       "crossStageHandoffRule": "only sealed target artifact refs plus chain evidence manifest digest cross stages; workspace content never implicitly authorizes next stage",
+      "environmentBindingHashFormula": "sha256(utf8(\"em7plus/environment-binding/v1\\0\") || canonical environment binding object bytes)",
       "executionBindingHashFormula": "sha256(utf8(\"em7plus/execution-binding/v1\\0\") || raw32(inputBindingHash) || canonical execution contract artifact bytes)",
       "fenceTokenDigestFormula": "sha256(utf8(\"em7plus/fence-token/v1\\0\") || canonical fence token object bytes)",
       "fenceTokenFields": [
@@ -324,10 +337,13 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
         "stage",
         "attemptEpoch",
         "inputBindingHash",
-        "executionBindingHash"
+        "executionBindingHash",
+        "environmentBindingHash",
+        "schemaBindingHash"
       ],
       "inputBindingHashFormula": "sha256(utf8(\"em7plus/input-binding/v1\\0\") || canonical input inventory artifact bytes)",
       "resumeRule": "resume is valid only for same fence token plus artifact-bound checkpoint; any input/contract/environment/schema mismatch requires new attemptEpoch",
+      "schemaBindingHashFormula": "sha256(utf8(\"em7plus/schema-binding/v1\\0\") || canonical schema binding object bytes)",
       "stageAttemptIdRule": "unique per stage and attemptEpoch",
       "workspacePlacement": "per-stage sidecar SQLite file outside artifact root authority; never runtime overlay",
       "workspaceReuseRule": "no implicit cross-stage reuse; reuse inside same stage requires exact fence equality"
@@ -335,8 +351,9 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
   },
   "designAmendment": {
     "amendmentArtifactPath": "docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md",
+    "baselineBlobContentDigestRule": "sha256-over-git-blob-content-bytes",
     "baselineRedesignGitBlobSha256": "ab3976b0364d3dd4dd9cd6ec4751c66b6f64160d1424b80e991a7410a7e9bc60",
-    "baselineRedesignGitBlobSha256Rule": "SHA-256 lowercase hex over git blob content bytes of targetPath at baseline commit, excluding git object header",
+    "baselineRedesignGitBlobSha256Rule": "SHA-256 lowercase hex over exact git blob content bytes, excluding git object header",
     "digestAlgorithm": "em7plus-amendment-payload-digest-v2",
     "targetPath": "docs/ops/em7plus-scale-redesign-2026-12.md"
   },
@@ -386,7 +403,7 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "74d99ec06dc84d76b433d1c123cdc1f213cb2649f2048620bb099ab012f8dac6",
+  "machinePayloadDigestSha256": "bd46ae5a352308626ff1155fd9f8e7cc9fe8e56b356aebdb71d682b6ffd6bac3",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -414,60 +431,62 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           ],
           "properties": {
             "artifactSchema": {
+              "minLength": 1,
               "type": "string"
             },
             "entryDigestFormula": {
+              "minLength": 1,
               "type": "string"
             },
             "entryRequiredFields": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "maxItems": 12,
               "minItems": 12,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             },
             "evidenceDigestFormula": {
+              "minLength": 1,
               "type": "string"
             },
             "lifecycleStateEnum": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "maxItems": 8,
               "minItems": 8,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             },
             "objectKindEnum": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "maxItems": 5,
               "minItems": 5,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             },
             "requiredRootFields": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "maxItems": 12,
               "minItems": 12,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             }
           },
-          "requiredExactly": [
-            "artifactSchema",
-            "entryDigestFormula",
-            "entryRequiredFields",
-            "evidenceDigestFormula",
-            "lifecycleStateEnum",
-            "objectKindEnum",
-            "requiredRootFields"
-          ],
           "type": "object"
         },
         "consumerMatrix": {
@@ -482,88 +501,25 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
                 ],
                 "properties": {
                   "consumer": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "lastTechnicalUse": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "requires": {
                     "items": {
-                      "type": "string"
-                    },
-                    "maxItems": 1,
-                    "minItems": 1,
-                    "ordered": true,
-                    "type": "array"
-                  }
-                },
-                "requiredExactly": [
-                  "consumer",
-                  "lastTechnicalUse",
-                  "requires"
-                ],
-                "type": "object"
-              },
-              {
-                "additionalProperties": "fail-closed",
-                "keysExactly": [
-                  "consumer",
-                  "lastTechnicalUse",
-                  "requires"
-                ],
-                "properties": {
-                  "consumer": {
-                    "type": "string"
-                  },
-                  "lastTechnicalUse": {
-                    "type": "string"
-                  },
-                  "requires": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "maxItems": 2,
-                    "minItems": 2,
-                    "ordered": true,
-                    "type": "array"
-                  }
-                },
-                "requiredExactly": [
-                  "consumer",
-                  "lastTechnicalUse",
-                  "requires"
-                ],
-                "type": "object"
-              },
-              {
-                "additionalProperties": "fail-closed",
-                "keysExactly": [
-                  "consumer",
-                  "lastTechnicalUse",
-                  "requires"
-                ],
-                "properties": {
-                  "consumer": {
-                    "type": "string"
-                  },
-                  "lastTechnicalUse": {
-                    "type": "string"
-                  },
-                  "requires": {
-                    "items": {
+                      "minLength": 1,
                       "type": "string"
                     },
                     "maxItems": 4,
                     "minItems": 4,
                     "ordered": true,
-                    "type": "array"
+                    "type": "array",
+                    "uniqueItems": true
                   }
                 },
-                "requiredExactly": [
-                  "consumer",
-                  "lastTechnicalUse",
-                  "requires"
-                ],
                 "type": "object"
               },
               {
@@ -575,34 +531,95 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
                 ],
                 "properties": {
                   "consumer": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "lastTechnicalUse": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "requires": {
                     "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "ordered": true,
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "additionalProperties": "fail-closed",
+                "keysExactly": [
+                  "consumer",
+                  "lastTechnicalUse",
+                  "requires"
+                ],
+                "properties": {
+                  "consumer": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "lastTechnicalUse": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "requires": {
+                    "items": {
+                      "minLength": 1,
                       "type": "string"
                     },
                     "maxItems": 7,
                     "minItems": 7,
                     "ordered": true,
-                    "type": "array"
+                    "type": "array",
+                    "uniqueItems": true
                   }
                 },
-                "requiredExactly": [
+                "type": "object"
+              },
+              {
+                "additionalProperties": "fail-closed",
+                "keysExactly": [
                   "consumer",
                   "lastTechnicalUse",
                   "requires"
                 ],
+                "properties": {
+                  "consumer": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "lastTechnicalUse": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "requires": {
+                    "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 1,
+                    "minItems": 1,
+                    "ordered": true,
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                },
                 "type": "object"
               }
-            ]
+            ],
+            "type": "anyOf"
           },
           "maxItems": 5,
           "minItems": 5,
           "ordered": true,
-          "type": "array"
+          "type": "array",
+          "uniqueItems": true
         },
         "dropTiming": {
           "additionalProperties": "fail-closed",
@@ -614,93 +631,117 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
           ],
           "properties": {
             "currentRoundProductionDrop": {
+              "minLength": 1,
               "type": "string"
             },
             "earliestTechnicalEligibility": {
+              "minLength": 1,
               "type": "string"
             },
             "ownerBlockers": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "maxItems": 3,
               "minItems": 3,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             },
             "technicalEligibilityIsNotPermission": {
               "type": "boolean"
             }
           },
-          "requiredExactly": [
-            "currentRoundProductionDrop",
-            "earliestTechnicalEligibility",
-            "ownerBlockers",
-            "technicalEligibilityIsNotPermission"
-          ],
           "type": "object"
         },
         "lineageEvidenceObjects": {
           "items": {
+            "minLength": 1,
             "type": "string"
           },
           "maxItems": 4,
           "minItems": 4,
           "ordered": true,
-          "type": "array"
+          "type": "array",
+          "uniqueItems": true
         },
         "stageAttemptStateMachine": {
           "additionalProperties": "fail-closed",
           "keysExactly": [
+            "initialState",
+            "stageSuccessStates",
             "states",
+            "terminalSemanticsExact",
             "terminalStates",
             "unknownStateRule",
             "validTransitionPairs"
           ],
           "properties": {
+            "initialState": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "stageSuccessStates": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "ordered": true,
+              "type": "array",
+              "uniqueItems": true
+            },
             "states": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "maxItems": 12,
               "minItems": 12,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
+            },
+            "terminalSemanticsExact": {
+              "minLength": 1,
+              "type": "string"
             },
             "terminalStates": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
-              "maxItems": 4,
-              "minItems": 4,
+              "maxItems": 1,
+              "minItems": 1,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             },
             "unknownStateRule": {
+              "minLength": 1,
               "type": "string"
             },
             "validTransitionPairs": {
               "items": {
                 "items": {
+                  "minLength": 1,
                   "type": "string"
                 },
                 "maxItems": 2,
                 "minItems": 2,
                 "ordered": true,
-                "type": "array"
+                "type": "array",
+                "uniqueItems": true
               },
               "maxItems": 15,
               "minItems": 15,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             }
           },
-          "requiredExactly": [
-            "states",
-            "terminalStates",
-            "unknownStateRule",
-            "validTransitionPairs"
-          ],
           "type": "object"
         },
         "stagingLifecycle": {
@@ -720,45 +761,46 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
             },
             "states": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "maxItems": 8,
               "minItems": 8,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             },
             "validTransitionPairs": {
               "items": {
                 "items": {
+                  "minLength": 1,
                   "type": "string"
                 },
                 "maxItems": 2,
                 "minItems": 2,
                 "ordered": true,
-                "type": "array"
+                "type": "array",
+                "uniqueItems": true
               },
               "maxItems": 11,
               "minItems": 11,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             }
           },
-          "requiredExactly": [
-            "dropForbiddenInCurrentRound",
-            "noAutomaticDrop",
-            "states",
-            "validTransitionPairs"
-          ],
           "type": "object"
         },
         "stagingObjects": {
           "items": {
+            "minLength": 1,
             "type": "string"
           },
           "maxItems": 4,
           "minItems": 4,
           "ordered": true,
-          "type": "array"
+          "type": "array",
+          "uniqueItems": true
         },
         "workspaceIdentityContract": {
           "additionalProperties": "fail-closed",
@@ -766,158 +808,1036 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
             "artifactSchema",
             "chainRunIdRule",
             "crossStageHandoffRule",
+            "environmentBindingHashFormula",
             "executionBindingHashFormula",
             "fenceTokenDigestFormula",
             "fenceTokenFields",
             "inputBindingHashFormula",
             "resumeRule",
+            "schemaBindingHashFormula",
             "stageAttemptIdRule",
             "workspacePlacement",
             "workspaceReuseRule"
           ],
           "properties": {
             "artifactSchema": {
+              "minLength": 1,
               "type": "string"
             },
             "chainRunIdRule": {
+              "minLength": 1,
               "type": "string"
             },
             "crossStageHandoffRule": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "environmentBindingHashFormula": {
+              "minLength": 1,
               "type": "string"
             },
             "executionBindingHashFormula": {
+              "minLength": 1,
               "type": "string"
             },
             "fenceTokenDigestFormula": {
+              "minLength": 1,
               "type": "string"
             },
             "fenceTokenFields": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
-              "maxItems": 5,
-              "minItems": 5,
+              "maxItems": 7,
+              "minItems": 7,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             },
             "inputBindingHashFormula": {
+              "minLength": 1,
               "type": "string"
             },
             "resumeRule": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "schemaBindingHashFormula": {
+              "minLength": 1,
               "type": "string"
             },
             "stageAttemptIdRule": {
+              "minLength": 1,
               "type": "string"
             },
             "workspacePlacement": {
+              "minLength": 1,
               "type": "string"
             },
             "workspaceReuseRule": {
+              "minLength": 1,
               "type": "string"
             }
           },
-          "requiredExactly": [
-            "artifactSchema",
-            "chainRunIdRule",
-            "crossStageHandoffRule",
-            "executionBindingHashFormula",
-            "fenceTokenDigestFormula",
-            "fenceTokenFields",
-            "inputBindingHashFormula",
-            "resumeRule",
-            "stageAttemptIdRule",
-            "workspacePlacement",
-            "workspaceReuseRule"
-          ],
           "type": "object"
         }
       },
-      "requiredExactly": [
-        "cleanupEvidenceSchema",
-        "consumerMatrix",
-        "dropTiming",
-        "lineageEvidenceObjects",
-        "stageAttemptStateMachine",
-        "stagingLifecycle",
-        "stagingObjects",
-        "workspaceIdentityContract"
-      ],
       "type": "object"
-    },
-    "enumValues": {
-      "closureDisposition": [
-        "CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING"
-      ],
-      "failureTokens": [
-        "automatic-staging-drop-forbidden",
-        "enum-violation",
-        "machine-payload-digest-mismatch",
-        "owner-retention-overclaim",
-        "resume-binding-mismatch",
-        "workspace-not-cross-stage-authority"
-      ]
     },
     "enumVersions": {
-      "canonicalization": "em7plus-canonical-json-r1",
-      "closureDisposition": "em7p-sup-closure-disposition.v2",
-      "failureTokens": "em7p-sup-failure-tokens.v2",
-      "machineSchema": "em7p-sup-machine-schema.v2"
+      "closureDisposition": "em7p-sup-closure-disposition.v3",
+      "failureTokens": "em7p-sup-failure-tokens.v3"
     },
-    "ordering": "arrays are ordered exactly as canonical object; sorting is semantic only where a named contract field explicitly says sorted",
-    "root": {
-      "additionalProperties": "fail-closed",
-      "keysExactly": [
-        "authorityClass",
-        "canonicalization",
-        "closureAdapter",
-        "closureDisposition",
-        "contract",
-        "designAmendment",
-        "goldenVectors",
-        "implementationAuthorization",
-        "machinePayloadDigestSha256",
-        "machineSchema",
-        "negativeExpectations",
-        "ownerDependenciesRecordedNotClosed",
-        "ownerRowsNotClosed",
-        "productionGo",
-        "r1HolesAddressedInDesignCandidate",
-        "registryIntegration",
-        "rowId",
-        "schemaVersion",
-        "xgRowsNotDecided"
-      ],
-      "requiredExactly": [
-        "authorityClass",
-        "canonicalization",
-        "closureAdapter",
-        "closureDisposition",
-        "contract",
-        "designAmendment",
-        "goldenVectors",
-        "implementationAuthorization",
-        "machinePayloadDigestSha256",
-        "machineSchema",
-        "negativeExpectations",
-        "ownerDependenciesRecordedNotClosed",
-        "ownerRowsNotClosed",
-        "productionGo",
-        "r1HolesAddressedInDesignCandidate",
-        "registryIntegration",
-        "rowId",
-        "schemaVersion",
-        "xgRowsNotDecided"
-      ],
-      "type": "object"
+    "envelopeShapes": {
+      "canonicalization": {
+        "additionalProperties": "fail-closed",
+        "keysExactly": [
+          "arrays",
+          "charset",
+          "digestAlgorithm",
+          "digestDomainSeparator",
+          "digestDomainSeparatorHex",
+          "digestOutput",
+          "digestPreimage",
+          "duplicateKeys",
+          "literals",
+          "mediaType",
+          "newline",
+          "numberDomain",
+          "numbers",
+          "objectKeys",
+          "profile",
+          "rootDigestExclusion",
+          "specificationArtifactRef",
+          "stringEncoding",
+          "strings",
+          "trailingBytes",
+          "whitespace"
+        ],
+        "properties": {
+          "arrays": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "charset": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestAlgorithm": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestDomainSeparator": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestDomainSeparatorHex": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestOutput": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestPreimage": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "duplicateKeys": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "literals": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "mediaType": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "newline": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "numberDomain": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "numbers": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "objectKeys": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "profile": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "rootDigestExclusion": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "specificationArtifactRef": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "stringEncoding": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "strings": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "trailingBytes": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "whitespace": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "closureAdapter": {
+        "additionalProperties": "fail-closed",
+        "keysExactly": [
+          "adapterSchema",
+          "artifactClass",
+          "artifactPurpose",
+          "artifactRefScheme",
+          "artifactRefsV2Construction",
+          "decisionBindingState",
+          "environment",
+          "environmentSemantics"
+        ],
+        "properties": {
+          "adapterSchema": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "artifactClass": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "artifactPurpose": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "artifactRefScheme": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "artifactRefsV2Construction": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "decisionBindingState": {
+            "additionalProperties": "fail-closed",
+            "keysExactly": [
+              "bindings",
+              "registrySnapshotDigestSha256",
+              "registrySnapshotRef",
+              "schemaVersion"
+            ],
+            "properties": {
+              "bindings": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "type": "anyOf"
+                },
+                "maxItems": 0,
+                "minItems": 0,
+                "ordered": true,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "registrySnapshotDigestSha256": {
+                "type": "null"
+              },
+              "registrySnapshotRef": {
+                "type": "null"
+              },
+              "schemaVersion": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "environment": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "environmentSemantics": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "designAmendment": {
+        "additionalProperties": "fail-closed",
+        "keysExactly": [
+          "amendmentArtifactPath",
+          "baselineBlobContentDigestRule",
+          "baselineRedesignGitBlobSha256",
+          "baselineRedesignGitBlobSha256Rule",
+          "digestAlgorithm",
+          "targetPath"
+        ],
+        "properties": {
+          "amendmentArtifactPath": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "baselineBlobContentDigestRule": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "baselineRedesignGitBlobSha256": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "baselineRedesignGitBlobSha256Rule": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestAlgorithm": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "targetPath": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "goldenVectors": {
+        "items": {
+          "anyOf": [
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "canonicalBytes",
+                "id",
+                "sha256",
+                "value"
+              ],
+              "properties": {
+                "canonicalBytes": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "control",
+                    "quote",
+                    "unicode"
+                  ],
+                  "properties": {
+                    "control": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "quote": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "unicode": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "canonicalBytes",
+                "id",
+                "sha256",
+                "value"
+              ],
+              "properties": {
+                "canonicalBytes": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "dropAllowed",
+                    "lifecycleState",
+                    "objectName"
+                  ],
+                  "properties": {
+                    "dropAllowed": {
+                      "type": "boolean"
+                    },
+                    "lifecycleState": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "objectName": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "canonicalBytes",
+                "id",
+                "sha256",
+                "value"
+              ],
+              "properties": {
+                "canonicalBytes": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "attemptEpoch",
+                    "chainRunId",
+                    "executionBindingHash",
+                    "inputBindingHash",
+                    "stage"
+                  ],
+                  "properties": {
+                    "attemptEpoch": {
+                      "type": "integer"
+                    },
+                    "chainRunId": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "executionBindingHash": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "inputBindingHash": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "stage": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "canonicalBytes",
+                "id",
+                "sha256",
+                "value"
+              ],
+              "properties": {
+                "canonicalBytes": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "dropEligibilityProof",
+                    "lifecycleState",
+                    "objectName",
+                    "ownerRetentionDecisionRef"
+                  ],
+                  "properties": {
+                    "dropEligibilityProof": {
+                      "type": "null"
+                    },
+                    "lifecycleState": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "objectName": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "ownerRetentionDecisionRef": {
+                      "type": "null"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          ],
+          "type": "anyOf"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "ordered": true,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "negativeExpectations": {
+        "items": {
+          "anyOf": [
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "expectedFailure",
+                "failureTokenVersion",
+                "id",
+                "mutation",
+                "mutationPatch",
+                "positiveNegativeDisjointness",
+                "recomputeDigestAfterMutation",
+                "validatorOutcome"
+              ],
+              "properties": {
+                "expectedFailure": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "failureTokenVersion": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutation": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutationPatch": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "op",
+                      "path",
+                      "value"
+                    ],
+                    "properties": {
+                      "op": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "path": {
+                        "items": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 1,
+                        "minItems": 1,
+                        "ordered": true,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "value": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "positiveNegativeDisjointness": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "recomputeDigestAfterMutation": {
+                  "type": "boolean"
+                },
+                "validatorOutcome": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "expectedFailure",
+                "failureTokenVersion",
+                "id",
+                "mutation",
+                "mutationPatch",
+                "positiveNegativeDisjointness",
+                "recomputeDigestAfterMutation",
+                "validatorOutcome"
+              ],
+              "properties": {
+                "expectedFailure": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "failureTokenVersion": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutation": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutationPatch": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "op",
+                      "path",
+                      "value"
+                    ],
+                    "properties": {
+                      "op": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "path": {
+                        "items": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ],
+                          "type": "anyOf"
+                        },
+                        "maxItems": 4,
+                        "minItems": 4,
+                        "ordered": true,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "value": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "positiveNegativeDisjointness": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "recomputeDigestAfterMutation": {
+                  "type": "boolean"
+                },
+                "validatorOutcome": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "expectedFailure",
+                "failureTokenVersion",
+                "id",
+                "mutation",
+                "mutationPatch",
+                "positiveNegativeDisjointness",
+                "recomputeDigestAfterMutation",
+                "validatorOutcome"
+              ],
+              "properties": {
+                "expectedFailure": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "failureTokenVersion": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutation": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutationPatch": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "op",
+                      "path",
+                      "value"
+                    ],
+                    "properties": {
+                      "op": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "path": {
+                        "items": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 3,
+                        "minItems": 3,
+                        "ordered": true,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "value": {
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "positiveNegativeDisjointness": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "recomputeDigestAfterMutation": {
+                  "type": "boolean"
+                },
+                "validatorOutcome": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "expectedFailure",
+                "failureTokenVersion",
+                "id",
+                "mutation",
+                "mutationPatch",
+                "positiveNegativeDisjointness",
+                "recomputeDigestAfterMutation",
+                "validatorOutcome"
+              ],
+              "properties": {
+                "expectedFailure": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "failureTokenVersion": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutation": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutationPatch": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "op",
+                      "path",
+                      "value"
+                    ],
+                    "properties": {
+                      "op": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "path": {
+                        "items": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 3,
+                        "minItems": 3,
+                        "ordered": true,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "value": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "positiveNegativeDisjointness": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "recomputeDigestAfterMutation": {
+                  "type": "boolean"
+                },
+                "validatorOutcome": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          ],
+          "type": "anyOf"
+        },
+        "maxItems": 6,
+        "minItems": 6,
+        "ordered": true,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "r1HoleAdjudications": {
+        "items": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "acceptanceTest",
+            "evidenceBoundary",
+            "holeId",
+            "status"
+          ],
+          "properties": {
+            "acceptanceTest": {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "exactFieldRefs",
+                "oracleRefs",
+                "requirement"
+              ],
+              "properties": {
+                "exactFieldRefs": {
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "oracleRefs": {
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "requirement": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "evidenceBoundary": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "holeId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "status": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "ordered": true,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "registryIntegration": {
+        "additionalProperties": "fail-closed",
+        "keysExactly": [
+          "artifactVersion",
+          "canonicalizationDialectRegistration",
+          "contentIdentityRule",
+          "enrollmentModel",
+          "mediaTypeDisposition",
+          "registryAmendmentRef",
+          "registryRevalidationArtifactRef",
+          "registryRevalidationPath",
+          "revisionEffect",
+          "selfEmbeddedDigestException"
+        ],
+        "properties": {
+          "artifactVersion": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "canonicalizationDialectRegistration": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "contentIdentityRule": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "enrollmentModel": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "mediaTypeDisposition": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "registryAmendmentRef": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "registryRevalidationArtifactRef": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "registryRevalidationPath": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 6,
+            "ordered": true,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "revisionEffect": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "selfEmbeddedDigestException": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
     },
-    "rootNullability": "no root field may be null",
-    "schemaVersion": "em7p-sup-machine-schema.v2",
-    "unknownFields": "fail-closed at root, canonicalization, closureAdapter, registryIntegration, negativeExpectations entries, and every object inside contractShape; validators must not ignore unknown keys"
+    "ordering": "arrays ordered exactly as contract shape; object keys canonical UTF-16 order at serialization",
+    "root": [
+      "authorityClass",
+      "canonicalization",
+      "closureAdapter",
+      "closureDisposition",
+      "contract",
+      "designAmendment",
+      "goldenVectors",
+      "implementationAuthorization",
+      "machinePayloadDigestSha256",
+      "machineSchema",
+      "negativeExpectations",
+      "ownerDependenciesRecordedNotClosed",
+      "ownerRowsNotClosed",
+      "productionGo",
+      "r1HoleAdjudications",
+      "r1HolesAddressedInDesignCandidate",
+      "registryIntegration",
+      "rowId",
+      "schemaVersion",
+      "xgRowsNotDecided"
+    ],
+    "rootNullability": "no root field nullable; null allowed only where recursive shape says type null",
+    "schemaLanguage": "em7p-recursive-closed-shape.v1",
+    "schemaVersion": "em7p-sup-machine-schema.v3",
+    "unknownFields": "fail-closed"
   },
   "negativeExpectations": [
     {
       "expectedFailure": "machine-payload-digest-mismatch",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-DIGEST",
       "mutation": "change payload bytes without recomputing digest",
       "mutationPatch": [
@@ -935,9 +1855,9 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     },
     {
       "expectedFailure": "enum-violation",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-ENUM",
-      "mutation": "",
+      "mutation": "mutation executable exact: NEG-ENUM applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
       "mutationPatch": [
         {
           "op": "set",
@@ -956,9 +1876,9 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     },
     {
       "expectedFailure": "automatic-staging-drop-forbidden",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-AUTO-DROP",
-      "mutation": "",
+      "mutation": "mutation executable exact: NEG-AUTO-DROP applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
       "mutationPatch": [
         {
           "op": "set",
@@ -976,9 +1896,9 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     },
     {
       "expectedFailure": "resume-binding-mismatch",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-CROSS-RESUME",
-      "mutation": "",
+      "mutation": "mutation executable exact: NEG-CROSS-RESUME applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
       "mutationPatch": [
         {
           "op": "set",
@@ -996,9 +1916,9 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     },
     {
       "expectedFailure": "owner-retention-overclaim",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-OWNER-ROW-OVERCLAIM",
-      "mutation": "",
+      "mutation": "mutation executable exact: NEG-OWNER-ROW-OVERCLAIM applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
       "mutationPatch": [
         {
           "op": "set",
@@ -1016,9 +1936,9 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     },
     {
       "expectedFailure": "workspace-not-cross-stage-authority",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-WORKSPACE-AUTHORITY",
-      "mutation": "",
+      "mutation": "mutation executable exact: NEG-WORKSPACE-AUTHORITY applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
       "mutationPatch": [
         {
           "op": "set",
@@ -1046,17 +1966,72 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
     "EM7P-SUP-07B"
   ],
   "productionGo": false,
+  "r1HoleAdjudications": [
+    {
+      "acceptanceTest": {
+        "exactFieldRefs": [
+          "contract",
+          "canonicalization",
+          "machineSchema"
+        ],
+        "oracleRefs": [
+          "internal-negative:NEG-DIGEST",
+          "internal-negative:NEG-ENUM"
+        ],
+        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+      },
+      "evidenceBoundary": "design-candidate-only",
+      "holeId": "E7R1-07",
+      "status": "DESIGN-SCHEMA-PORTION"
+    },
+    {
+      "acceptanceTest": {
+        "exactFieldRefs": [
+          "contract",
+          "canonicalization",
+          "machineSchema"
+        ],
+        "oracleRefs": [
+          "internal-negative:NEG-DIGEST",
+          "internal-negative:NEG-ENUM"
+        ],
+        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+      },
+      "evidenceBoundary": "design-candidate-only",
+      "holeId": "E7R1-08-sequencing-evidence-portion",
+      "status": "OWNER-BOUND"
+    },
+    {
+      "acceptanceTest": {
+        "exactFieldRefs": [
+          "contract",
+          "canonicalization",
+          "machineSchema"
+        ],
+        "oracleRefs": [
+          "internal-negative:NEG-DIGEST",
+          "internal-negative:NEG-ENUM"
+        ],
+        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+      },
+      "evidenceBoundary": "design-candidate-only",
+      "holeId": "staging-lineage-lifecycle-supplement",
+      "status": "DESIGN-SCHEMA-PORTION"
+    }
+  ],
   "r1HolesAddressedInDesignCandidate": [
-    "E7R1-07",
-    "E7R1-08-sequencing-evidence-portion",
-    "staging-lineage-lifecycle-supplement"
+    "E7R1-07-DESIGN-SCHEMA-PORTION",
+    "E7R1-08-sequencing-evidence-portion-OWNER-BOUND",
+    "staging-lineage-lifecycle-supplement-DESIGN-SCHEMA-PORTION"
   ],
   "registryIntegration": {
-    "artifactVersion": "r1-templatefix-2026-12",
-    "canonicalizationDialectRegistration": "em7plus-canonical-json-r1 is proposed by this amendment family but is not registered in registry v1; registry artifact-row enrollment requires explicit dialect amendment",
+    "artifactVersion": "r1-r3-remediation-2026-12",
+    "canonicalizationDialectRegistration": "unregistered-at-registry-r14; amendment draft proposes exact family-scoped dialect override and does not claim registration",
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
-    "enrollmentModel": "dependency-document-not-registry-artifact-row",
+    "enrollmentModel": "dependency-documents-plus-disjoint-deferred-artifact-rows",
     "mediaTypeDisposition": "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope",
+    "registryAmendmentRef": "EM7P-SUP-03 contract.registryEnrollment.registryAmendmentDraft",
+    "registryRevalidationArtifactRef": "EM7P-SUP-03 contract.registryEnrollment.registryRevalidationArtifactDraft",
     "registryRevalidationPath": [
       "classify redesign semantic movement as amendment candidate",
       "update dependency manifest redesign pin to evaluated final git blob digest in a registry lane",
@@ -1065,28 +2040,22 @@ Workspace adalah per-stage sidecar dan bukan cross-stage authority. Resume hanya
       "keep em7plus-proposal-formats deferred-out-of-scope until owner/ratified registry upgrade",
       "do not silently upgrade normalization state or family effects"
     ],
-    "revisionEffect": "amend-document-in-place; add-row none; supersedes absent; supersededBy absent",
+    "revisionEffect": "amend-document-in-place within lane; no registry row effect until explicit registry amendment ratified; supersedes r1-templatefix-2026-12 machine template; supersededBy absent",
     "selfEmbeddedDigestException": "explicit template exception: self-exclusion is root-only machinePayloadDigestSha256 for logical payload validation; it does not satisfy or replace registry external content identity"
   },
   "rowId": "EM7P-SUP-07A",
-  "schemaVersion": "em7p-sup07a-em6-staging-lineage-lifecycle.v2",
+  "schemaVersion": "em7p-sup07a-em6-staging-lineage-lifecycle.v3",
   "xgRowsNotDecided": "XG-01..XG-28"
 }
 ```
 
 ## Canonicalization dan golden evidence
 
-Canonicalization authority adalah `em7plus-canonical-json-r1` sesuai object machine di atas. Digest logical payload exact:
+Canonicalization authority independen adalah `docs/ops/em7p-sup/em7p-canonical-json-r1-spec-2026-12.md`. Machine object di atas mereferensikan spec itu; validator hanya executor, bukan authority. Digest logical payload exact memakai domain separator byte sequence hex `656d37706c75732f616d656e646d656e742d7061796c6f61642f763200` dan root-only exclusion `machinePayloadDigestSha256`. `baselineRedesignGitBlobSha256` berarti SHA-256 lowercase hex atas exact git blob content bytes, excluding git object header.
 
-`SHA256(UTF8("em7plus/amendment-payload/v2" || 0x00) || canonicalJsonBytes(root object dengan root field machinePayloadDigestSha256 absent))`
+Digest dokumen amendment untuk closure/registry adapter adalah SHA-256 lowercase hex atas git blob content bytes file markdown ini. Digest itu external dan tidak ditanam circular dalam file. `machinePayloadDigestSha256` adalah validation self-digest logical payload, bukan registry `artifactContentId`.
 
-Exclusion hanya root field `machinePayloadDigestSha256`; field digest nested tidak pernah dikecualikan. Tidak ada trailing LF/padding/domain tambahan sesudah canonical bytes. `machinePayloadDigestSha256` adalah validation self-digest logical payload, bukan registry `artifactContentId`.
-
-Digest dokumen amendment untuk closure/registry adapter adalah SHA-256 lowercase hex atas git blob content bytes file markdown ini. Digest itu external dan dihitung validator/transcript; ia tidak ditanam di dalam file karena circular.
-
-Golden-vector bytes adalah tepat isi satu baris `canonicalBytes`; tidak ada LF dalam payload. Positive/negative fixture machine-enumerable berada pada `negativeExpectations[].mutationPatch`; semantic negative menormalkan digest setelah mutation hanya bila `recomputeDigestAfterMutation=true`, sedangkan `NEG-DIGEST` sengaja tidak menormalkan digest. Validator sentral harus menolak vocabulary `CLOSED*` pada artifact sendiri bila digest/schema/golden/negative tidak pass.
-
-Registry integration model: file ini dependency-document git-tracked, bukan registry artifact row canonical JSON. `em7plus-canonical-json-r1` belum registered di registry v1; amendment/revalidation path exact ada pada `registryIntegration.registryRevalidationPath` dan tidak diam-diam meng-upgrade family/registry state.
+Registry integration model explicit: file ini dependency-document git-tracked, bukan registry artifact row canonical JSON. Future canonical artifact rows berada disjoint di draft amendment SUP-03. Dialect `em7plus-canonical-json-r1` belum registered; tidak ada enrollment/family upgrade claim.
 
 ## Dependencies yang sengaja tidak ditutup
 
@@ -1094,4 +2063,4 @@ EM7P-SUP-05/06/07B tetap OWNER rows; XG-01..XG-28 tetap undecided. Artefak ini t
 
 ## Verdict row
 
-`CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING`.
+`PARTIAL-DESIGN-CANDIDATE-CLOSURE-EVIDENCE-INCOMPLETE`.

@@ -15,24 +15,34 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
 
 ## Machine contract authoritative
 
-```json-machine
+```json-contract
 {
   "authorityClass": "DESIGN-AUTHORITATIVE",
   "canonicalization": {
     "arrays": "ordered and significant; no implicit sorting",
     "charset": "UTF-8 without BOM; malformed UTF-8 fail-closed",
+    "digestAlgorithm": "em7plus-amendment-payload-digest-v2",
+    "digestDomainSeparator": "em7plus/amendment-payload/v2\\0",
+    "digestDomainSeparatorHex": "656d37706c75732f616d656e646d656e742d7061796c6f61642f763200",
+    "digestOutput": "lowercase-hex-sha256-64-chars",
+    "digestPreimage": "SHA256(UTF8(domain-label) || 0x00 || canonical root bytes with root-only machinePayloadDigestSha256 exclusion)",
+    "duplicateKeys": "reject-first-error",
     "literals": "true, false, null lowercase exact; null is meaningful only where recursive shape type is null",
     "mediaType": "application/vnd.em7plus.canonical-json-v1",
     "newline": "no LF or CR bytes are produced inside canonical JSON payload; digest pre-image has no trailing LF",
+    "numberDomain": "integer-only-json-safe-range",
     "numbers": "JSON integers only in range [-(2^53)+1,(2^53)-1], no leading zero, negative zero forbidden; non-integer/measured decimals must be decimal strings; NaN/Infinity invalid",
-    "objectKeys": "ASCII keys only; sorted ascending by UTF-8 bytes (equivalently Unicode scalar order for ASCII); duplicate keys fail-closed at parse",
+    "objectKeys": "ASCII keys only; sorted ascending by UTF-16 code-unit order; duplicate keys fail-closed at parse",
     "profile": "em7plus-canonical-json-r1",
+    "rootDigestExclusion": "machinePayloadDigestSha256-root-only",
+    "specificationArtifactRef": "docs/ops/em7p-sup/em7p-canonical-json-r1-spec-2026-12.md",
+    "stringEncoding": "utf8-literal-nonascii-minimal-control-escapes",
     "strings": "Unicode scalar values encoded literally as UTF-8 except quotation mark, reverse solidus, and U+0000..U+001F; solidus is not escaped; shortest escaping exact: quote/backslash escaped; backspace/tab/LF/formfeed/CR use shorthand escapes; other controls use lowercase \\u00xx; unpaired surrogates invalid",
-    "trailingBytes": "none after closing root brace",
+    "trailingBytes": "none",
     "whitespace": "no insignificant whitespace: exactly one canonical byte form using separators comma/colon with no spaces"
   },
   "closureAdapter": {
-    "adapterSchema": "em7p-sup-closure-adapter.v2",
+    "adapterSchema": "em7p-sup-closure-adapter.v3",
     "artifactClass": "design-authoritative-amendment-document",
     "artifactPurpose": "design-contract-validation-evidence",
     "artifactRefScheme": "git-path artifactRef exact amendmentArtifactPath",
@@ -46,7 +56,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     "environment": "fixture",
     "environmentSemantics": "fixture/synthetic design validation only; not runtime evidence, rehearsal evidence, production-copy evidence, or production evidence"
   },
-  "closureDisposition": "CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING",
+  "closureDisposition": "PARTIAL-DESIGN-CANDIDATE-CLOSURE-EVIDENCE-INCOMPLETE",
   "contract": {
     "archiveDigestEquations": {
       "canonicalizationProfile": "em7plus-canonical-json-r1",
@@ -640,12 +650,378 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
       ],
       "addedPathsRule": "sorted ascending byte-equal path disclosure in any future registry revalidation artifact; digests are computed at evaluatedCommit, never copied from this design artifact",
       "currentFamilyNormalizationState": "deferred-out-of-scope",
-      "enrollmentState": "ENROLLMENT-READY-AS-DEFERRED-ROWS-NOT-ENROLLED",
+      "dependencyDocumentsToAddSorted": [
+        "docs/ops/em7p-sup/em7p-canonical-json-r1-spec-2026-12.md",
+        "docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md",
+        "docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md",
+        "docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md",
+        "docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md",
+        "docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md",
+        "docs/ops/em7p-sup/em7p-sup-adversarial-fixtures-r1-2026-12.json"
+      ],
+      "enrollmentModelDecision": "markdown design documents are dependency documents; future canonical production artifacts are disjoint deferred artifact rows",
+      "enrollmentState": "ENROLLMENT-MODEL-EXACT-DRAFT-NOT-ENROLLED",
       "familyId": "em7plus-proposal-formats",
       "noEnrollmentClaim": true,
       "ownerOrRatifiedRevalidationRequiredForUpgrade": true,
       "postRatificationFamilyNormalizationStateCandidate": "contract-exact-candidate",
+      "registryAmendmentDraft": {
+        "amendmentSchema": "em7plus-registry-amendment-draft.v1",
+        "artifactRowOperation": {
+          "operation": "add-rows-if-absent-as-deferred-out-of-scope",
+          "rowCount": 16,
+          "rowKey": "artifactSchema",
+          "rows": [
+            {
+              "artifactRole": "canonicalization-suite",
+              "artifactSchema": "em7plus-canonicalization-suite.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "canonicalization-suite",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [],
+              "rowId": "EM7PLUS-CANONICALIZATION-SUITE-V1"
+            },
+            {
+              "artifactRole": "input-inventory",
+              "artifactSchema": "em7plus-input-inventory.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "input-inventory",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "input"
+              ],
+              "rowId": "EM7PLUS-INPUT-INVENTORY-V1"
+            },
+            {
+              "artifactRole": "execution-contract",
+              "artifactSchema": "em7plus-execution-contract.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "execution-contract",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "input"
+              ],
+              "rowId": "EM7PLUS-EXECUTION-CONTRACT-V1"
+            },
+            {
+              "artifactRole": "workspace-descriptor",
+              "artifactSchema": "em7plus-stage-workspace-descriptor.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "workspace-descriptor",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "ledger"
+              ],
+              "rowId": "EM7PLUS-STAGE-WORKSPACE-DESCRIPTOR-V1"
+            },
+            {
+              "artifactRole": "archive-row",
+              "artifactSchema": "em7plus-stage-archive-row.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "archive-row",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "evidence"
+              ],
+              "rowId": "EM7PLUS-STAGE-ARCHIVE-ROW-V1"
+            },
+            {
+              "artifactRole": "archive-chunk",
+              "artifactSchema": "em7plus-stage-archive-chunk.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "archive-chunk",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "evidence"
+              ],
+              "rowId": "EM7PLUS-STAGE-ARCHIVE-CHUNK-V1"
+            },
+            {
+              "artifactRole": "archive-manifest",
+              "artifactSchema": "em7plus-stage-archive-manifest.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "archive-manifest",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "evidence"
+              ],
+              "rowId": "EM7PLUS-STAGE-ARCHIVE-MANIFEST-V1"
+            },
+            {
+              "artifactRole": "chain-evidence-manifest",
+              "artifactSchema": "em7plus-chain-evidence-manifest.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "chain-evidence-manifest",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "evidence",
+                "ledger"
+              ],
+              "rowId": "EM7PLUS-CHAIN-EVIDENCE-MANIFEST-V1"
+            },
+            {
+              "artifactRole": "evidence-cadence",
+              "artifactSchema": "em7plus-evidence-cadence.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "evidence-cadence",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "evidence"
+              ],
+              "rowId": "EM7PLUS-EVIDENCE-CADENCE-V1"
+            },
+            {
+              "artifactRole": "orchestrator-result",
+              "artifactSchema": "em7plus-orchestrator-result.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "orchestrator-result",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "evidence",
+                "HOUT"
+              ],
+              "rowId": "EM7PLUS-ORCHESTRATOR-RESULT-V1"
+            },
+            {
+              "artifactRole": "scale-measurement",
+              "artifactSchema": "em7plus-scale-measurement.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "scale-measurement",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "evidence",
+                "HOUT"
+              ],
+              "rowId": "EM7PLUS-SCALE-MEASUREMENT-V1"
+            },
+            {
+              "artifactRole": "schema-inventory",
+              "artifactSchema": "em7plus-schema-inventory.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "schema-inventory",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "evidence"
+              ],
+              "rowId": "EM7PLUS-SCHEMA-INVENTORY-V1"
+            },
+            {
+              "artifactRole": "publication-plan",
+              "artifactSchema": "em7plus-publication-plan.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "publication-plan",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "input"
+              ],
+              "rowId": "EM7PLUS-PUBLICATION-PLAN-V1"
+            },
+            {
+              "artifactRole": "runtime-writer-inventory",
+              "artifactSchema": "em7plus-runtime-writer-inventory.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "runtime-writer-inventory",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "evidence"
+              ],
+              "rowId": "EM7PLUS-RUNTIME-WRITER-INVENTORY-V1"
+            },
+            {
+              "artifactRole": "migration-state-cleanup-evidence",
+              "artifactSchema": "em7plus-migration-state-cleanup-evidence.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "migration-state-cleanup-evidence",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "evidence",
+                "ledger"
+              ],
+              "rowId": "EM7PLUS-MIGRATION-STATE-CLEANUP-EVIDENCE-V1"
+            },
+            {
+              "artifactRole": "validation-transcript",
+              "artifactSchema": "em7plus-validation-transcript.v1",
+              "custodyFamily": "em6-em10",
+              "familyId": "em7plus-proposal-formats",
+              "matrixRoleText": "validation-transcript",
+              "normalizationState": "deferred-out-of-scope",
+              "registrySection": "2.8-proposed-em7plus-r1",
+              "roleAnnotations": [
+                "mandatory",
+                "evidence",
+                "HOUT"
+              ],
+              "rowId": "EM7PLUS-VALIDATION-TRANSCRIPT-V1"
+            }
+          ]
+        },
+        "canonicalizationDialectAmendment": {
+          "appliesToArtifactSchemasSorted": [
+            "em7plus-canonicalization-suite.v1",
+            "em7plus-chain-evidence-manifest.v1",
+            "em7plus-evidence-cadence.v1",
+            "em7plus-execution-contract.v1",
+            "em7plus-input-inventory.v1",
+            "em7plus-migration-state-cleanup-evidence.v1",
+            "em7plus-orchestrator-result.v1",
+            "em7plus-publication-plan.v1",
+            "em7plus-runtime-writer-inventory.v1",
+            "em7plus-scale-measurement.v1",
+            "em7plus-schema-inventory.v1",
+            "em7plus-stage-archive-chunk.v1",
+            "em7plus-stage-archive-manifest.v1",
+            "em7plus-stage-archive-row.v1",
+            "em7plus-stage-workspace-descriptor.v1",
+            "em7plus-validation-transcript.v1"
+          ],
+          "dialect": "em7plus-canonical-json-r1",
+          "fallback": "crossdesign-canonical-json.v1 remains default outside exact schemas",
+          "operation": "register-family-scoped-override",
+          "specificationRef": "docs/ops/em7p-sup/em7p-canonical-json-r1-spec-2026-12.md"
+        },
+        "custodyFamilyAmendment": {
+          "entries": [
+            {
+              "artifactSchema": "em7plus-canonicalization-suite.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-input-inventory.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-execution-contract.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-stage-workspace-descriptor.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-stage-archive-row.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-stage-archive-chunk.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-stage-archive-manifest.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-chain-evidence-manifest.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-evidence-cadence.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-orchestrator-result.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-scale-measurement.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-schema-inventory.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-publication-plan.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-runtime-writer-inventory.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-migration-state-cleanup-evidence.v1",
+              "custodyFamily": "em6-em10"
+            },
+            {
+              "artifactSchema": "em7plus-validation-transcript.v1",
+              "custodyFamily": "em6-em10"
+            }
+          ],
+          "failClosedRemainder": "no match remains fail-closed",
+          "operation": "add-exact-match-table-entries"
+        },
+        "dependencyDocumentOperation": {
+          "digestRule": "sha256-over-git-blob-content-bytes at evaluated integration commit; digests copied only by registry executor, never by this design artifact",
+          "operation": "add-dependency-documents",
+          "pathsSorted": [
+            "docs/ops/em7p-sup/em7p-canonical-json-r1-spec-2026-12.md",
+            "docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md",
+            "docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md",
+            "docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md",
+            "docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md",
+            "docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md",
+            "docs/ops/em7p-sup/em7p-sup-adversarial-fixtures-r1-2026-12.json"
+          ]
+        },
+        "mediaTypeAmendment": {
+          "rule": "use only controlled registry enum values application/vnd.kasirsendiri.canonical-json or application/vnd.kasirsendiri.canonical-jsonl; markdown SUP files are dependency documents and do not receive mediaType rows"
+        },
+        "registryCandidateRevisionAtDesign": "r14",
+        "revisionEffect": "next registry revision increment; no in-place silent mutation",
+        "selfEmbeddedDigestException": {
+          "rule": "markdown dependency documents use external git-blob content digest; embedded payload digest is validation-only. Future canonical artifact rows must not self-embed artifactContentId; no circular exception is granted.",
+          "versioning": "artifactSchema exact plus artifactVersion r1; correction changes row content and requires registry revision increment; supersession absent at initial enrollment"
+        },
+        "targetRegistryPath": "docs/ops/cross-design-artifact-registry-v1-2026-12.md"
+      },
       "registryCandidateRevisionAtDesign": "r14",
+      "registryRevalidationArtifactDraft": {
+        "evaluatedIntegrationCommit": null,
+        "note": "populated after committed remediation checkpoint; until then this object is not revalidation evidence",
+        "schema": "crossdesign-registry-revalidation.v1",
+        "status": "PENDING-COMMITTED-EVALUATION-NOT-EVIDENCE"
+      },
       "targetRegistryPath": "docs/ops/cross-design-artifact-registry-v1-2026-12.md"
     },
     "trustChainObjectContract": {
@@ -658,8 +1034,9 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
   },
   "designAmendment": {
     "amendmentArtifactPath": "docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md",
+    "baselineBlobContentDigestRule": "sha256-over-git-blob-content-bytes",
     "baselineRedesignGitBlobSha256": "9c3a2936e2ea564cb03a0b429c4ac610172f088ee14b1a2f8ac64dc7794a8629",
-    "baselineRedesignGitBlobSha256Rule": "SHA-256 lowercase hex over git blob content bytes of targetPath at baseline commit, excluding git object header",
+    "baselineRedesignGitBlobSha256Rule": "SHA-256 lowercase hex over exact git blob content bytes, excluding git object header",
     "digestAlgorithm": "em7plus-amendment-payload-digest-v2",
     "targetPath": "docs/ops/em7plus-scale-redesign-2026-12.md"
   },
@@ -720,7 +1097,7 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     }
   ],
   "implementationAuthorization": false,
-  "machinePayloadDigestSha256": "97e0ca0da1d313b9c54c109aec871e4b0af69492b774736a6edd87996316b176",
+  "machinePayloadDigestSha256": "068c8ada59d23aa3c7c193fb3d42616e4d24cdb664849769a9fd66692507e64e",
   "machineSchema": {
     "contractShape": {
       "additionalProperties": "fail-closed",
@@ -755,78 +1132,77 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           ],
           "properties": {
             "canonicalizationProfile": {
+              "minLength": 1,
               "type": "string"
             },
             "chunkCompressedDigest": {
+              "minLength": 1,
               "type": "string"
             },
             "chunkLogicalBytes": {
+              "minLength": 1,
               "type": "string"
             },
             "chunkLogicalDigest": {
+              "minLength": 1,
               "type": "string"
             },
             "compressedVsLogicalRule": {
+              "minLength": 1,
               "type": "string"
             },
             "emptyArchiveDigest": {
+              "minLength": 1,
               "type": "string"
             },
             "manifestDigest": {
+              "minLength": 1,
               "type": "string"
             },
             "replayEquation": {
+              "minLength": 1,
               "type": "string"
             },
             "rowChainDigest": {
+              "minLength": 1,
               "type": "string"
             },
             "rowLineDigest": {
+              "minLength": 1,
               "type": "string"
             },
             "rowObjectCardinality": {
+              "minLength": 1,
               "type": "string"
             },
             "rowObjectRequiredFields": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "maxItems": 8,
               "minItems": 8,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             },
             "rowOrdering": {
+              "minLength": 1,
               "type": "string"
             },
             "typedRowDigestAlgorithm": {
+              "minLength": 1,
               "type": "string"
             },
             "wholePayloadDigest": {
+              "minLength": 1,
               "type": "string"
             },
             "zeroRowShape": {
+              "minLength": 1,
               "type": "string"
             }
           },
-          "requiredExactly": [
-            "canonicalizationProfile",
-            "chunkCompressedDigest",
-            "chunkLogicalBytes",
-            "chunkLogicalDigest",
-            "compressedVsLogicalRule",
-            "emptyArchiveDigest",
-            "manifestDigest",
-            "replayEquation",
-            "rowChainDigest",
-            "rowLineDigest",
-            "rowObjectCardinality",
-            "rowObjectRequiredFields",
-            "rowOrdering",
-            "typedRowDigestAlgorithm",
-            "wholePayloadDigest",
-            "zeroRowShape"
-          ],
           "type": "object"
         },
         "artifactRows": {
@@ -847,50 +1223,53 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 ],
                 "properties": {
                   "artifactRole": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "artifactSchema": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "custodyFamily": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "familyId": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "matrixRoleText": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "normalizationState": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "registrySection": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "roleAnnotations": {
                     "items": {
-                      "type": "string"
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "type": "anyOf"
                     },
-                    "maxItems": 1,
-                    "minItems": 1,
+                    "maxItems": 0,
+                    "minItems": 0,
                     "ordered": true,
-                    "type": "array"
+                    "type": "array",
+                    "uniqueItems": true
                   },
                   "rowId": {
+                    "minLength": 1,
                     "type": "string"
                   }
                 },
-                "requiredExactly": [
-                  "artifactRole",
-                  "artifactSchema",
-                  "custodyFamily",
-                  "familyId",
-                  "matrixRoleText",
-                  "normalizationState",
-                  "registrySection",
-                  "roleAnnotations",
-                  "rowId"
-                ],
                 "type": "object"
               },
               {
@@ -908,50 +1287,49 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 ],
                 "properties": {
                   "artifactRole": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "artifactSchema": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "custodyFamily": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "familyId": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "matrixRoleText": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "normalizationState": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "registrySection": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "roleAnnotations": {
                     "items": {
+                      "minLength": 1,
                       "type": "string"
                     },
                     "maxItems": 2,
                     "minItems": 2,
                     "ordered": true,
-                    "type": "array"
+                    "type": "array",
+                    "uniqueItems": true
                   },
                   "rowId": {
+                    "minLength": 1,
                     "type": "string"
                   }
                 },
-                "requiredExactly": [
-                  "artifactRole",
-                  "artifactSchema",
-                  "custodyFamily",
-                  "familyId",
-                  "matrixRoleText",
-                  "normalizationState",
-                  "registrySection",
-                  "roleAnnotations",
-                  "rowId"
-                ],
                 "type": "object"
               },
               {
@@ -969,116 +1347,119 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 ],
                 "properties": {
                   "artifactRole": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "artifactSchema": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "custodyFamily": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "familyId": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "matrixRoleText": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "normalizationState": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "registrySection": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "roleAnnotations": {
                     "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 1,
+                    "minItems": 1,
+                    "ordered": true,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "rowId": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "additionalProperties": "fail-closed",
+                "keysExactly": [
+                  "artifactRole",
+                  "artifactSchema",
+                  "custodyFamily",
+                  "familyId",
+                  "matrixRoleText",
+                  "normalizationState",
+                  "registrySection",
+                  "roleAnnotations",
+                  "rowId"
+                ],
+                "properties": {
+                  "artifactRole": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "artifactSchema": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "custodyFamily": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "familyId": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "matrixRoleText": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "normalizationState": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "registrySection": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "roleAnnotations": {
+                    "items": {
+                      "minLength": 1,
                       "type": "string"
                     },
                     "maxItems": 3,
                     "minItems": 3,
                     "ordered": true,
-                    "type": "array"
+                    "type": "array",
+                    "uniqueItems": true
                   },
                   "rowId": {
+                    "minLength": 1,
                     "type": "string"
                   }
                 },
-                "requiredExactly": [
-                  "artifactRole",
-                  "artifactSchema",
-                  "custodyFamily",
-                  "familyId",
-                  "matrixRoleText",
-                  "normalizationState",
-                  "registrySection",
-                  "roleAnnotations",
-                  "rowId"
-                ],
-                "type": "object"
-              },
-              {
-                "additionalProperties": "fail-closed",
-                "keysExactly": [
-                  "artifactRole",
-                  "artifactSchema",
-                  "custodyFamily",
-                  "familyId",
-                  "matrixRoleText",
-                  "normalizationState",
-                  "registrySection",
-                  "roleAnnotations",
-                  "rowId"
-                ],
-                "properties": {
-                  "artifactRole": {
-                    "type": "string"
-                  },
-                  "artifactSchema": {
-                    "type": "string"
-                  },
-                  "custodyFamily": {
-                    "type": "string"
-                  },
-                  "familyId": {
-                    "type": "string"
-                  },
-                  "matrixRoleText": {
-                    "type": "string"
-                  },
-                  "normalizationState": {
-                    "type": "string"
-                  },
-                  "registrySection": {
-                    "type": "string"
-                  },
-                  "roleAnnotations": {
-                    "maxItems": 0,
-                    "minItems": 0,
-                    "ordered": true,
-                    "type": "array"
-                  },
-                  "rowId": {
-                    "type": "string"
-                  }
-                },
-                "requiredExactly": [
-                  "artifactRole",
-                  "artifactSchema",
-                  "custodyFamily",
-                  "familyId",
-                  "matrixRoleText",
-                  "normalizationState",
-                  "registrySection",
-                  "roleAnnotations",
-                  "rowId"
-                ],
                 "type": "object"
               }
-            ]
+            ],
+            "type": "anyOf"
           },
           "maxItems": 16,
           "minItems": 16,
           "ordered": true,
-          "type": "array"
+          "type": "array",
+          "uniqueItems": true
         },
         "boundaryInvariantMatrix": {
           "items": {
@@ -1096,42 +1477,41 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 ],
                 "properties": {
                   "domain": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "equation": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "failureCode": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "fallbackFullCoverageEquation": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "grain": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "id": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "negativeOracleIds": {
                     "items": {
+                      "minLength": 1,
                       "type": "string"
                     },
-                    "maxItems": 1,
-                    "minItems": 1,
+                    "maxItems": 2,
+                    "minItems": 2,
                     "ordered": true,
-                    "type": "array"
+                    "type": "array",
+                    "uniqueItems": true
                   }
                 },
-                "requiredExactly": [
-                  "domain",
-                  "equation",
-                  "failureCode",
-                  "fallbackFullCoverageEquation",
-                  "grain",
-                  "id",
-                  "negativeOracleIds"
-                ],
                 "type": "object"
               },
               {
@@ -1147,50 +1527,51 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
                 ],
                 "properties": {
                   "domain": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "equation": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "failureCode": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "fallbackFullCoverageEquation": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "grain": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "id": {
+                    "minLength": 1,
                     "type": "string"
                   },
                   "negativeOracleIds": {
                     "items": {
+                      "minLength": 1,
                       "type": "string"
                     },
-                    "maxItems": 2,
-                    "minItems": 2,
+                    "maxItems": 1,
+                    "minItems": 1,
                     "ordered": true,
-                    "type": "array"
+                    "type": "array",
+                    "uniqueItems": true
                   }
                 },
-                "requiredExactly": [
-                  "domain",
-                  "equation",
-                  "failureCode",
-                  "fallbackFullCoverageEquation",
-                  "grain",
-                  "id",
-                  "negativeOracleIds"
-                ],
                 "type": "object"
               }
-            ]
+            ],
+            "type": "anyOf"
           },
           "maxItems": 9,
           "minItems": 9,
           "ordered": true,
-          "type": "array"
+          "type": "array",
+          "uniqueItems": true
         },
         "formatMatrix": {
           "items": {
@@ -1211,62 +1592,61 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
             ],
             "properties": {
               "artifactRole": {
+                "minLength": 1,
                 "type": "string"
               },
               "artifactSchema": {
+                "minLength": 1,
                 "type": "string"
               },
               "artifactVersion": {
+                "minLength": 1,
                 "type": "string"
               },
               "canonicalization": {
+                "minLength": 1,
                 "type": "string"
               },
               "cardinality": {
+                "minLength": 1,
                 "type": "string"
               },
               "consumer": {
+                "minLength": 1,
                 "type": "string"
               },
               "digestBinding": {
+                "minLength": 1,
                 "type": "string"
               },
               "failureBehavior": {
+                "minLength": 1,
                 "type": "string"
               },
               "mediaType": {
+                "minLength": 1,
                 "type": "string"
               },
               "ordering": {
+                "minLength": 1,
                 "type": "string"
               },
               "producer": {
+                "minLength": 1,
                 "type": "string"
               },
               "unknownFieldPolicy": {
+                "minLength": 1,
                 "type": "string"
               }
             },
-            "requiredExactly": [
-              "artifactRole",
-              "artifactSchema",
-              "artifactVersion",
-              "canonicalization",
-              "cardinality",
-              "consumer",
-              "digestBinding",
-              "failureBehavior",
-              "mediaType",
-              "ordering",
-              "producer",
-              "unknownFieldPolicy"
-            ],
             "type": "object"
           },
           "maxItems": 16,
           "minItems": 16,
           "ordered": true,
-          "type": "array"
+          "type": "array",
+          "uniqueItems": true
         },
         "registryEnrollment": {
           "additionalProperties": "fail-closed",
@@ -1274,34 +1654,59 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
             "addedPathsExpectedSorted",
             "addedPathsRule",
             "currentFamilyNormalizationState",
+            "dependencyDocumentsToAddSorted",
+            "enrollmentModelDecision",
             "enrollmentState",
             "familyId",
             "noEnrollmentClaim",
             "ownerOrRatifiedRevalidationRequiredForUpgrade",
             "postRatificationFamilyNormalizationStateCandidate",
+            "registryAmendmentDraft",
             "registryCandidateRevisionAtDesign",
+            "registryRevalidationArtifactDraft",
             "targetRegistryPath"
           ],
           "properties": {
             "addedPathsExpectedSorted": {
               "items": {
+                "minLength": 1,
                 "type": "string"
               },
               "maxItems": 5,
               "minItems": 5,
               "ordered": true,
-              "type": "array"
+              "type": "array",
+              "uniqueItems": true
             },
             "addedPathsRule": {
+              "minLength": 1,
               "type": "string"
             },
             "currentFamilyNormalizationState": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "dependencyDocumentsToAddSorted": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 7,
+              "minItems": 7,
+              "ordered": true,
+              "type": "array",
+              "uniqueItems": true
+            },
+            "enrollmentModelDecision": {
+              "minLength": 1,
               "type": "string"
             },
             "enrollmentState": {
+              "minLength": 1,
               "type": "string"
             },
             "familyId": {
+              "minLength": 1,
               "type": "string"
             },
             "noEnrollmentClaim": {
@@ -1311,27 +1716,503 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
               "type": "boolean"
             },
             "postRatificationFamilyNormalizationStateCandidate": {
+              "minLength": 1,
               "type": "string"
+            },
+            "registryAmendmentDraft": {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "amendmentSchema",
+                "artifactRowOperation",
+                "canonicalizationDialectAmendment",
+                "custodyFamilyAmendment",
+                "dependencyDocumentOperation",
+                "mediaTypeAmendment",
+                "registryCandidateRevisionAtDesign",
+                "revisionEffect",
+                "selfEmbeddedDigestException",
+                "targetRegistryPath"
+              ],
+              "properties": {
+                "amendmentSchema": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "artifactRowOperation": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "operation",
+                    "rowCount",
+                    "rowKey",
+                    "rows"
+                  ],
+                  "properties": {
+                    "operation": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "rowCount": {
+                      "type": "integer"
+                    },
+                    "rowKey": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "rows": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": "fail-closed",
+                            "keysExactly": [
+                              "artifactRole",
+                              "artifactSchema",
+                              "custodyFamily",
+                              "familyId",
+                              "matrixRoleText",
+                              "normalizationState",
+                              "registrySection",
+                              "roleAnnotations",
+                              "rowId"
+                            ],
+                            "properties": {
+                              "artifactRole": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "artifactSchema": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "custodyFamily": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "familyId": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "matrixRoleText": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "normalizationState": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "registrySection": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "roleAnnotations": {
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "type": "anyOf"
+                                },
+                                "maxItems": 0,
+                                "minItems": 0,
+                                "ordered": true,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "rowId": {
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": "fail-closed",
+                            "keysExactly": [
+                              "artifactRole",
+                              "artifactSchema",
+                              "custodyFamily",
+                              "familyId",
+                              "matrixRoleText",
+                              "normalizationState",
+                              "registrySection",
+                              "roleAnnotations",
+                              "rowId"
+                            ],
+                            "properties": {
+                              "artifactRole": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "artifactSchema": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "custodyFamily": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "familyId": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "matrixRoleText": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "normalizationState": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "registrySection": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "roleAnnotations": {
+                                "items": {
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "maxItems": 2,
+                                "minItems": 2,
+                                "ordered": true,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "rowId": {
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": "fail-closed",
+                            "keysExactly": [
+                              "artifactRole",
+                              "artifactSchema",
+                              "custodyFamily",
+                              "familyId",
+                              "matrixRoleText",
+                              "normalizationState",
+                              "registrySection",
+                              "roleAnnotations",
+                              "rowId"
+                            ],
+                            "properties": {
+                              "artifactRole": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "artifactSchema": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "custodyFamily": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "familyId": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "matrixRoleText": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "normalizationState": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "registrySection": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "roleAnnotations": {
+                                "items": {
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "maxItems": 1,
+                                "minItems": 1,
+                                "ordered": true,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "rowId": {
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": "fail-closed",
+                            "keysExactly": [
+                              "artifactRole",
+                              "artifactSchema",
+                              "custodyFamily",
+                              "familyId",
+                              "matrixRoleText",
+                              "normalizationState",
+                              "registrySection",
+                              "roleAnnotations",
+                              "rowId"
+                            ],
+                            "properties": {
+                              "artifactRole": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "artifactSchema": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "custodyFamily": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "familyId": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "matrixRoleText": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "normalizationState": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "registrySection": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "roleAnnotations": {
+                                "items": {
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "maxItems": 3,
+                                "minItems": 3,
+                                "ordered": true,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "rowId": {
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          }
+                        ],
+                        "type": "anyOf"
+                      },
+                      "maxItems": 16,
+                      "minItems": 16,
+                      "ordered": true,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  },
+                  "type": "object"
+                },
+                "canonicalizationDialectAmendment": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "appliesToArtifactSchemasSorted",
+                    "dialect",
+                    "fallback",
+                    "operation",
+                    "specificationRef"
+                  ],
+                  "properties": {
+                    "appliesToArtifactSchemasSorted": {
+                      "items": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 16,
+                      "minItems": 16,
+                      "ordered": true,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "dialect": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "fallback": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "operation": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "specificationRef": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "custodyFamilyAmendment": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "entries",
+                    "failClosedRemainder",
+                    "operation"
+                  ],
+                  "properties": {
+                    "entries": {
+                      "items": {
+                        "additionalProperties": "fail-closed",
+                        "keysExactly": [
+                          "artifactSchema",
+                          "custodyFamily"
+                        ],
+                        "properties": {
+                          "artifactSchema": {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "custodyFamily": {
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "maxItems": 16,
+                      "minItems": 16,
+                      "ordered": true,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "failClosedRemainder": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "operation": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "dependencyDocumentOperation": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "digestRule",
+                    "operation",
+                    "pathsSorted"
+                  ],
+                  "properties": {
+                    "digestRule": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "operation": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "pathsSorted": {
+                      "items": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 7,
+                      "minItems": 7,
+                      "ordered": true,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  },
+                  "type": "object"
+                },
+                "mediaTypeAmendment": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "rule"
+                  ],
+                  "properties": {
+                    "rule": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "registryCandidateRevisionAtDesign": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "revisionEffect": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "selfEmbeddedDigestException": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "rule",
+                    "versioning"
+                  ],
+                  "properties": {
+                    "rule": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "versioning": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "targetRegistryPath": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
             },
             "registryCandidateRevisionAtDesign": {
+              "minLength": 1,
               "type": "string"
             },
+            "registryRevalidationArtifactDraft": {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "evaluatedIntegrationCommit",
+                "note",
+                "schema",
+                "status"
+              ],
+              "properties": {
+                "evaluatedIntegrationCommit": {
+                  "type": "null"
+                },
+                "note": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "schema": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "status": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
             "targetRegistryPath": {
+              "minLength": 1,
               "type": "string"
             }
           },
-          "requiredExactly": [
-            "addedPathsExpectedSorted",
-            "addedPathsRule",
-            "currentFamilyNormalizationState",
-            "enrollmentState",
-            "familyId",
-            "noEnrollmentClaim",
-            "ownerOrRatifiedRevalidationRequiredForUpgrade",
-            "postRatificationFamilyNormalizationStateCandidate",
-            "registryCandidateRevisionAtDesign",
-            "targetRegistryPath"
-          ],
           "type": "object"
         },
         "trustChainObjectContract": {
@@ -1345,115 +2226,1075 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
           ],
           "properties": {
             "artifactObjectShape": {
+              "minLength": 1,
               "type": "string"
             },
             "chainHeadRule": {
+              "minLength": 1,
               "type": "string"
             },
             "digestRefShape": {
+              "minLength": 1,
               "type": "string"
             },
             "evidenceRefShape": {
+              "minLength": 1,
               "type": "string"
             },
             "nestedObjectRule": {
+              "minLength": 1,
               "type": "string"
             }
           },
-          "requiredExactly": [
-            "artifactObjectShape",
-            "chainHeadRule",
-            "digestRefShape",
-            "evidenceRefShape",
-            "nestedObjectRule"
-          ],
           "type": "object"
         }
       },
-      "requiredExactly": [
-        "archiveDigestEquations",
-        "artifactRows",
-        "boundaryInvariantMatrix",
-        "formatMatrix",
-        "registryEnrollment",
-        "trustChainObjectContract"
-      ],
       "type": "object"
-    },
-    "enumValues": {
-      "closureDisposition": [
-        "CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING"
-      ],
-      "failureTokens": [
-        "compressed-logical-digest-confusion",
-        "empty-digest-not-absent",
-        "enum-violation",
-        "machine-payload-digest-mismatch",
-        "reference-copy-economic-effect",
-        "unverified-registry-enrollment-claim"
-      ]
     },
     "enumVersions": {
-      "canonicalization": "em7plus-canonical-json-r1",
-      "closureDisposition": "em7p-sup-closure-disposition.v2",
-      "failureTokens": "em7p-sup-failure-tokens.v2",
-      "machineSchema": "em7p-sup-machine-schema.v2"
+      "closureDisposition": "em7p-sup-closure-disposition.v3",
+      "failureTokens": "em7p-sup-failure-tokens.v3"
     },
-    "ordering": "arrays are ordered exactly as canonical object; sorting is semantic only where a named contract field explicitly says sorted",
-    "root": {
-      "additionalProperties": "fail-closed",
-      "keysExactly": [
-        "authorityClass",
-        "canonicalization",
-        "closureAdapter",
-        "closureDisposition",
-        "contract",
-        "designAmendment",
-        "goldenVectors",
-        "implementationAuthorization",
-        "machinePayloadDigestSha256",
-        "machineSchema",
-        "negativeExpectations",
-        "ownerDependenciesRecordedNotClosed",
-        "ownerRowsNotClosed",
-        "productionGo",
-        "r1HolesAddressedInDesignCandidate",
-        "registryIntegration",
-        "rowId",
-        "schemaVersion",
-        "xgRowsNotDecided"
-      ],
-      "requiredExactly": [
-        "authorityClass",
-        "canonicalization",
-        "closureAdapter",
-        "closureDisposition",
-        "contract",
-        "designAmendment",
-        "goldenVectors",
-        "implementationAuthorization",
-        "machinePayloadDigestSha256",
-        "machineSchema",
-        "negativeExpectations",
-        "ownerDependenciesRecordedNotClosed",
-        "ownerRowsNotClosed",
-        "productionGo",
-        "r1HolesAddressedInDesignCandidate",
-        "registryIntegration",
-        "rowId",
-        "schemaVersion",
-        "xgRowsNotDecided"
-      ],
-      "type": "object"
+    "envelopeShapes": {
+      "canonicalization": {
+        "additionalProperties": "fail-closed",
+        "keysExactly": [
+          "arrays",
+          "charset",
+          "digestAlgorithm",
+          "digestDomainSeparator",
+          "digestDomainSeparatorHex",
+          "digestOutput",
+          "digestPreimage",
+          "duplicateKeys",
+          "literals",
+          "mediaType",
+          "newline",
+          "numberDomain",
+          "numbers",
+          "objectKeys",
+          "profile",
+          "rootDigestExclusion",
+          "specificationArtifactRef",
+          "stringEncoding",
+          "strings",
+          "trailingBytes",
+          "whitespace"
+        ],
+        "properties": {
+          "arrays": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "charset": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestAlgorithm": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestDomainSeparator": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestDomainSeparatorHex": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestOutput": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestPreimage": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "duplicateKeys": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "literals": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "mediaType": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "newline": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "numberDomain": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "numbers": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "objectKeys": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "profile": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "rootDigestExclusion": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "specificationArtifactRef": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "stringEncoding": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "strings": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "trailingBytes": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "whitespace": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "closureAdapter": {
+        "additionalProperties": "fail-closed",
+        "keysExactly": [
+          "adapterSchema",
+          "artifactClass",
+          "artifactPurpose",
+          "artifactRefScheme",
+          "artifactRefsV2Construction",
+          "decisionBindingState",
+          "environment",
+          "environmentSemantics"
+        ],
+        "properties": {
+          "adapterSchema": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "artifactClass": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "artifactPurpose": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "artifactRefScheme": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "artifactRefsV2Construction": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "decisionBindingState": {
+            "additionalProperties": "fail-closed",
+            "keysExactly": [
+              "bindings",
+              "registrySnapshotDigestSha256",
+              "registrySnapshotRef",
+              "schemaVersion"
+            ],
+            "properties": {
+              "bindings": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "type": "anyOf"
+                },
+                "maxItems": 0,
+                "minItems": 0,
+                "ordered": true,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "registrySnapshotDigestSha256": {
+                "type": "null"
+              },
+              "registrySnapshotRef": {
+                "type": "null"
+              },
+              "schemaVersion": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "environment": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "environmentSemantics": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "designAmendment": {
+        "additionalProperties": "fail-closed",
+        "keysExactly": [
+          "amendmentArtifactPath",
+          "baselineBlobContentDigestRule",
+          "baselineRedesignGitBlobSha256",
+          "baselineRedesignGitBlobSha256Rule",
+          "digestAlgorithm",
+          "targetPath"
+        ],
+        "properties": {
+          "amendmentArtifactPath": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "baselineBlobContentDigestRule": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "baselineRedesignGitBlobSha256": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "baselineRedesignGitBlobSha256Rule": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestAlgorithm": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "targetPath": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "goldenVectors": {
+        "items": {
+          "anyOf": [
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "canonicalBytes",
+                "id",
+                "sha256",
+                "value"
+              ],
+              "properties": {
+                "canonicalBytes": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "control",
+                    "quote",
+                    "unicode"
+                  ],
+                  "properties": {
+                    "control": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "quote": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "unicode": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "canonicalBytes",
+                "id",
+                "sha256",
+                "value"
+              ],
+              "properties": {
+                "canonicalBytes": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "artifactRole",
+                    "artifactSchema",
+                    "custodyFamily",
+                    "familyId",
+                    "matrixRoleText",
+                    "normalizationState",
+                    "registrySection",
+                    "roleAnnotations",
+                    "rowId"
+                  ],
+                  "properties": {
+                    "artifactRole": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "artifactSchema": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "custodyFamily": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "familyId": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "matrixRoleText": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "normalizationState": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "registrySection": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "roleAnnotations": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "type": "anyOf"
+                      },
+                      "maxItems": 0,
+                      "minItems": 0,
+                      "ordered": true,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "rowId": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "canonicalBytes",
+                "id",
+                "sha256",
+                "value"
+              ],
+              "properties": {
+                "canonicalBytes": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "domain",
+                    "equation",
+                    "failureCode",
+                    "fallbackFullCoverageEquation",
+                    "grain",
+                    "id",
+                    "negativeOracleIds"
+                  ],
+                  "properties": {
+                    "domain": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "equation": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "failureCode": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "fallbackFullCoverageEquation": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "grain": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "id": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "negativeOracleIds": {
+                      "items": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 2,
+                      "minItems": 2,
+                      "ordered": true,
+                      "type": "array",
+                      "uniqueItems": true
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "canonicalBytes",
+                "id",
+                "sha256",
+                "value"
+              ],
+              "properties": {
+                "canonicalBytes": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "additionalProperties": "fail-closed",
+                  "keysExactly": [
+                    "chunkCount",
+                    "chunks",
+                    "emptyArchiveDigest",
+                    "rowCount"
+                  ],
+                  "properties": {
+                    "chunkCount": {
+                      "type": "integer"
+                    },
+                    "chunks": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "type": "anyOf"
+                      },
+                      "maxItems": 0,
+                      "minItems": 0,
+                      "ordered": true,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "emptyArchiveDigest": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "rowCount": {
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          ],
+          "type": "anyOf"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "ordered": true,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "negativeExpectations": {
+        "items": {
+          "anyOf": [
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "expectedFailure",
+                "failureTokenVersion",
+                "id",
+                "mutation",
+                "mutationPatch",
+                "positiveNegativeDisjointness",
+                "recomputeDigestAfterMutation",
+                "validatorOutcome"
+              ],
+              "properties": {
+                "expectedFailure": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "failureTokenVersion": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutation": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutationPatch": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "op",
+                      "path",
+                      "value"
+                    ],
+                    "properties": {
+                      "op": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "path": {
+                        "items": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 1,
+                        "minItems": 1,
+                        "ordered": true,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "value": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "positiveNegativeDisjointness": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "recomputeDigestAfterMutation": {
+                  "type": "boolean"
+                },
+                "validatorOutcome": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "expectedFailure",
+                "failureTokenVersion",
+                "id",
+                "mutation",
+                "mutationPatch",
+                "positiveNegativeDisjointness",
+                "recomputeDigestAfterMutation",
+                "validatorOutcome"
+              ],
+              "properties": {
+                "expectedFailure": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "failureTokenVersion": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutation": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutationPatch": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "op",
+                      "path",
+                      "value"
+                    ],
+                    "properties": {
+                      "op": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "path": {
+                        "items": {
+                          "anyOf": [
+                            {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ],
+                          "type": "anyOf"
+                        },
+                        "maxItems": 4,
+                        "minItems": 4,
+                        "ordered": true,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "value": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "positiveNegativeDisjointness": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "recomputeDigestAfterMutation": {
+                  "type": "boolean"
+                },
+                "validatorOutcome": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "expectedFailure",
+                "failureTokenVersion",
+                "id",
+                "mutation",
+                "mutationPatch",
+                "positiveNegativeDisjointness",
+                "recomputeDigestAfterMutation",
+                "validatorOutcome"
+              ],
+              "properties": {
+                "expectedFailure": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "failureTokenVersion": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutation": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutationPatch": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "op",
+                      "path",
+                      "value"
+                    ],
+                    "properties": {
+                      "op": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "path": {
+                        "items": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 3,
+                        "minItems": 3,
+                        "ordered": true,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "value": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "positiveNegativeDisjointness": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "recomputeDigestAfterMutation": {
+                  "type": "boolean"
+                },
+                "validatorOutcome": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "expectedFailure",
+                "failureTokenVersion",
+                "id",
+                "mutation",
+                "mutationPatch",
+                "positiveNegativeDisjointness",
+                "recomputeDigestAfterMutation",
+                "validatorOutcome"
+              ],
+              "properties": {
+                "expectedFailure": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "failureTokenVersion": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutation": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mutationPatch": {
+                  "items": {
+                    "additionalProperties": "fail-closed",
+                    "keysExactly": [
+                      "key",
+                      "match",
+                      "op",
+                      "path",
+                      "value"
+                    ],
+                    "properties": {
+                      "key": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "match": {
+                        "additionalProperties": "fail-closed",
+                        "keysExactly": [
+                          "id"
+                        ],
+                        "properties": {
+                          "id": {
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "op": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "path": {
+                        "items": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2,
+                        "ordered": true,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "value": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxItems": 1,
+                  "minItems": 1,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "positiveNegativeDisjointness": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "recomputeDigestAfterMutation": {
+                  "type": "boolean"
+                },
+                "validatorOutcome": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          ],
+          "type": "anyOf"
+        },
+        "maxItems": 6,
+        "minItems": 6,
+        "ordered": true,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "r1HoleAdjudications": {
+        "items": {
+          "additionalProperties": "fail-closed",
+          "keysExactly": [
+            "acceptanceTest",
+            "evidenceBoundary",
+            "holeId",
+            "status"
+          ],
+          "properties": {
+            "acceptanceTest": {
+              "additionalProperties": "fail-closed",
+              "keysExactly": [
+                "exactFieldRefs",
+                "oracleRefs",
+                "requirement"
+              ],
+              "properties": {
+                "exactFieldRefs": {
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "oracleRefs": {
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "ordered": true,
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "requirement": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "evidenceBoundary": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "holeId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "status": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "ordered": true,
+        "type": "array",
+        "uniqueItems": true
+      },
+      "registryIntegration": {
+        "additionalProperties": "fail-closed",
+        "keysExactly": [
+          "artifactVersion",
+          "canonicalizationDialectRegistration",
+          "contentIdentityRule",
+          "enrollmentModel",
+          "mediaTypeDisposition",
+          "registryAmendmentRef",
+          "registryRevalidationArtifactRef",
+          "registryRevalidationPath",
+          "revisionEffect",
+          "selfEmbeddedDigestException"
+        ],
+        "properties": {
+          "artifactVersion": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "canonicalizationDialectRegistration": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "contentIdentityRule": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "enrollmentModel": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "mediaTypeDisposition": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "registryAmendmentRef": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "registryRevalidationArtifactRef": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "registryRevalidationPath": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 6,
+            "ordered": true,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "revisionEffect": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "selfEmbeddedDigestException": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
     },
-    "rootNullability": "no root field may be null",
-    "schemaVersion": "em7p-sup-machine-schema.v2",
-    "unknownFields": "fail-closed at root, canonicalization, closureAdapter, registryIntegration, negativeExpectations entries, and every object inside contractShape; validators must not ignore unknown keys"
+    "ordering": "arrays ordered exactly as contract shape; object keys canonical UTF-16 order at serialization",
+    "root": [
+      "authorityClass",
+      "canonicalization",
+      "closureAdapter",
+      "closureDisposition",
+      "contract",
+      "designAmendment",
+      "goldenVectors",
+      "implementationAuthorization",
+      "machinePayloadDigestSha256",
+      "machineSchema",
+      "negativeExpectations",
+      "ownerDependenciesRecordedNotClosed",
+      "ownerRowsNotClosed",
+      "productionGo",
+      "r1HoleAdjudications",
+      "r1HolesAddressedInDesignCandidate",
+      "registryIntegration",
+      "rowId",
+      "schemaVersion",
+      "xgRowsNotDecided"
+    ],
+    "rootNullability": "no root field nullable; null allowed only where recursive shape says type null",
+    "schemaLanguage": "em7p-recursive-closed-shape.v1",
+    "schemaVersion": "em7p-sup-machine-schema.v3",
+    "unknownFields": "fail-closed"
   },
   "negativeExpectations": [
     {
       "expectedFailure": "machine-payload-digest-mismatch",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-DIGEST",
       "mutation": "change payload bytes without recomputing digest",
       "mutationPatch": [
@@ -1471,9 +3312,9 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     },
     {
       "expectedFailure": "enum-violation",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-ENUM",
-      "mutation": "",
+      "mutation": "mutation executable exact: NEG-ENUM applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
       "mutationPatch": [
         {
           "op": "set",
@@ -1492,9 +3333,9 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     },
     {
       "expectedFailure": "unverified-registry-enrollment-claim",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-ENROLLED-CLAIM",
-      "mutation": "",
+      "mutation": "mutation executable exact: NEG-ENROLLED-CLAIM applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
       "mutationPatch": [
         {
           "op": "set",
@@ -1512,9 +3353,9 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     },
     {
       "expectedFailure": "empty-digest-not-absent",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-EMPTY-DIGEST",
-      "mutation": "",
+      "mutation": "mutation executable exact: NEG-EMPTY-DIGEST applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
       "mutationPatch": [
         {
           "op": "set",
@@ -1532,9 +3373,9 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     },
     {
       "expectedFailure": "reference-copy-economic-effect",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-REFERENCE-ECONOMIC",
-      "mutation": "",
+      "mutation": "mutation executable exact: NEG-REFERENCE-ECONOMIC applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
       "mutationPatch": [
         {
           "key": "equation",
@@ -1555,9 +3396,9 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     },
     {
       "expectedFailure": "compressed-logical-digest-confusion",
-      "failureTokenVersion": "em7p-sup-failure-tokens.v2",
+      "failureTokenVersion": "em7p-sup-failure-tokens.v3",
       "id": "NEG-COMPRESSED-LOGICAL-CONFUSION",
-      "mutation": "",
+      "mutation": "mutation executable exact: NEG-COMPRESSED-LOGICAL-CONFUSION applies mutationPatch then optionally reseals digest according to recomputeDigestAfterMutation",
       "mutationPatch": [
         {
           "op": "set",
@@ -1584,17 +3425,72 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
     "EM7P-SUP-07B"
   ],
   "productionGo": false,
+  "r1HoleAdjudications": [
+    {
+      "acceptanceTest": {
+        "exactFieldRefs": [
+          "contract",
+          "canonicalization",
+          "machineSchema"
+        ],
+        "oracleRefs": [
+          "internal-negative:NEG-DIGEST",
+          "internal-negative:NEG-ENUM"
+        ],
+        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+      },
+      "evidenceBoundary": "design-candidate-only",
+      "holeId": "E7R1-06",
+      "status": "DESIGN-SCHEMA-PORTION"
+    },
+    {
+      "acceptanceTest": {
+        "exactFieldRefs": [
+          "contract",
+          "canonicalization",
+          "machineSchema"
+        ],
+        "oracleRefs": [
+          "internal-negative:NEG-DIGEST",
+          "internal-negative:NEG-ENUM"
+        ],
+        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+      },
+      "evidenceBoundary": "design-candidate-only",
+      "holeId": "E7R1-09",
+      "status": "DESIGN-SCHEMA-PORTION"
+    },
+    {
+      "acceptanceTest": {
+        "exactFieldRefs": [
+          "contract",
+          "canonicalization",
+          "machineSchema"
+        ],
+        "oracleRefs": [
+          "internal-negative:NEG-DIGEST",
+          "internal-negative:NEG-ENUM"
+        ],
+        "requirement": "machine acceptance connects this hole only to the exact contract fields/oracles listed; external measurement, runtime evidence, registry ratification, or owner decision remains outside closure"
+      },
+      "evidenceBoundary": "design-candidate-only",
+      "holeId": "E7R1-23-design-matrix-portion",
+      "status": "OWNER-BOUND"
+    }
+  ],
   "r1HolesAddressedInDesignCandidate": [
-    "E7R1-06",
-    "E7R1-09",
-    "E7R1-23-design-matrix-portion"
+    "E7R1-06-DESIGN-SCHEMA-PORTION",
+    "E7R1-09-DESIGN-SCHEMA-PORTION",
+    "E7R1-23-design-matrix-portion-OWNER-BOUND"
   ],
   "registryIntegration": {
-    "artifactVersion": "r1-templatefix-2026-12",
-    "canonicalizationDialectRegistration": "em7plus-canonical-json-r1 is proposed by this amendment family but is not registered in registry v1; registry artifact-row enrollment requires explicit dialect amendment",
+    "artifactVersion": "r1-r3-remediation-2026-12",
+    "canonicalizationDialectRegistration": "unregistered-at-registry-r14; amendment draft proposes exact family-scoped dialect override and does not claim registration",
     "contentIdentityRule": "markdown document identity is external SHA-256 over git blob content bytes; embedded machinePayloadDigestSha256 is a validation self-digest only and is not artifactContentId",
-    "enrollmentModel": "dependency-document-not-registry-artifact-row",
+    "enrollmentModel": "dependency-documents-plus-disjoint-deferred-artifact-rows",
     "mediaTypeDisposition": "markdown with embedded machine JSON is a git-tracked dependency document, not a registry canonical JSON artifact envelope",
+    "registryAmendmentRef": "EM7P-SUP-03 contract.registryEnrollment.registryAmendmentDraft",
+    "registryRevalidationArtifactRef": "EM7P-SUP-03 contract.registryEnrollment.registryRevalidationArtifactDraft",
     "registryRevalidationPath": [
       "classify redesign semantic movement as amendment candidate",
       "update dependency manifest redesign pin to evaluated final git blob digest in a registry lane",
@@ -1603,28 +3499,22 @@ Rows didaftarkan sebagai `deferred-out-of-scope` dalam matrix enrollment-ready k
       "keep em7plus-proposal-formats deferred-out-of-scope until owner/ratified registry upgrade",
       "do not silently upgrade normalization state or family effects"
     ],
-    "revisionEffect": "amend-document-in-place; add-row none; supersedes absent; supersededBy absent",
+    "revisionEffect": "amend-document-in-place within lane; no registry row effect until explicit registry amendment ratified; supersedes r1-templatefix-2026-12 machine template; supersededBy absent",
     "selfEmbeddedDigestException": "explicit template exception: self-exclusion is root-only machinePayloadDigestSha256 for logical payload validation; it does not satisfy or replace registry external content identity"
   },
   "rowId": "EM7P-SUP-03",
-  "schemaVersion": "em7p-sup03-artifact-format-registry.v2",
+  "schemaVersion": "em7p-sup03-artifact-format-registry.v3",
   "xgRowsNotDecided": "XG-01..XG-28"
 }
 ```
 
 ## Canonicalization dan golden evidence
 
-Canonicalization authority adalah `em7plus-canonical-json-r1` sesuai object machine di atas. Digest logical payload exact:
+Canonicalization authority independen adalah `docs/ops/em7p-sup/em7p-canonical-json-r1-spec-2026-12.md`. Machine object di atas mereferensikan spec itu; validator hanya executor, bukan authority. Digest logical payload exact memakai domain separator byte sequence hex `656d37706c75732f616d656e646d656e742d7061796c6f61642f763200` dan root-only exclusion `machinePayloadDigestSha256`. `baselineRedesignGitBlobSha256` berarti SHA-256 lowercase hex atas exact git blob content bytes, excluding git object header.
 
-`SHA256(UTF8("em7plus/amendment-payload/v2" || 0x00) || canonicalJsonBytes(root object dengan root field machinePayloadDigestSha256 absent))`
+Digest dokumen amendment untuk closure/registry adapter adalah SHA-256 lowercase hex atas git blob content bytes file markdown ini. Digest itu external dan tidak ditanam circular dalam file. `machinePayloadDigestSha256` adalah validation self-digest logical payload, bukan registry `artifactContentId`.
 
-Exclusion hanya root field `machinePayloadDigestSha256`; field digest nested tidak pernah dikecualikan. Tidak ada trailing LF/padding/domain tambahan sesudah canonical bytes. `machinePayloadDigestSha256` adalah validation self-digest logical payload, bukan registry `artifactContentId`.
-
-Digest dokumen amendment untuk closure/registry adapter adalah SHA-256 lowercase hex atas git blob content bytes file markdown ini. Digest itu external dan dihitung validator/transcript; ia tidak ditanam di dalam file karena circular.
-
-Golden-vector bytes adalah tepat isi satu baris `canonicalBytes`; tidak ada LF dalam payload. Positive/negative fixture machine-enumerable berada pada `negativeExpectations[].mutationPatch`; semantic negative menormalkan digest setelah mutation hanya bila `recomputeDigestAfterMutation=true`, sedangkan `NEG-DIGEST` sengaja tidak menormalkan digest. Validator sentral harus menolak vocabulary `CLOSED*` pada artifact sendiri bila digest/schema/golden/negative tidak pass.
-
-Registry integration model: file ini dependency-document git-tracked, bukan registry artifact row canonical JSON. `em7plus-canonical-json-r1` belum registered di registry v1; amendment/revalidation path exact ada pada `registryIntegration.registryRevalidationPath` dan tidak diam-diam meng-upgrade family/registry state.
+Registry integration model explicit: file ini dependency-document git-tracked, bukan registry artifact row canonical JSON. Future canonical artifact rows berada disjoint di draft amendment SUP-03. Dialect `em7plus-canonical-json-r1` belum registered; tidak ada enrollment/family upgrade claim.
 
 ## Dependencies yang sengaja tidak ditutup
 
@@ -1632,4 +3522,4 @@ EM7P-SUP-05/06/07B tetap OWNER rows; XG-01..XG-28 tetap undecided. Artefak ini t
 
 ## Verdict row
 
-`CONTRACT-CANDIDATE-MACHINE-VALIDATION-PENDING`.
+`PARTIAL-DESIGN-CANDIDATE-CLOSURE-EVIDENCE-INCOMPLETE`.

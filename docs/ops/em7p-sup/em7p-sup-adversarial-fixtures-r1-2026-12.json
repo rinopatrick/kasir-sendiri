@@ -1,0 +1,403 @@
+{
+  "executionRule": "apply mutationPatch, reseal machinePayloadDigestSha256 when recomputeDigestAfterMutation true, validate object generically; pass iff observedFailures exactly equals singleton expectedFailure",
+  "fixtureVersion": "r1",
+  "fixtures": [
+    {
+      "artifactId": "EM7P-SUP-01",
+      "expectedFailure": "state-graph-endpoint-invalid",
+      "id": "R2-P01-SUP01-BAD-ENDPOINT",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stateMachine",
+            "transitions",
+            0,
+            "to"
+          ],
+          "value": "NO-SUCH-STATE"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-01",
+      "expectedFailure": "schema-closure-violation",
+      "id": "R2-P02-SUP01-DUPLICATE-STATE",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stateMachine",
+            "states",
+            1
+          ],
+          "value": "INPUT-BOUND"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-01",
+      "expectedFailure": "schema-closure-violation",
+      "id": "R2-P03-SUP01-BARRIER-REMOVED",
+      "mutationPatch": [
+        {
+          "index": 4,
+          "op": "remove-index",
+          "path": [
+            "contract",
+            "applicationOpenBarrier"
+          ]
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-02",
+      "expectedFailure": "schema-closure-violation",
+      "id": "R2-P04-SUP02-UNKNOWN-NESTED",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "measurementBinding",
+            "unexpectedField"
+          ],
+          "value": true
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-02",
+      "expectedFailure": "schema-closure-violation",
+      "id": "R2-P05-SUP02-ROOTFIELDS-TYPE",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "orchestratorContract",
+            "resultRequiredFields"
+          ],
+          "value": "schemaVersion"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-02",
+      "expectedFailure": "schema-closure-violation",
+      "id": "R2-P06-SUP02-ARGS-TYPE",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "orchestratorContract",
+            "commands",
+            0,
+            "requiredArgs"
+          ],
+          "value": "--chain-run-id"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-03",
+      "expectedFailure": "schema-closure-violation",
+      "id": "R2-P07-SUP03-EMPTY-EQUATION",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "boundaryInvariantMatrix",
+            0,
+            "equation"
+          ],
+          "value": ""
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-03",
+      "expectedFailure": "schema-closure-violation",
+      "id": "R2-P08-SUP03-UNKNOWN-ROW-FIELD",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "artifactRows",
+            0,
+            "surprise"
+          ],
+          "value": 1
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-04",
+      "expectedFailure": "schema-closure-violation",
+      "id": "R2-P09-SUP04-SHADOWNAME-TYPE",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "migrationControlledObjectInventory",
+            0,
+            "shadowName"
+          ],
+          "value": 7
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-04",
+      "expectedFailure": "schema-stage-reference-invalid",
+      "id": "R2-P10-SUP04-UNKNOWN-STAGE",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "schemaVersionMap",
+            0,
+            "stage"
+          ],
+          "value": "EM11"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-07A",
+      "expectedFailure": "state-graph-endpoint-invalid",
+      "id": "R2-P11-SUP07A-BAD-ENDPOINT",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "validTransitionPairs",
+            0,
+            1
+          ],
+          "value": "NO-SUCH-STATE"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "reviewer-11"
+    },
+    {
+      "artifactId": "EM7P-SUP-01",
+      "expectedFailure": "state-terminal-outgoing",
+      "id": "X01-SUP01-TERMINAL-OUTGOING",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stateMachine",
+            "transitions",
+            0
+          ],
+          "value": {
+            "evidenceRequirement": "invalid probe",
+            "from": "ACTIVATED-BY-OWNER-CUTOVER",
+            "guard": "invalid probe",
+            "to": "DISCARDED"
+          }
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "own-extension"
+    },
+    {
+      "artifactId": "EM7P-SUP-01",
+      "expectedFailure": "activation-guard-invalid",
+      "id": "X02-SUP01-ACTIVATION-GUARD",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stateMachine",
+            "transitions",
+            5,
+            "guard"
+          ],
+          "value": "unilateral activation"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "own-extension"
+    },
+    {
+      "artifactId": "EM7P-SUP-07A",
+      "expectedFailure": "state-terminal-outgoing",
+      "id": "X03-SUP07A-TERMINAL-CONTRADICTION",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "stageAttemptStateMachine",
+            "terminalStates",
+            0
+          ],
+          "value": "EVIDENCE-SEALED"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "own-extension"
+    },
+    {
+      "artifactId": "EM7P-SUP-07A",
+      "expectedFailure": "fence-binding-incomplete",
+      "id": "X04-SUP07A-FENCE-ENV-MISSING",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "workspaceIdentityContract",
+            "fenceTokenFields",
+            5
+          ],
+          "value": "bogusBindingHash"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "own-extension"
+    },
+    {
+      "artifactId": "EM7P-SUP-02",
+      "expectedFailure": "orchestrator-result-exit-mismatch",
+      "id": "X05-SUP02-BAD-RESULT-ENUM",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "orchestratorContract",
+            "resultEnum",
+            0
+          ],
+          "value": "bogus"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "own-extension"
+    },
+    {
+      "artifactId": "EM7P-SUP-03",
+      "expectedFailure": "custody-family-invalid",
+      "id": "X06-SUP03-CUSTODY-BAD",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "contract",
+            "artifactRows",
+            0,
+            "custodyFamily"
+          ],
+          "value": "owner-packet"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "own-extension"
+    },
+    {
+      "artifactId": "EM7P-SUP-01",
+      "expectedFailure": "schema-closure-violation",
+      "id": "X07-ROOT-UNKNOWN",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "unexpectedRoot"
+          ],
+          "value": true
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "own-extension"
+    },
+    {
+      "artifactId": "EM7P-SUP-01",
+      "expectedFailure": "machine-payload-digest-mismatch",
+      "id": "X08-DIGEST-STALE",
+      "mutationPatch": [
+        {
+          "op": "append",
+          "path": [
+            "r1HolesAddressedInDesignCandidate"
+          ],
+          "value": "STALE-DIGEST-PROBE"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": false,
+      "sourceProbeId": "own-extension"
+    },
+    {
+      "artifactId": "EM7P-SUP-01",
+      "expectedFailure": "closure-vocabulary-overclaim",
+      "id": "X09-CLOSURE-OVERCLAIM",
+      "mutationPatch": [
+        {
+          "op": "set",
+          "path": [
+            "closureDisposition"
+          ],
+          "value": "CLOSED-CONTRACT-CANDIDATE"
+        }
+      ],
+      "probeClass": "adversarial-reseal",
+      "recomputeDigestAfterMutation": true,
+      "sourceProbeId": "own-extension"
+    }
+  ],
+  "schema": "em7p-sup-adversarial-fixture-catalog.v1"
+}

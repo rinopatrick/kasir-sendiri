@@ -6,6 +6,12 @@ import { writeAuditEvent } from '../identity/audit.ts';
 import { canonicalJson } from '../lib/canonical-json.ts';
 import { buildExactMoneySemanticSnapshot } from '../lib/exact-money-semantic-snapshot.ts';
 import { sha256Canonical } from './exact-money-conversion.ts';
+import {
+  validateExactMoneyMovementCostOwnerCorrections,
+  type ExactMoneyMovementCostOwnerCorrectionsSurveyResult,
+  type ExactMoneyMovementCostOwnerCorrectionsValidationResult,
+  type ExactMoneyMovementCostOwnerCorrectionWorkspacePort,
+} from './exact-money-movement-cost-corrections.ts';
 import { exactMoneyDatabaseFileInstance, type ExactMoneyDatabaseFileInstance } from './exact-money-database-file-instance.ts';
 
 export interface ExactMoneyArtifactReference { readonly path: string; readonly sha256: string }
@@ -181,7 +187,10 @@ export function validateExactMoneyExecutionArtifacts(db: DatabaseSync, input: {
     readonly stoppedProcessList?:ExactMoneyArtifactReference; readonly twoProcessWriterRehearsal?:ExactMoneyArtifactReference;
     readonly continuityProcedure?:ExactMoneyArtifactReference; readonly ownerDowntimeAcceptance?:ExactMoneyArtifactReference;
     readonly serialIntegrationLock?:ExactMoneyArtifactReference; readonly saleSplitOwnerCorrections?:ExactMoneyArtifactReference;
+    readonly movementCostOwnerCorrections?:ExactMoneyArtifactReference;
   };
+  readonly movementCostOwnerCorrectionsSurvey?: ExactMoneyMovementCostOwnerCorrectionsSurveyResult;
+  readonly movementCostOwnerCorrectionWorkspace?: ExactMoneyMovementCostOwnerCorrectionWorkspacePort;
   readonly em6ReportHash?:string;
   readonly consumeArtifact?:boolean;
 }): ValidatedExactMoneyExecutionArtifacts {
@@ -268,7 +277,31 @@ export function validateExactMoneyExecutionArtifacts(db: DatabaseSync, input: {
     }
     artifactHashes.sale_split_owner_corrections = a.hash;
   }
+  // movement_cost_owner_corrections: streaming two-pass contract (kontrak r1 3.5).
+  // Survey+workspace wajib ada bila artifact ada; sebaliknya programmer error.
+  // Result tidak mengekspos ReadonlyMap — konsumen production memakai accessor.
+  let movementCostResult: ExactMoneyMovementCostOwnerCorrectionsValidationResult | undefined;
+  if (input.artifacts?.movementCostOwnerCorrections !== undefined) {
+    if (input.movementCostOwnerCorrectionsSurvey === undefined || input.movementCostOwnerCorrectionWorkspace === undefined) {
+      throw new Error('programmer error: movement-cost owner corrections artifact requires survey and workspace port');
+    }
+    movementCostResult = validateExactMoneyMovementCostOwnerCorrections(db, {
+      reference: input.artifacts.movementCostOwnerCorrections,
+      installationId: input.installationId,
+      schemaVersion: input.schemaVersion,
+      appVersion: input.appVersion,
+      backupId: input.backupId,
+      executionWindow: input.executionWindow,
+      drillVerifiedAt: input.drillVerifiedAt,
+      survey: input.movementCostOwnerCorrectionsSurvey,
+      workspace: input.movementCostOwnerCorrectionWorkspace,
+    });
+    artifactHashes.movement_cost_owner_corrections = movementCostResult.artifactContentHash;
+  } else if (input.movementCostOwnerCorrectionsSurvey !== undefined || input.movementCostOwnerCorrectionWorkspace !== undefined) {
+    throw new Error('programmer error: movement-cost survey/workspace provided without artifact reference');
+  }
   return {
+    ...(movementCostResult === undefined ? {} : { movementCostOwnerCorrections: movementCostResult }),
     preconditionEvidenceHash: sha256Canonical({
       formatVersion:1, installationId:input.installationId, schemaVersion:input.schemaVersion, appVersion:input.appVersion,
       executionWindow:input.executionWindow, verifiedBackupId:input.backupId, backupCreatedAt:input.backupCreatedAt,

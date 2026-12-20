@@ -41,8 +41,8 @@ Dokumen ini sengaja tidak:
 
 - mengimplementasikan EM7–EM10 streaming;
 - memutuskan copy-forward vs fallback full migration;
-- memutuskan evidence cadence baru;
-- memutuskan schema/version/artifact algorithm final;
+- memutuskan production evidence cadence untuk owner; EM7P-SUP-02 hanya mendefinisikan schema/cadence candidates dan measurement binding;
+- meratifikasi schema/version/artifact algorithm sebagai final production authority; EM7P-SUP-02/03/04/07A hanya design contract candidates;
 - memutuskan numeric threshold production;
 - memutuskan operational cutover/rollback policy;
 - memberi production GO.
@@ -661,13 +661,13 @@ Dokumen ini tidak memutuskan gates berikut. Mereka harus dibawa ke Patrick/owner
 
 Owner gates tambahan yang ditemukan lane ini dan harus diratifikasi sebelum implementation dispatch:
 
-1. apakah shadow-target/blue-green derived artifact menjadi architecture resmi EM7+;
-2. apakah evidence cadence lima slice dipertahankan atau diganti consolidated versioned contract;
-3. artifact/format names proposal section 5.3;
-4. schema inventory/publication strategy untuk shadow objects dan final exact schema;
+1. apakah shadow-target/blue-green derived artifact menjadi architecture resmi EM7+ — technical design contract candidate ada di EM7P-SUP-01, owner ratification tetap terbuka;
+2. apakah evidence cadence lima slice dipertahankan atau diganti consolidated versioned contract — schema/cadence candidates dan measurement binding ada di EM7P-SUP-02, owner selection tetap terbuka;
+3. artifact/format names dan registry enrollment — matrix enrollment-ready ada di EM7P-SUP-03, registry revision/owner-ratified revalidation tetap terbuka;
+4. schema inventory/publication strategy untuk shadow objects dan final exact schema — technical publication contract candidate ada di EM7P-SUP-04, owner/deployment-risk ratification tetap terbuka;
 5. apakah direct in-place fallback masih dipertahankan sebagai research/path resmi;
 6. downtime/multi-window policy selama derived migration berjalan;
-7. retention/drop timing EM6 staging/lineage objects terhadap federated/audit consumers.
+7. retention/drop timing EM6 staging/lineage objects terhadap federated/audit consumers — technical lifecycle/cleanup schema ada di EM7P-SUP-07A, owner retention/privacy decision tetap terbuka.
 
 ## 12. Acceptance criteria berlapis
 
@@ -750,3 +750,431 @@ Karena lane ini docs-only, verify membuktikan baseline repo/test suite tetap hij
 ## 15. Batas dokumen
 
 Dokumen ini adalah contract evaluation/redesign, bukan independent adversarial review dan bukan implementation plan final. Contract review pendamping menilai konsistensi dokumen ini terhadap authority dan menamai hole yang masih blocking. Implementation hanya boleh direncanakan setelah owner ratification dan independent review yang disyaratkan program.
+
+## 16. Unified strict validator sweep — machine reproduction authority
+
+Section ini adalah authority tunggal untuk strict validation sweep kelima amendment artifacts EM7P-SUP-01/02/03/04/07A. Validator di bawah adalah executable Python bytes. Ia sengaja tidak memakai literal triple-backtick di dalam source; fence markdown hanya pembungkus dokumentasi dan bukan bagian validator.
+
+Scope validator strict:
+
+- membaca artifacts dari committed git blob bytes `HEAD:<path>`, bukan working tree;
+- menolak BOM/CR contamination dan multiple/missing `json-machine` fence;
+- strict JSON parse dengan duplicate keys fail-closed;
+- canonicalization round-trip UTF-8/no-BOM, object keys sorted by UTF-16 code unit, arrays ordered, safe integers only;
+- schema closure/common authority fields/design amendment binding;
+- recompute `machinePayloadDigestSha256` exact;
+- golden vectors positive canonical-byte and digest pass;
+- row-specific semantic contract checks;
+- deterministic negative mutations dengan expected failure token exact.
+
+Committed artifact inputs yang divalidasi pada initial embedding (digest authority = git blob bytes LF):
+
+| artifact | git blob sha256 | bytes |
+|---|---:|---:|
+| `docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md` | `c3702657d8ffd581449aac3089de90d66fc1aa866d9a50dbdb928affe0f9ed55` | 7954 |
+| `docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md` | `91bc5c8cd9e96cce7ac71a396910464ec6e21ce0836ebcff8c0876844a43725d` | 17257 |
+| `docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md` | `8272268f0d754ab6e05f0cc24aa8032761d58c8b94d3bafe79e8a3becff0ffa6` | 37571 |
+| `docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md` | `5f469ab64c42d9e3ed5cddf17d92706c98063110ea1c3adf333651bbedc74966` | 42746 |
+| `docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md` | `5602b48e1740d2dacc3552a957652e4f0af8689161a36a082fe74bc96c221d32` | 15272 |
+
+### 16.1 Validator executable
+
+```python-em7p-sup-validator
+import copy
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ARTIFACTS = [
+    'docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md',
+    'docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md',
+    'docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md',
+    'docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md',
+    'docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md',
+]
+
+ROW_META = {
+    'EM7P-SUP-01': ('em7p-sup01-shadow-target-architecture.v1', ARTIFACTS[0]),
+    'EM7P-SUP-02': ('em7p-sup02-evidence-cadence.v1', ARTIFACTS[1]),
+    'EM7P-SUP-03': ('em7p-sup03-artifact-format-registry.v1', ARTIFACTS[2]),
+    'EM7P-SUP-04': ('em7p-sup04-schema-publication-strategy.v1', ARTIFACTS[3]),
+    'EM7P-SUP-07A': ('em7p-sup07a-em6-staging-lineage-lifecycle.v1', ARTIFACTS[4]),
+}
+
+EXPECTED_NEGATIVES = {
+    'EM7P-SUP-01': ['NEG-SHADOW-IN-SOURCE', 'NEG-PARTIAL-OPEN', 'NEG-DIRECT-EQUIVALENCE', 'NEG-DIGEST'],
+    'EM7P-SUP-02': ['NEG-DIGEST', 'NEG-ENUM', 'NEG-MIXED-CADENCE', 'NEG-PROXY-AS-MEASURED', 'NEG-SCALE-REQUIRED-CLASS-MISSING', 'NEG-OWNER-CADENCE-OVERCLAIM'],
+    'EM7P-SUP-03': ['NEG-DIGEST', 'NEG-ENUM', 'NEG-ENROLLED-CLAIM', 'NEG-EMPTY-DIGEST', 'NEG-REFERENCE-ECONOMIC', 'NEG-COMPRESSED-LOGICAL-CONFUSION'],
+    'EM7P-SUP-04': ['NEG-DIGEST', 'NEG-ENUM', 'NEG-UNREGISTERED-OBJECT', 'NEG-INDEX-IN-PUBLICATION', 'NEG-REAL-AS-EXACT', 'NEG-WRITER-UNKNOWN'],
+    'EM7P-SUP-07A': ['NEG-DIGEST', 'NEG-ENUM', 'NEG-AUTO-DROP', 'NEG-CROSS-RESUME', 'NEG-OWNER-ROW-OVERCLAIM', 'NEG-WORKSPACE-AUTHORITY'],
+}
+
+TOP_KEYS = {'schemaVersion', 'rowId', 'authorityClass', 'closureDisposition', 'implementationAuthorization', 'productionGo', 'ownerRowsNotClosed', 'xgRowsNotDecided', 'designAmendment', 'r1HolesClosed', 'ownerDependenciesRecordedNotClosed', 'contract', 'canonicalization', 'goldenVectors', 'negativeExpectations', 'machinePayloadDigestSha256'}
+BT = chr(96) * 3
+
+
+class DuplicateKey(ValueError):
+    pass
+
+
+def no_duplicates(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise DuplicateKey(k)
+        out[k] = v
+    return out
+
+
+def json_loads_strict(text):
+    return json.loads(text, object_pairs_hook=no_duplicates)
+
+
+def utf16_key(s):
+    return s.encode('utf-16-be', 'surrogatepass')
+
+
+def check_numbers(value):
+    if isinstance(value, bool) or value is None or isinstance(value, str):
+        return
+    if isinstance(value, int):
+        if abs(value) > 9007199254740991:
+            raise ValueError('unsafe integer')
+        return
+    if isinstance(value, float):
+        raise ValueError('float forbidden')
+    if isinstance(value, list):
+        for x in value:
+            check_numbers(x)
+        return
+    if isinstance(value, dict):
+        for x in value.values():
+            check_numbers(x)
+
+
+def canon(value):
+    check_numbers(value)
+    if value is None:
+        return 'null'
+    if value is True:
+        return 'true'
+    if value is False:
+        return 'false'
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+    if isinstance(value, list):
+        return '[' + ','.join(canon(x) for x in value) + ']'
+    if isinstance(value, dict):
+        keys = sorted(value.keys(), key=utf16_key)
+        return '{' + ','.join(canon(k) + ':' + canon(value[k]) for k in keys) + '}'
+    raise TypeError(type(value).__name__)
+
+
+def sha256_text(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def payload_digest(obj):
+    stripped = {k: v for k, v in obj.items() if k != 'machinePayloadDigestSha256'}
+    return sha256_text('em7plus/amendment-payload/v1\0' + canon(stripped))
+
+
+def recompute(obj):
+    obj['machinePayloadDigestSha256'] = payload_digest(obj)
+    return obj
+
+
+def add(failures, token):
+    if token not in failures:
+        failures.append(token)
+
+
+def validate_common(obj, path):
+    failures = []
+    if set(obj.keys()) != TOP_KEYS:
+        add(failures, 'schema-closure-violation')
+    row_id = obj.get('rowId')
+    if row_id not in ROW_META:
+        add(failures, 'artifact-row-identity-mismatch')
+        return failures
+    schema, expected_path = ROW_META[row_id]
+    if path != expected_path or obj.get('schemaVersion') != schema:
+        add(failures, 'artifact-row-identity-mismatch')
+    if obj.get('authorityClass') != 'DESIGN-AUTHORITATIVE':
+        add(failures, 'authority-class-violation')
+    if obj.get('closureDisposition') != 'CLOSED-CONTRACT-CANDIDATE-NOT-IMPLEMENTATION-AUTHORIZATION':
+        add(failures, 'closure-disposition-violation')
+    if obj.get('implementationAuthorization') is not False or obj.get('productionGo') is not False:
+        add(failures, 'implementation-production-overclaim')
+    if obj.get('ownerRowsNotClosed') != ['EM7P-SUP-05', 'EM7P-SUP-06', 'EM7P-SUP-07B']:
+        add(failures, 'owner-row-overclaim')
+    if obj.get('xgRowsNotDecided') != 'XG-01..XG-28':
+        add(failures, 'xg-overclaim')
+    da = obj.get('designAmendment', {})
+    if da.get('targetPath') != 'docs/ops/em7plus-scale-redesign-2026-12.md' or da.get('amendmentArtifactPath') != expected_path or da.get('digestAlgorithm') != 'em7plus-amendment-payload-digest-v1' or not isinstance(da.get('baselineRedesignGitBlobSha256'), str) or len(da.get('baselineRedesignGitBlobSha256', '')) != 64:
+        add(failures, 'design-amendment-binding-invalid')
+    cz = obj.get('canonicalization', {})
+    if cz.get('profile') != 'em7plus-canonical-json-r1' or cz.get('charset') != 'UTF-8 no BOM' or cz.get('objectKeys') != 'sorted by UTF-16 code unit' or cz.get('duplicateKeys') != 'fail-closed':
+        add(failures, 'canonicalization-profile-mismatch')
+    try:
+        if payload_digest(obj) != obj.get('machinePayloadDigestSha256'):
+            add(failures, 'machine-payload-digest-mismatch')
+    except Exception:
+        add(failures, 'canonicalization-roundtrip-failure')
+    seen_g = []
+    for gv in obj.get('goldenVectors', []):
+        seen_g.append(gv.get('id'))
+        try:
+            if canon(gv.get('value')) != gv.get('canonicalBytes'):
+                add(failures, 'golden-vector-canonical-mismatch')
+            if sha256_text(gv.get('canonicalBytes', '')) != gv.get('sha256'):
+                add(failures, 'golden-vector-digest-mismatch')
+            reparsed = json_loads_strict(gv.get('canonicalBytes', ''))
+            if canon(reparsed) != gv.get('canonicalBytes'):
+                add(failures, 'canonicalization-roundtrip-failure')
+        except Exception:
+            add(failures, 'golden-vector-canonical-mismatch')
+    if len(seen_g) != len(set(seen_g)) or not seen_g:
+        add(failures, 'golden-vector-cardinality-violation')
+    negs = obj.get('negativeExpectations', [])
+    ids = [n.get('id') for n in negs]
+    if row_id in EXPECTED_NEGATIVES and ids != EXPECTED_NEGATIVES[row_id]:
+        add(failures, 'negative-expectation-cardinality-ordering-violation')
+    if len(ids) != len(set(ids)):
+        add(failures, 'negative-expectation-cardinality-ordering-violation')
+    for n in negs:
+        if set(n.keys()) != {'expectedFailure', 'id', 'mutation'}:
+            add(failures, 'schema-closure-violation')
+    return failures
+
+
+def exact(failures, condition, token):
+    if not condition:
+        add(failures, token)
+
+
+def semantic_sup01(c, failures):
+    exact(failures, c.get('topology', {}).get('shadowRowsPlacement') == 'inside derived target SQLite file only; never in source file', 'shadow-in-source-forbidden')
+    exact(failures, len(c.get('applicationOpenBarrier', [])) == 5 and 'owner operational cutover authorization present' in c.get('applicationOpenBarrier', []), 'partial-target-open-forbidden')
+    exact(failures, 'direct-in-place is not equivalent evidence' in c.get('compatibilityCommitments', []), 'direct-in-place-not-equivalent')
+    exact(failures, len(c.get('states', [])) == 9 and len(c.get('validTransitionPairs', [])) == 9, 'state-machine-shape-violation')
+
+
+def semantic_sup02(c, failures):
+    exact(failures, sorted(c.keys()) == ['cadenceVariants', 'evidenceCadenceSchema', 'measurementBinding', 'orchestratorContract', 'scaleMeasurementPlan', 'sqliteMetricsFallback'], 'schema-closure-violation')
+    exact(failures, c.get('evidenceCadenceSchema', {}).get('productionSelectionState') == 'undecided', 'owner-cadence-selection-overclaim')
+    exact(failures, c.get('measurementBinding', {}).get('mixingRule') == 'compare-never-aggregate compatibility-five-slice and consolidated-derived-run facts', 'mixed-cadence-aggregation-forbidden')
+    exact(failures, c.get('measurementBinding', {}).get('proxyMayBePromotedToMeasured') is False, 'proxy-not-measured')
+    exact(failures, c.get('measurementBinding', {}).get('measurementStatusEnum') == ['MEASURED', 'BLOCKED', 'UNSUPPORTED-METHOD-DECLARED'], 'enum-violation')
+    plan = c.get('scaleMeasurementPlan', {})
+    exact(failures, plan.get('acceptanceScalesSaleDocuments') == [100000, 250000, 500000, 1000000], 'scale-required-class-missing')
+    exact(failures, len(plan.get('reducedOrderMatrix', [])) == 4 and any(r.get('scale') == 1000000 for r in plan.get('reducedOrderMatrix', [])), 'scale-required-class-missing')
+    exact(failures, [x.get('name') for x in c.get('orchestratorContract', {}).get('commands', [])] == ['prepare', 'finalize', 'status', 'verify', 'measure'], 'orchestrator-command-shape-violation')
+
+
+def semantic_sup03(c, failures):
+    exact(failures, sorted(c.keys()) == ['archiveDigestEquations', 'artifactRows', 'boundaryInvariantMatrix', 'formatMatrix', 'registryEnrollment', 'trustChainObjectContract'], 'schema-closure-violation')
+    rows = c.get('artifactRows', [])
+    exact(failures, len(rows) == 16 and len({r.get('artifactSchema') for r in rows}) == 16, 'artifact-row-cardinality-violation')
+    exact(failures, all(r.get('normalizationState') == 'deferred-out-of-scope' for r in rows), 'enum-violation')
+    exact(failures, c.get('registryEnrollment', {}).get('enrollmentState') == 'ENROLLMENT-READY-AS-DEFERRED-ROWS-NOT-ENROLLED', 'unverified-registry-enrollment-claim')
+    eq = c.get('archiveDigestEquations', {})
+    exact(failures, 'never absent/null' in eq.get('emptyArchiveDigest', ''), 'empty-digest-not-absent')
+    exact(failures, eq.get('compressedVsLogicalRule') == 'compressed digest never substitutes for logical digest; neither substitutes for typed SQLite rowDigest', 'compressed-logical-digest-confusion')
+    inv = {x.get('id'): x for x in c.get('boundaryInvariantMatrix', [])}
+    exact(failures, len(inv) == 9, 'invariant-cardinality-violation')
+    exact(failures, 'economicEffect=0' in inv.get('INV-REFERENCE-COPY', {}).get('equation', ''), 'reference-copy-economic-effect')
+
+
+def semantic_sup04(c, failures):
+    exact(failures, sorted(c.keys()) == ['crashWindowMatrix', 'exactStockDecision', 'migrationControlledObjectInventory', 'publicationPlan', 'runtimeWriterInventory', 'schemaInventoryArtifact', 'schemaPatches', 'schemaVersionMap', 'shadowObjectContract'], 'schema-closure-violation')
+    si = c.get('schemaInventoryArtifact', {})
+    exact(failures, si.get('objectKindEnum') == ['table', 'index', 'trigger', 'view'], 'enum-violation')
+    exact(failures, si.get('completenessRule') == 'runtime inventory must enumerate every sqlite_schema object in derived target; design inventory below is migration-controlled subset and never a substitute for runtime complete inventory', 'unregistered-schema-object')
+    objs = c.get('migrationControlledObjectInventory', [])
+    exact(failures, len(objs) == 77 and len({(o.get('stage'), o.get('objectKind'), o.get('objectName')) for o in objs}) == 77, 'schema-inventory-cardinality-violation')
+    exact(failures, c.get('publicationPlan', {}).get('publicationTransactionBudgetRule') == 'only metadata-only DDL plus marker/report writes; linear row copy, validation scan, and index build are forbidden', 'linear-index-build-in-publication')
+    exact(failures, c.get('exactStockDecision', {}).get('exactConsumerRule') == 'exact consumers must read movement_stock_exact or exact movement facts; reading movement_stock as exact authority is contract violation', 'compatibility-real-not-exact-authority')
+    exact(failures, c.get('runtimeWriterInventory', {}).get('classificationRule') == 'every writer to migration-controlled object must be classified with evidence ref; unknown or unclassified writer fail-closed before EM9 activation', 'unknown-writer-fail-closed')
+
+
+def semantic_sup07a(c, failures):
+    exact(failures, sorted(c.keys()) == ['cleanupEvidenceSchema', 'consumerMatrix', 'dropTiming', 'lineageEvidenceObjects', 'stageAttemptStateMachine', 'stagingLifecycle', 'stagingObjects', 'workspaceIdentityContract'], 'schema-closure-violation')
+    exact(failures, c.get('cleanupEvidenceSchema', {}).get('lifecycleStateEnum') == ['REQUIRED-INPUT', 'REBUILD-CONSUMED', 'VERIFICATION-PRESERVED', 'CONSUMER-PRESERVED', 'EXPORT-BOUND', 'ELIGIBLE-FOR-DROP', 'DROPPED', 'QUARANTINED'], 'enum-violation')
+    exact(failures, c.get('stagingLifecycle', {}).get('noAutomaticDrop') is True, 'automatic-staging-drop-forbidden')
+    exact(failures, c.get('workspaceIdentityContract', {}).get('resumeRule') == 'resume is valid only for same fence token plus artifact-bound checkpoint; any input/contract/environment/schema mismatch requires new attemptEpoch', 'resume-binding-mismatch')
+    exact(failures, c.get('dropTiming', {}).get('technicalEligibilityIsNotPermission') is True, 'owner-retention-overclaim')
+    exact(failures, c.get('workspaceIdentityContract', {}).get('crossStageHandoffRule') == 'only sealed target artifact refs plus chain evidence manifest digest cross stages; workspace content never implicitly authorizes next stage', 'workspace-not-cross-stage-authority')
+    exact(failures, len(c.get('stagingObjects', [])) == 4, 'staging-object-cardinality-violation')
+
+
+def semantic_validate(obj):
+    failures = []
+    c = obj.get('contract', {})
+    row = obj.get('rowId')
+    if row == 'EM7P-SUP-01':
+        semantic_sup01(c, failures)
+    elif row == 'EM7P-SUP-02':
+        semantic_sup02(c, failures)
+    elif row == 'EM7P-SUP-03':
+        semantic_sup03(c, failures)
+    elif row == 'EM7P-SUP-04':
+        semantic_sup04(c, failures)
+    elif row == 'EM7P-SUP-07A':
+        semantic_sup07a(c, failures)
+    return failures
+
+
+def validate_object(obj, path):
+    return validate_common(obj, path) + semantic_validate(obj)
+
+
+def mutate(obj, neg_id):
+    m = copy.deepcopy(obj)
+    row = m['rowId']
+    if neg_id == 'NEG-DIGEST':
+        m['r1HolesClosed'] = list(m['r1HolesClosed']) + ['NEGATIVE-MUTATION']
+        return m
+    if neg_id == 'NEG-ENUM':
+        if row == 'EM7P-SUP-02':
+            m['contract']['measurementBinding']['measurementStatusEnum'] = ['BAD']
+        elif row == 'EM7P-SUP-03':
+            m['contract']['artifactRows'][0]['normalizationState'] = 'contract-exact-candidate'
+        elif row == 'EM7P-SUP-04':
+            m['contract']['schemaInventoryArtifact']['objectKindEnum'] = ['bad']
+        elif row == 'EM7P-SUP-07A':
+            m['contract']['cleanupEvidenceSchema']['lifecycleStateEnum'] = ['BAD']
+    elif row == 'EM7P-SUP-01' and neg_id == 'NEG-SHADOW-IN-SOURCE':
+        m['contract']['topology']['shadowRowsPlacement'] = 'inside source SQLite file'
+    elif row == 'EM7P-SUP-01' and neg_id == 'NEG-PARTIAL-OPEN':
+        m['contract']['applicationOpenBarrier'] = []
+    elif row == 'EM7P-SUP-01' and neg_id == 'NEG-DIRECT-EQUIVALENCE':
+        m['contract']['compatibilityCommitments'].remove('direct-in-place is not equivalent evidence')
+    elif row == 'EM7P-SUP-02' and neg_id == 'NEG-MIXED-CADENCE':
+        m['contract']['measurementBinding']['mixingRule'] = 'aggregation allowed'
+    elif row == 'EM7P-SUP-02' and neg_id == 'NEG-PROXY-AS-MEASURED':
+        m['contract']['measurementBinding']['proxyMayBePromotedToMeasured'] = True
+    elif row == 'EM7P-SUP-02' and neg_id == 'NEG-SCALE-REQUIRED-CLASS-MISSING':
+        m['contract']['scaleMeasurementPlan']['reducedOrderMatrix'] = [r for r in m['contract']['scaleMeasurementPlan']['reducedOrderMatrix'] if r['scale'] != 1000000]
+    elif row == 'EM7P-SUP-02' and neg_id == 'NEG-OWNER-CADENCE-OVERCLAIM':
+        m['contract']['evidenceCadenceSchema']['productionSelectionState'] = 'owner-selected'
+    elif row == 'EM7P-SUP-03' and neg_id == 'NEG-ENROLLED-CLAIM':
+        m['contract']['registryEnrollment']['enrollmentState'] = 'ENROLLED'
+    elif row == 'EM7P-SUP-03' and neg_id == 'NEG-EMPTY-DIGEST':
+        m['contract']['archiveDigestEquations']['emptyArchiveDigest'] = 'absent or null allowed'
+    elif row == 'EM7P-SUP-03' and neg_id == 'NEG-REFERENCE-ECONOMIC':
+        for x in m['contract']['boundaryInvariantMatrix']:
+            if x['id'] == 'INV-REFERENCE-COPY':
+                x['equation'] = 'reference rows may carry economic effect'
+    elif row == 'EM7P-SUP-03' and neg_id == 'NEG-COMPRESSED-LOGICAL-CONFUSION':
+        m['contract']['archiveDigestEquations']['compressedVsLogicalRule'] = 'compressed digest may substitute logical digest'
+    elif row == 'EM7P-SUP-04' and neg_id == 'NEG-UNREGISTERED-OBJECT':
+        m['contract']['schemaInventoryArtifact']['completenessRule'] = 'unregistered objects allowed'
+    elif row == 'EM7P-SUP-04' and neg_id == 'NEG-INDEX-IN-PUBLICATION':
+        m['contract']['publicationPlan']['publicationTransactionBudgetRule'] = 'linear index build allowed in publication'
+    elif row == 'EM7P-SUP-04' and neg_id == 'NEG-REAL-AS-EXACT':
+        m['contract']['exactStockDecision']['exactConsumerRule'] = 'movement_stock REAL may be exact authority'
+    elif row == 'EM7P-SUP-04' and neg_id == 'NEG-WRITER-UNKNOWN':
+        m['contract']['runtimeWriterInventory']['classificationRule'] = 'unknown writer allowed'
+    elif row == 'EM7P-SUP-07A' and neg_id == 'NEG-AUTO-DROP':
+        m['contract']['stagingLifecycle']['noAutomaticDrop'] = False
+    elif row == 'EM7P-SUP-07A' and neg_id == 'NEG-CROSS-RESUME':
+        m['contract']['workspaceIdentityContract']['resumeRule'] = 'changed input may resume same attemptEpoch'
+    elif row == 'EM7P-SUP-07A' and neg_id == 'NEG-OWNER-ROW-OVERCLAIM':
+        m['contract']['dropTiming']['technicalEligibilityIsNotPermission'] = False
+    elif row == 'EM7P-SUP-07A' and neg_id == 'NEG-WORKSPACE-AUTHORITY':
+        m['contract']['workspaceIdentityContract']['crossStageHandoffRule'] = 'workspace content may authorize next stage'
+    else:
+        raise ValueError('no mutator for ' + neg_id)
+    return recompute(m)
+
+
+def extract_machine(blob):
+    text = blob.decode('utf-8')
+    fence = BT + 'json-machine\n'
+    end = '\n' + BT
+    parts = text.split(fence)
+    if len(parts) != 2:
+        raise ValueError('json-machine fence cardinality violation')
+    tail = parts[1]
+    if end not in tail:
+        raise ValueError('json-machine fence terminator missing')
+    body = tail.split(end, 1)[0]
+    return json_loads_strict(body)
+
+
+def main():
+    results = []
+    total_negative = 0
+    passed_negative = 0
+    for path in ARTIFACTS:
+        blob = subprocess.check_output(['git', 'cat-file', 'blob', 'HEAD:' + path])
+        blob_sha = hashlib.sha256(blob).hexdigest()
+        artifact = {'path': path, 'gitBlobSha256': blob_sha, 'byteSize': len(blob), 'positiveFailures': [], 'positivePass': False, 'negativeResults': []}
+        try:
+            if blob.startswith(b'\xef\xbb\xbf') or b'\r' in blob:
+                artifact['positiveFailures'].append('artifact-byte-shape-violation')
+            obj = extract_machine(blob)
+            artifact['rowId'] = obj.get('rowId')
+            artifact['schemaVersion'] = obj.get('schemaVersion')
+            artifact['machinePayloadDigestSha256'] = obj.get('machinePayloadDigestSha256')
+            pf = validate_object(obj, path)
+            artifact['positiveFailures'] = pf
+            artifact['positivePass'] = not pf
+            for neg in obj.get('negativeExpectations', []):
+                total_negative += 1
+                mutated = mutate(obj, neg['id'])
+                failures = validate_object(mutated, path)
+                ok = neg['expectedFailure'] in failures
+                passed_negative += 1 if ok else 0
+                artifact['negativeResults'].append({'id': neg['id'], 'expectedFailure': neg['expectedFailure'], 'observedFailures': failures, 'pass': ok})
+        except Exception as exc:
+            artifact['positiveFailures'].append('artifact-parse-or-extraction-failure')
+            artifact['exception'] = type(exc).__name__ + ': ' + str(exc)
+        artifact['pass'] = artifact['positivePass'] and all(x['pass'] for x in artifact['negativeResults'])
+        results.append(artifact)
+    validator_bytes = Path(sys.argv[0]).read_bytes()
+    out = {
+        'schemaVersion': 'em7plus-validation-transcript.v1',
+        'validatorSha256': hashlib.sha256(validator_bytes).hexdigest(),
+        'artifactCount': len(results),
+        'artifactsPassed': sum(1 for x in results if x['pass']),
+        'negativeExpectationsPassed': passed_negative,
+        'negativeExpectationsTotal': total_negative,
+        'pass': all(x['pass'] for x in results),
+        'artifacts': results,
+    }
+    print(canon(out))
+    return 0 if out['pass'] else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
+
+```
+
+### 16.2 Strict reproduction procedure
+
+Reproduction harus dilakukan dari committed bytes, bukan copy manual:
+
+1. `git cat-file blob HEAD:docs/ops/em7plus-scale-redesign-2026-12.md` menjadi byte stream LF exact.
+2. Extract strict tepat satu byte range antara opening fence `python-em7p-sup-validator` dan closing fence berikutnya. Hasil extraction harus byte-equal validator di section 16.1 dan tidak boleh fallback ke working tree.
+3. Jalankan extracted validator dari repository root. Validator sendiri membaca kelima artifacts memakai `git cat-file blob HEAD:<artifact-path>`.
+4. Output stdout harus tepat satu canonical JSON line `em7plus-validation-transcript.v1`; exit code wajib `0`.
+5. Output bytes dibandingkan byte-exact terhadap isi fence transcript pada section 16.3. Bila extractor memakai normalisasi newline/fuzzy matching, reproduction invalid.
+
+### 16.3 Validation transcript committed
+
+Status awal commit validator: `PENDING-EXECUTION-FROM-COMMITTED-BYTES`. Transcript final diganti in-place pada sweep commit berikutnya hanya dengan output actual extracted validator.
+
+```json-em7p-sup-validation-transcript
+PENDING-EXECUTION-FROM-COMMITTED-BYTES
+```
+
+### 16.4 Honest closure posture
+
+Pass validator membuktikan machine closure internal kelima design artifacts pada committed bytes. Ia tidak membuktikan implementation correctness, tidak menjalankan migration, tidak mengukur production copy, tidak meratifikasi owner rows, tidak enrollment registry aktual, dan tidak memberi production GO. Rows tetap `CLOSED-CONTRACT-CANDIDATE` pada level design-authoritative, bukan implementation authorization.

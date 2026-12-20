@@ -801,6 +801,13 @@ EXPECTED_NEGATIVES = {
 }
 
 TOP_KEYS = {'schemaVersion', 'rowId', 'authorityClass', 'closureDisposition', 'implementationAuthorization', 'productionGo', 'ownerRowsNotClosed', 'xgRowsNotDecided', 'designAmendment', 'r1HolesAddressedInDesignCandidate', 'ownerDependenciesRecordedNotClosed', 'contract', 'canonicalization', 'goldenVectors', 'negativeExpectations', 'machinePayloadDigestSha256', 'machineSchema', 'closureAdapter', 'registryIntegration'}
+CZ_KEYS = {'arrays', 'charset', 'literals', 'mediaType', 'newline', 'numbers', 'objectKeys', 'profile', 'strings', 'trailingBytes', 'whitespace'}
+DA_KEYS = {'amendmentArtifactPath', 'baselineRedesignGitBlobSha256', 'baselineRedesignGitBlobSha256Rule', 'digestAlgorithm', 'targetPath'}
+MS_KEYS = {'contractShape', 'enumValues', 'enumVersions', 'ordering', 'root', 'rootNullability', 'schemaVersion', 'unknownFields'}
+CA_KEYS = {'adapterSchema', 'artifactClass', 'artifactPurpose', 'artifactRefScheme', 'artifactRefsV2Construction', 'decisionBindingState', 'environment', 'environmentSemantics'}
+DB_KEYS = {'bindings', 'registrySnapshotDigestSha256', 'registrySnapshotRef', 'schemaVersion'}
+RI_KEYS = {'artifactVersion', 'canonicalizationDialectRegistration', 'contentIdentityRule', 'enrollmentModel', 'mediaTypeDisposition', 'registryRevalidationPath', 'revisionEffect', 'selfEmbeddedDigestException'}
+GV_KEYS = {'canonicalBytes', 'id', 'sha256', 'value'}
 BT = chr(96) * 3
 
 
@@ -926,9 +933,44 @@ def ascii_keys_valid(value):
     return True
 
 
+def closed_envelope_valid(obj):
+    try:
+        cz = obj['canonicalization']
+        da = obj['designAmendment']
+        ms = obj['machineSchema']
+        ca = obj['closureAdapter']
+        db = ca['decisionBindingState']
+        ri = obj['registryIntegration']
+        if set(cz.keys()) != CZ_KEYS or set(da.keys()) != DA_KEYS or set(ms.keys()) != MS_KEYS or set(ca.keys()) != CA_KEYS or set(db.keys()) != DB_KEYS or set(ri.keys()) != RI_KEYS:
+            return False
+        if any(obj.get(k) is None for k in TOP_KEYS):
+            return False
+        for list_key in ('r1HolesAddressedInDesignCandidate', 'ownerDependenciesRecordedNotClosed'):
+            lv = obj[list_key]
+            if not isinstance(lv, list) or not lv or not all(isinstance(x, str) and x for x in lv) or len(lv) != len(set(lv)):
+                return False
+        if cz.get('mediaType') != 'application/vnd.em7plus.canonical-json-v1':
+            return False
+        if set(ms.get('root', {}).keys()) != {'additionalProperties', 'keysExactly', 'requiredExactly', 'type'}:
+            return False
+        if ms.get('enumVersions', {}).get('canonicalization') != 'em7plus-canonical-json-r1':
+            return False
+        rr = ri.get('registryRevalidationPath')
+        if not isinstance(rr, list) or len(rr) != 6 or not all(isinstance(x, str) and x for x in rr):
+            return False
+        for gv in obj['goldenVectors']:
+            if set(gv.keys()) != GV_KEYS or '\r' in gv.get('canonicalBytes', '') or '\n' in gv.get('canonicalBytes', ''):
+                return False
+        return True
+    except Exception:
+        return False
+
+
 def validate_common(obj, path):
     failures = []
     if set(obj.keys()) != TOP_KEYS:
+        add(failures, 'schema-closure-violation')
+    if not closed_envelope_valid(obj):
         add(failures, 'schema-closure-violation')
     row_id = obj.get('rowId')
     if row_id not in ROW_META:
@@ -1265,10 +1307,10 @@ Reproduction harus dilakukan dari committed bytes, bukan copy manual:
 
 ### 16.3 Validation transcript committed
 
-Status final sweep: transcript di bawah adalah output actual extracted validator dari committed bytes setelah canonicalization dialect convergence. Exit code `0`; stderr `0` bytes; stdout transport length `9140` bytes; stdout transport SHA-256 `88f4f3eac671aaa641fc96900ced83998a1210f18410072f85c503f69ccaa767`; canonical payload length `9138` bytes; canonical payload SHA-256 `558a63c63bfd12847e4c5f50aa650df8e5ad7bc1bb4f81de76525b83e9b6b51f`. Payload canonical JSON tidak mempunyai trailing LF; newline terminal stdout proses adalah transport process, bukan bagian payload.
+Status saat ini: `PENDING-TRANSCRIPT-NOT-EVIDENCE`; validator schema-closure hardening mengubah validator bytes, sehingga transcript wajib diregenerasi dari committed bytes sebelum dibaca sebagai evidence.
 
 ```json-em7p-sup-validation-transcript
-{"artifactCount":5,"artifactRefs":[{"artifactClass":"design-authoritative-amendment-document","artifactDigestSha256":"26f1f13912a173986533c04844f9559177305cc16e07233fe81ce6025a799f97","artifactPurpose":"design-contract-validation-evidence","artifactRef":"docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md","environment":"fixture","schemaVersion":"em7p-sup01-shadow-target-architecture.v2"},{"artifactClass":"design-authoritative-amendment-document","artifactDigestSha256":"ae964dda26ecb99953f2d28bf25574e7b5644944a5f55f66248d9541df08ab8f","artifactPurpose":"design-contract-validation-evidence","artifactRef":"docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md","environment":"fixture","schemaVersion":"em7p-sup02-evidence-cadence.v2"},{"artifactClass":"design-authoritative-amendment-document","artifactDigestSha256":"5131cc2b69b41bbbc883571f4126919940170f21d15e2f4c42f5ec3d31fd9b9d","artifactPurpose":"design-contract-validation-evidence","artifactRef":"docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md","environment":"fixture","schemaVersion":"em7p-sup03-artifact-format-registry.v2"},{"artifactClass":"design-authoritative-amendment-document","artifactDigestSha256":"54aa3d7cc7a91519817ba46e477bd322d354a2a0e64ee0997a469542b62ad732","artifactPurpose":"design-contract-validation-evidence","artifactRef":"docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md","environment":"fixture","schemaVersion":"em7p-sup04-schema-publication-strategy.v2"},{"artifactClass":"design-authoritative-amendment-document","artifactDigestSha256":"84b5065dbbfa6b68507f645f7962b51fd724da6b6ef280c70becc3bb85eeda77","artifactPurpose":"design-contract-validation-evidence","artifactRef":"docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md","environment":"fixture","schemaVersion":"em7p-sup07a-em6-staging-lineage-lifecycle.v2"}],"artifacts":[{"byteSize":24667,"gitBlobSha256":"26f1f13912a173986533c04844f9559177305cc16e07233fe81ce6025a799f97","machinePayloadDigestSha256":"c010b31a156f88ae2bb7908a0c6ad9a31dcdffff5fe30928309bfcf8a93df2e7","negativeResults":[{"expectedFailure":"shadow-in-source-forbidden","id":"NEG-SHADOW-IN-SOURCE","observedFailures":["shadow-in-source-forbidden"],"pass":true},{"expectedFailure":"partial-target-open-forbidden","id":"NEG-PARTIAL-OPEN","observedFailures":["partial-target-open-forbidden"],"pass":true},{"expectedFailure":"direct-in-place-not-equivalent","id":"NEG-DIRECT-EQUIVALENCE","observedFailures":["direct-in-place-not-equivalent"],"pass":true},{"expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true}],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-01-shadow-target-architecture-r1-2026-12.md","positiveFailures":[],"positivePass":true,"rowId":"EM7P-SUP-01","schemaVersion":"em7p-sup01-shadow-target-architecture.v2"},{"byteSize":57501,"gitBlobSha256":"ae964dda26ecb99953f2d28bf25574e7b5644944a5f55f66248d9541df08ab8f","machinePayloadDigestSha256":"383131f7dffbfc25436ad87bd0f00020a2e8cac70463b6ce8a71638306883003","negativeResults":[{"expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"expectedFailure":"mixed-cadence-aggregation-forbidden","id":"NEG-MIXED-CADENCE","observedFailures":["mixed-cadence-aggregation-forbidden"],"pass":true},{"expectedFailure":"proxy-not-measured","id":"NEG-PROXY-AS-MEASURED","observedFailures":["proxy-not-measured"],"pass":true},{"expectedFailure":"scale-required-class-missing","id":"NEG-SCALE-REQUIRED-CLASS-MISSING","observedFailures":["scale-required-class-missing"],"pass":true},{"expectedFailure":"owner-cadence-selection-overclaim","id":"NEG-OWNER-CADENCE-OVERCLAIM","observedFailures":["owner-cadence-selection-overclaim"],"pass":true}],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-02-evidence-cadence-contract-r1-2026-12.md","positiveFailures":[],"positivePass":true,"rowId":"EM7P-SUP-02","schemaVersion":"em7p-sup02-evidence-cadence.v2"},{"byteSize":68170,"gitBlobSha256":"5131cc2b69b41bbbc883571f4126919940170f21d15e2f4c42f5ec3d31fd9b9d","machinePayloadDigestSha256":"97e0ca0da1d313b9c54c109aec871e4b0af69492b774736a6edd87996316b176","negativeResults":[{"expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"expectedFailure":"unverified-registry-enrollment-claim","id":"NEG-ENROLLED-CLAIM","observedFailures":["unverified-registry-enrollment-claim"],"pass":true},{"expectedFailure":"empty-digest-not-absent","id":"NEG-EMPTY-DIGEST","observedFailures":["empty-digest-not-absent"],"pass":true},{"expectedFailure":"reference-copy-economic-effect","id":"NEG-REFERENCE-ECONOMIC","observedFailures":["reference-copy-economic-effect"],"pass":true},{"expectedFailure":"compressed-logical-digest-confusion","id":"NEG-COMPRESSED-LOGICAL-CONFUSION","observedFailures":["compressed-logical-digest-confusion"],"pass":true}],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-03-artifact-format-registry-r1-2026-12.md","positiveFailures":[],"positivePass":true,"rowId":"EM7P-SUP-03","schemaVersion":"em7p-sup03-artifact-format-registry.v2"},{"byteSize":67427,"gitBlobSha256":"54aa3d7cc7a91519817ba46e477bd322d354a2a0e64ee0997a469542b62ad732","machinePayloadDigestSha256":"63246780ed2775ca4c81b6edbd80562f99c3e0253b13ef725785568792d31c1c","negativeResults":[{"expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"expectedFailure":"unregistered-schema-object","id":"NEG-UNREGISTERED-OBJECT","observedFailures":["unregistered-schema-object"],"pass":true},{"expectedFailure":"linear-index-build-in-publication","id":"NEG-INDEX-IN-PUBLICATION","observedFailures":["linear-index-build-in-publication"],"pass":true},{"expectedFailure":"compatibility-real-not-exact-authority","id":"NEG-REAL-AS-EXACT","observedFailures":["compatibility-real-not-exact-authority"],"pass":true},{"expectedFailure":"unknown-writer-fail-closed","id":"NEG-WRITER-UNKNOWN","observedFailures":["unknown-writer-fail-closed"],"pass":true}],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-04-schema-publication-strategy-r1-2026-12.md","positiveFailures":[],"positivePass":true,"rowId":"EM7P-SUP-04","schemaVersion":"em7p-sup04-schema-publication-strategy.v2"},{"byteSize":38864,"gitBlobSha256":"84b5065dbbfa6b68507f645f7962b51fd724da6b6ef280c70becc3bb85eeda77","machinePayloadDigestSha256":"74d99ec06dc84d76b433d1c123cdc1f213cb2649f2048620bb099ab012f8dac6","negativeResults":[{"expectedFailure":"machine-payload-digest-mismatch","id":"NEG-DIGEST","observedFailures":["machine-payload-digest-mismatch"],"pass":true},{"expectedFailure":"enum-violation","id":"NEG-ENUM","observedFailures":["enum-violation"],"pass":true},{"expectedFailure":"automatic-staging-drop-forbidden","id":"NEG-AUTO-DROP","observedFailures":["automatic-staging-drop-forbidden"],"pass":true},{"expectedFailure":"resume-binding-mismatch","id":"NEG-CROSS-RESUME","observedFailures":["resume-binding-mismatch"],"pass":true},{"expectedFailure":"owner-retention-overclaim","id":"NEG-OWNER-ROW-OVERCLAIM","observedFailures":["owner-retention-overclaim"],"pass":true},{"expectedFailure":"workspace-not-cross-stage-authority","id":"NEG-WORKSPACE-AUTHORITY","observedFailures":["workspace-not-cross-stage-authority"],"pass":true}],"pass":true,"path":"docs/ops/em7p-sup/em7p-sup-07a-em6-staging-lineage-lifecycle-r1-2026-12.md","positiveFailures":[],"positivePass":true,"rowId":"EM7P-SUP-07A","schemaVersion":"em7p-sup07a-em6-staging-lineage-lifecycle.v2"}],"artifactsPassed":5,"command":"python <strictly-extracted-python-em7p-sup-validator>","decisionBinding":{"bindings":[],"registrySnapshotDigestSha256":null,"registrySnapshotRef":null,"schemaVersion":"xg-decision-binding-v1"},"execution":{"exitCodeMeaning":"0 iff pass=true and every positive/negative oracle passes; otherwise 1","stderrExpectedBytes":0,"stderrSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","stdoutRule":"stdout is canonical JSON payload followed by one transport line ending; payload has no trailing LF before transport framing"},"independentTechnicalVerdict":"absent-not-claimed","machineClosureStatus":"MACHINE-VALIDATED-INTERNAL-ONLY","negativeExpectationsPassed":28,"negativeExpectationsTotal":28,"pass":true,"schemaVersion":"em7plus-validation-transcript.v2","subjectDigestRule":"SHA256(UTF8(\"em7plus/validation-subject/v2\" || 0x00) || canonicalJsonBytes(sorted subject rows artifactRef/artifactDigestSha256/schemaVersion))","subjectDigestSha256":"809136966bf6589a8a8ae5120e0a537f6356ff80a3604503089c7eccdff50972","validatorSha256":"2e44c2f0f8234f15a03502c4e810620b1a0847cc2d14322f0eee848dc19cb7e1"}
+PENDING-TRANSCRIPT-NOT-EVIDENCE
 ```
 
 ### 16.4 Honest closure posture

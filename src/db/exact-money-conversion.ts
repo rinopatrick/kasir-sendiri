@@ -414,6 +414,18 @@ function scanColumn(db: DatabaseSync, spec: ConversionColumnSpec): ColumnWork {
   return { spec, rows: workRows, report };
 }
 
+/**
+ * Deterministic baseline evaluation untuk satu kolom movements (qty/unit_cost)
+ * memakai semantics conversion EM-6 yang sama persis — shortest-round-trip,
+ * scale gate, dual-evidence comparison. Dipakai bersama oleh scan EM-6 dan
+ * movement-cost repair tooling/validator supaya semantics tidak pernah drift.
+ */
+export function evaluateMovementBaselineColumn(column: 'qty' | 'unit_cost', legacyValue: unknown, existingExactValue: unknown): EvaluatedValue {
+  const spec = IMMUTABLE_COLUMNS.find((candidate) => candidate.table === 'movements' && candidate.column === column);
+  if (spec === undefined) throw new Error(`movement column spec missing: ${column}`);
+  return evaluateLegacyValue(spec, legacyValue, existingExactValue);
+}
+
 export function scanAllColumns(db: DatabaseSync): ColumnWork[] {
   return ALL_COLUMNS.map((spec) => scanColumn(db, spec));
 }
